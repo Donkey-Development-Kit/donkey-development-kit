@@ -7350,10 +7350,10 @@ mapped onto a pause:
 | Framework / protocol | Native primitive | Status |
 |---|---|---|
 | Any Python code | `ApprovalRequired` + `donkey.approvals.resolve(...)` | Live |
-| LangGraph | `interrupt()` / `Command(resume=…)` | Offline-verified |
-| OpenAI Agents SDK | `needs_approval` / `RunState.approve(…)` | Offline-verified |
-| Google ADK | tool confirmation, via `approval_plugin()` | Offline-verified |
-| Strands | `BeforeToolCallEvent` interrupt, via `ApprovalHook` | Offline-verified |
+| LangGraph | `interrupt()` / `Command(resume=…)` | Live |
+| OpenAI Agents SDK | `needs_approval` / `RunState.approve(…)` | Live |
+| Google ADK | tool confirmation, via `approval_plugin()` | Live |
+| Strands | `BeforeToolCallEvent` interrupt, via `ApprovalHook` | Live |
 | MCP | elicitation | Not supported |
 | Omni Gateway | OAuth2 OBO CIBA step-up, typed as `GatewayApprovalPending` / `GatewayApprovalDenied` | Live |
 | Omni Gateway, MCP `tools/list` | `ToolSet.wait_for_gateway_approval()` | Offline-verified |
