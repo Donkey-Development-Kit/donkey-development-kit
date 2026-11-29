@@ -63,8 +63,10 @@ _GOOD = frozenset({"present", "created", "planned"})
 # was about 10 s (A2A) and 40 s (MCP).
 _POLL_S = 5.0
 _DEPLOY_TIMEOUT_S = 180.0
-# One page of instances; the listing a label is looked up in (#1278).
-_LIST_LIMIT = 500
+# One page of the instance listing a label is looked up in (#1278). The listing
+# pages by asset (``limit``/``offset``/``total`` all count assets, each holding
+# its instances, #1884), and the server may return fewer than asked for.
+_LIST_LIMIT = 100
 _APPLIED = "applied"
 _T = TypeVar("_T")
 
@@ -416,26 +418,26 @@ class _Run:
         return created
 
     async def find_instance(self) -> dict[str, Any] | None:
-        listing = await self.read(
-            f"{self.apim}/apis",
-            "the API Manager instances",
-            _scopes.API_READ,
-            {"limit": str(_LIST_LIMIT)},
-        )
-        rows = [
-            api
-            for a in listing.get("assets") or ()
-            for api in a.get("apis") or ()
-            if isinstance(api, dict)
-        ]
-        total = listing.get("total")
-        if isinstance(total, int) and total > len(rows):
+        rows: list[dict[str, Any]] = []
+        offset = 0
+        while True:
+            listing = await self.read(
+                f"{self.apim}/apis",
+                "the API Manager instances",
+                _scopes.API_READ,
+                {"limit": str(_LIST_LIMIT), "offset": str(offset)},
+            )
+            assets = listing.get("assets") or ()
+            rows += [api for a in assets for api in a.get("apis") or () if isinstance(api, dict)]
+            offset += len(assets)
+            total = listing.get("total")
+            if not assets or not isinstance(total, int) or offset >= total:
+                break
+        if isinstance(total, int) and offset < total:
             raise RegistryError(
-                f"the environment has {total} instances and one read returns {len(rows)}, so "
+                f"the environment has {total} API assets and paging read only {offset}, so "
                 f"expose cannot tell whether {self.label!r} is taken",
-                remediation=(
-                    "Check the label in API Manager, and report this so paging can be added."
-                ),
+                remediation="Check the label in API Manager, and report this.",
             )
         mine = [r for r in rows if r.get("instanceLabel") == self.label]
         theirs = [
