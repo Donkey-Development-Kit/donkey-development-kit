@@ -44,6 +44,24 @@ makes (`anypoint-cli-exchange-plugin` 1.0.12, `assetPageUpdate`).
 `PATCH /exchange/api/v1/assets/{g}/{a}/{v}` (publishes the draft) answer `204`
 with no body. `GET …/portal/pages/home` then returns the page rendered as HTML.
 
+## The portal draft in the states `has_page` reads (#1487)
+
+Captured 2026-11-29 with a user-session bearer (`POST /accounts/login`) by
+publishing a throwaway `mcp` asset, `ddk-verify-1487-fixture:1.0.0`, which was
+hard-deleted right after (`204`). Each is `GET …/portal/draft` (`200`), taken at
+a different point; IDs are scrubbed, `publishedVersionReferenceId` is zeroed as
+in `portal-draft.200.json`, and key order is normalised (sorted).
+
+- `portal-draft.no-page.200.json` — right after the publish, before any page was
+  written: `draftStatus: PUBLISHED` with a `home` page marked `"synthetic": true`.
+- `portal-draft.unpublished-edit.200.json` — after `POST …/portal/draft/pages`
+  and `PUT …/pages/home`, before the `PATCH`: `NOT_PUBLISHED`.
+- `portal-draft.published-then-edited.200.json` — after the `PATCH`, then a second
+  `PUT …/pages/home`: `NOT_PUBLISHED`.
+
+The draft right after the `PATCH` matched `portal-draft.200.json` (no `synthetic`
+key), so that fixture stands for a published page.
+
 ## The asset's name and description (#1281)
 
 Captured 2026-10-27 with the demos repo's connected app by publishing a

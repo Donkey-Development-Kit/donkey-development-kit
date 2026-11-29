@@ -764,9 +764,11 @@ class _Exchange:
 
     async def has_page(self, group: str, asset_id: str, version: str) -> bool:
         """Whether the version's Home page is published: its portal draft is
-        ``PUBLISHED`` and has the ``home`` page, as once :meth:`publish_page`
-        has run (docs/verified-apis.md §12.3). Any other draft counts as no page,
-        so the page is written again."""
+        ``PUBLISHED`` and has a ``home`` page of its own, as once
+        :meth:`publish_page` has run (docs/verified-apis.md §12.3). Any other
+        draft counts as no page, so the page is written again. That includes
+        the draft of a version that has no page: Exchange reports it
+        ``PUBLISHED`` with a ``synthetic`` ``home`` page (#1487)."""
         draft = _PORTAL_DRAFT_PATH.format(group=group, asset=asset_id, version=version)
         response = await self._http.get(self._base + draft)
         _check(response, f"reading the page of {group}:{asset_id}:{version}")
@@ -774,7 +776,10 @@ class _Exchange:
         if not isinstance(body, dict) or body.get("draftStatus") != "PUBLISHED":
             return False
         pages = body.get("pages") or ()
-        return any(isinstance(p, dict) and p.get("path") == _HOME_PAGE for p in pages)
+        return any(
+            isinstance(p, dict) and p.get("path") == _HOME_PAGE and not p.get("synthetic")
+            for p in pages
+        )
 
     async def publish_page(self, group: str, asset_id: str, version: str, markdown: str) -> None:
         """Write ``markdown`` as the version's Home page and publish it."""
