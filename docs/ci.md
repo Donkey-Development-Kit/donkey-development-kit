@@ -136,6 +136,15 @@ next refresh replaces it. Never add a ceiling (`§8.4`). The branch belongs to
 the workflow, so don't push to it by hand. A failed run opens or updates one
 issue labelled `lock-refresh-failure`.
 
+The script refuses a refresh that moves any pin backwards (#1880). `uv` backtracks
+to older releases when a new one can't resolve, for instance when a framework caps
+a shared dependency (#1858), and committing that would ship a downgrade as a bump.
+On a downgrade the script names the packages (`httpx 0.29.0 -> 0.28.1`), writes
+nothing and exits non-zero, so the run opens no PR and files the
+`lock-refresh-failure` issue instead. The committed lock stays as it was until the
+upstream cap lifts. For a downgrade you want, such as a yanked release, run the
+script by hand with `--allow-downgrade <package>` (repeatable).
+
 **One-time setup.** A PR opened with the default `github.token` doesn't start
 `pull_request` workflows, so its CI never runs on its own. A maintainer with
 admin rights on the repository picks one:
