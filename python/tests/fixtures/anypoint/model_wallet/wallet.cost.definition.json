@@ -1,0 +1,55 @@
+{
+  "_note": "GET \u2026/model-wallet/<walletId> for the temporary wallet ddk-verify-704-spend, created with ONE budget line {resource: cost, provider: openai, modelId: openai:gpt-5-mini, value: 0.001, timeWindow: day} (#704) and deleted after the run. The API stores a cost budget as a tokenRateLimits entry carrying costLimit (the USD value sent) and limit (costLimit / the model's input price per token). Ids are scrubbed.",
+  "request_limits": [
+    {
+      "modelId": "openai:gpt-5-mini",
+      "provider": "openai",
+      "resource": "cost",
+      "timeWindow": "day",
+      "value": 0.001
+    }
+  ],
+  "name": "ddk-verify-704-spend",
+  "clientId": "ddk-verify-704-spend",
+  "priority": 100,
+  "status": "active",
+  "syncStatus": "synced",
+  "scope": {
+    "apiInstanceIds": [
+      "*"
+    ],
+    "consumers": [
+      "llm-gateway"
+    ]
+  },
+  "budgetCount": 1,
+  "predicates": [
+    {
+      "claim": "group",
+      "type": "jwtClaim",
+      "values": [
+        "ddk"
+      ]
+    },
+    {
+      "claim": "client_id",
+      "type": "jwtClaim",
+      "values": [
+        "ddk-model-wallet-client"
+      ]
+    }
+  ],
+  "actions": {
+    "tokenRateLimits": [
+      {
+        "budgetLineId": "00000000-0000-4000-8000-410e936aa9ba",
+        "costLimit": 0.001,
+        "limit": 4000,
+        "model": "gpt-5-mini",
+        "modelId": "openai:gpt-5-mini",
+        "provider": "openai",
+        "timeWindow": "day"
+      }
+    ]
+  }
+}
