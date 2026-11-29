@@ -556,7 +556,7 @@ List logical models the proxy exposes.
 donkey.llm.resolve(model_id: str, *, provider: str | None = None) -> ModelHandle
 ```
 
-A heuristic `ModelHandle` for a known model id.
+A `ModelHandle` for a model id.
 
 ## `Budget` (`donkey.budget`)
 

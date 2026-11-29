@@ -44,7 +44,8 @@ returns a new config.
 ## All settings
 
 Every `DonkeyConfig` field except `cost` (set per dimension, see
-[Cost-attribution tags](https://docs.donkey-kit.dev/reference/configuration/attribution.md#cost-attribution-tags)), in the order the SDK reads
+[Cost-attribution tags](https://docs.donkey-kit.dev/reference/configuration/attribution.md#cost-attribution-tags)) and `llm_capabilities` (set per model id, see
+[Model capabilities](https://docs.donkey-kit.dev/reference/configuration/attribution.md#model-capabilities)), in the order the SDK reads
 them. The config-file key goes in the `[donkey]` table of `.donkey-kit.toml`.
 This table is generated from the field table in `core/config.py`.
 
@@ -94,7 +95,9 @@ The other pages in this section explain each setting: [Auth modes](https://docs.
 ## Config files, secrets and trust
 
 Instead of env vars you can put values in a `[donkey]` table. Keys are the
-`DonkeyConfig` field names.
+`DonkeyConfig` field names, except `llm_capabilities`, which is the
+`[donkey.llm.capabilities]` tables (see
+[Model capabilities](https://docs.donkey-kit.dev/reference/configuration/attribution.md#model-capabilities)).
 
 | File | Where | Meant for |
 |---|---|---|

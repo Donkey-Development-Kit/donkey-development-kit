@@ -703,7 +703,8 @@ type = "layers"
 # _budget_headers (budget's header parsers and receive-time stamp, #311) and
 # _window (the window state every budget window shares, #1025), and _scope_entry
 # (the scopes' per-entry reset tokens, #1484), and toml_text (the TOML text init and
-# scaffold write, #1747).
+# scaffold write, #1747), and _config_values (config's value parsers, #1872);
+# capability_overrides (the llm_capabilities table, #1872) sits beside cost, under config.
 containers = ["donkey_kit.core"]
 exhaustive = true
 layers = [
@@ -712,7 +713,7 @@ layers = [
     "budget | cache | cachecontrol | identity | telemetry | toolspec",
     "auth | correlation | spanflush",
     "config | runspan",
-    "classifier | cost | endpoints | header_names | reactions | refusals",
+    "capability_overrides | classifier | cost | endpoints | header_names | reactions | refusals",
     "tool_access",
     "_policy_spec",
     "jsonrpc_refusals",
@@ -721,7 +722,7 @@ layers = [
     "errors",
     "_refusal_body | lastcall | masking",
     "_verify",
-    "_wire | _response | _budget_headers | _window | _policy_sample | _scope_entry | toml_text",
+    "_wire | _response | _budget_headers | _window | _policy_sample | _scope_entry | toml_text | _config_values",
 ]
 
 [[tool.importlinter.contracts]]

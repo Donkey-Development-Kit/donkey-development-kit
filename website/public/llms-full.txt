@@ -7350,10 +7350,10 @@ mapped onto a pause:
 | Framework / protocol | Native primitive | Status |
 |---|---|---|
 | Any Python code | `ApprovalRequired` + `donkey.approvals.resolve(...)` | Live |
-| LangGraph | `interrupt()` / `Command(resume=…)` | Offline-verified |
-| OpenAI Agents SDK | `needs_approval` / `RunState.approve(…)` | Offline-verified |
-| Google ADK | tool confirmation, via `approval_plugin()` | Offline-verified |
-| Strands | `BeforeToolCallEvent` interrupt, via `ApprovalHook` | Offline-verified |
+| LangGraph | `interrupt()` / `Command(resume=…)` | Live |
+| OpenAI Agents SDK | `needs_approval` / `RunState.approve(…)` | Live |
+| Google ADK | tool confirmation, via `approval_plugin()` | Live |
+| Strands | `BeforeToolCallEvent` interrupt, via `ApprovalHook` | Live |
 | MCP | elicitation | Not supported |
 | Omni Gateway | OAuth2 OBO CIBA step-up, typed as `GatewayApprovalPending` / `GatewayApprovalDenied` | Live |
 | Omni Gateway, MCP `tools/list` | `ToolSet.wait_for_gateway_approval()` | Offline-verified |
@@ -15915,7 +15915,8 @@ returns a new config.
 ## All settings
 
 Every `DonkeyConfig` field except `cost` (set per dimension, see
-[Cost-attribution tags](https://docs.donkey-kit.dev/reference/configuration/attribution.md#cost-attribution-tags)), in the order the SDK reads
+[Cost-attribution tags](https://docs.donkey-kit.dev/reference/configuration/attribution.md#cost-attribution-tags)) and `llm_capabilities` (set per model id, see
+[Model capabilities](https://docs.donkey-kit.dev/reference/configuration/attribution.md#model-capabilities)), in the order the SDK reads
 them. The config-file key goes in the `[donkey]` table of `.donkey-kit.toml`.
 This table is generated from the field table in `core/config.py`.
 
@@ -15965,7 +15966,9 @@ The other pages in this section explain each setting: [Auth modes](https://docs.
 ## Config files, secrets and trust
 
 Instead of env vars you can put values in a `[donkey]` table. Keys are the
-`DonkeyConfig` field names.
+`DonkeyConfig` field names, except `llm_capabilities`, which is the
+`[donkey.llm.capabilities]` tables (see
+[Model capabilities](https://docs.donkey-kit.dev/reference/configuration/attribution.md#model-capabilities)).
 
 | File | Where | Meant for |
 |---|---|---|
@@ -16697,6 +16700,39 @@ Each custom dimension's header, sent only with `send_cost_headers`, is
   on model requests to the LLM proxy, never to the Anypoint platform. Where the
   tags go is described in
   [Telemetry & cost](https://docs.donkey-kit.dev/cost-attribution.md).
+
+## Model capabilities
+
+`donkey.llm.resolve(model_id)` returns a `ModelHandle` whose `capabilities`
+(`function_calling`, `vision`, `json_output`) come from a table bundled with the
+SDK. That table is a heuristic: it knows common model ids, and gives any other id,
+such as an org-specific deployment name like `acme-gpt4o-eu`, the conservative
+default (function calling on, vision and JSON output off). The handle says so with
+`is_heuristic=True`, and the SDK logs one `WARNING` per model id, the first time
+the process resolves it, so a guess never goes unnoticed.
+
+To state what a model can do, set its flags in `llm_capabilities`. An entry
+replaces only the flags it names; the others keep their heuristic value. The
+handle then has `is_heuristic=False`, and `resolve()` doesn't warn for that id.
+
+```toml
+[donkey.llm.capabilities."acme-gpt4o-eu"]
+vision = true
+json_output = true
+```
+
+```python nocheck
+donkey = Donkey.from_env(
+    llm_capabilities={"acme-gpt4o-eu": {"vision": True, "json_output": True}},
+)
+donkey.llm.resolve("acme-gpt4o-eu").capabilities.is_heuristic  # False
+```
+
+`llm_capabilities` is a `DonkeyConfig` field with no environment variable. The
+`[donkey.llm.capabilities]` tables merge across the config files by model id and
+flag, and a value passed in code wins. A flag name that isn't one of
+`function_calling`, `vision` or `json_output`, or a value that isn't `true` or
+`false`, is a `ConfigError` that names it.
 
 ## Telemetry
 
@@ -17509,7 +17545,7 @@ List logical models the proxy exposes.
 donkey.llm.resolve(model_id: str, *, provider: str | None = None) -> ModelHandle
 ```
 
-A heuristic `ModelHandle` for a known model id.
+A `ModelHandle` for a model id.
 
 ## `Budget` (`donkey.budget`)
 

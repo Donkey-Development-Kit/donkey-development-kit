@@ -149,6 +149,39 @@ Each custom dimension's header, sent only with `send_cost_headers`, is
   tags go is described in
   [Telemetry & cost](https://docs.donkey-kit.dev/cost-attribution.md).
 
+## Model capabilities
+
+`donkey.llm.resolve(model_id)` returns a `ModelHandle` whose `capabilities`
+(`function_calling`, `vision`, `json_output`) come from a table bundled with the
+SDK. That table is a heuristic: it knows common model ids, and gives any other id,
+such as an org-specific deployment name like `acme-gpt4o-eu`, the conservative
+default (function calling on, vision and JSON output off). The handle says so with
+`is_heuristic=True`, and the SDK logs one `WARNING` per model id, the first time
+the process resolves it, so a guess never goes unnoticed.
+
+To state what a model can do, set its flags in `llm_capabilities`. An entry
+replaces only the flags it names; the others keep their heuristic value. The
+handle then has `is_heuristic=False`, and `resolve()` doesn't warn for that id.
+
+```toml
+[donkey.llm.capabilities."acme-gpt4o-eu"]
+vision = true
+json_output = true
+```
+
+```python nocheck
+donkey = Donkey.from_env(
+    llm_capabilities={"acme-gpt4o-eu": {"vision": True, "json_output": True}},
+)
+donkey.llm.resolve("acme-gpt4o-eu").capabilities.is_heuristic  # False
+```
+
+`llm_capabilities` is a `DonkeyConfig` field with no environment variable. The
+`[donkey.llm.capabilities]` tables merge across the config files by model id and
+flag, and a value passed in code wins. A flag name that isn't one of
+`function_calling`, `vision` or `json_output`, or a value that isn't `true` or
+`false`, is a `ConfigError` that names it.
+
 ## Telemetry
 
 | Env var | `DonkeyConfig` field | Meaning |
