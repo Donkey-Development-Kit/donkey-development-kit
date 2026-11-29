@@ -34,7 +34,7 @@ from ..core.transport import (
     proxy_auth_headers,
 )
 from ..core.transport.views import built_on_httpx2
-from .catalog import ModelHandle, heuristic_capabilities
+from .catalog import ModelHandle, resolve_capabilities
 
 if TYPE_CHECKING:
     from openai import AsyncOpenAI, OpenAI
@@ -197,9 +197,14 @@ class LLMClient:
         )
 
     def resolve(self, model_id: str, *, provider: str | None = None) -> ModelHandle:
-        """A heuristic :class:`ModelHandle` for a known model id (BG §1.1)."""
+        """A :class:`ModelHandle` for a model id (BG §1.1).
+
+        Capabilities come from the ``llm_capabilities`` config, when it has an entry
+        for ``model_id`` (``is_heuristic=False``); otherwise from a bundled heuristic
+        table (``is_heuristic=True``), which logs one ``WARNING`` per model id (#1872).
+        """
         return ModelHandle(
             id=model_id,
             provider=provider,
-            capabilities=heuristic_capabilities(model_id),
+            capabilities=resolve_capabilities(model_id, self._cfg.llm_capabilities),
         )

@@ -87,9 +87,9 @@ def _section(text: str, heading: str) -> str:
     return text[start : end if end != -1 else None]
 
 
-def test_the_table_covers_every_field_but_cost() -> None:
+def test_the_table_covers_every_field_but_the_nested_tables() -> None:
     public = {f.name for f in dataclasses.fields(DonkeyConfig) if not f.name.startswith("_")}
-    assert {spec.name for spec in config_module._FIELDS} == public - {"cost"}
+    assert {spec.name for spec in config_module._FIELDS} == public - {"cost", "llm_capabilities"}
     assert len({spec.env for spec in config_module._FIELDS}) == len(config_module._FIELDS)
 
 

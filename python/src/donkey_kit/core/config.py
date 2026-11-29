@@ -58,7 +58,20 @@ else:  # 3.10 has no stdlib tomllib; the [core] dep ``tomli`` backfills it.
     import tomli as tomllib
 
 from . import _verify
+from ._config_values import (
+    TRUE_TOKENS,
+    as_bool,
+    as_float,
+    as_int,
+    as_token,
+    is_bool,
+    non_negative_int,
+    one_of,
+    opt,
+    positive_number,
+)
 from ._verify import REGION_HOSTS
+from .capability_overrides import CapabilityOverrides, resolve_capability_overrides
 from .cost import (
     COST_KEYS,
     CostTags,
@@ -130,6 +143,7 @@ class ConfigOverrides(TypedDict, total=False):
     correlation_header: str | None
     call_id_header: str | None
     cost: CostTags
+    llm_capabilities: Mapping[str, Mapping[str, bool]]
     cost_team_header: str | None
     cost_project_header: str | None
     cost_env_header: str | None
@@ -189,9 +203,6 @@ _HEADER_KEYS: tuple[tuple[str, str], ...] = (
 
 # Keys that should never sit in the committed project file.
 _SECRET_KEYS = ("client_secret", "llm_proxy_client_secret", "llm_proxy_key")
-
-_TRUE_TOKENS = ("1", "true", "yes", "on")
-_FALSE_TOKENS = ("0", "false", "no", "off")
 
 
 @dataclass(frozen=True)
@@ -345,6 +356,9 @@ class DonkeyConfig:
     cost_dimensions: Sequence[str] = ()
     high_cardinality_cost_dimensions: Sequence[str] = ()
 
+    # --- Model capability overrides (#1872): model id -> capability flags ---
+    llm_capabilities: Mapping[str, Mapping[str, bool]] = field(default_factory=CapabilityOverrides)
+
     # --- Behaviour ---
     timeout_s: float = 60.0
     max_retries: int = 3
@@ -390,6 +404,7 @@ class DonkeyConfig:
         object.__setattr__(self, "_sources", loaded)
         self._check_values()
         self._check_header_names()
+        object.__setattr__(self, "llm_capabilities", CapabilityOverrides(self.llm_capabilities))
         for key in ("cost_dimensions", "high_cardinality_cost_dimensions"):
             object.__setattr__(self, key, tuple(getattr(self, key)))
         check_dimensions(self.cost_dimensions, self.high_cardinality_cost_dimensions, self.cost)
@@ -519,6 +534,9 @@ class DonkeyConfig:
             for name, _ in override.items():
                 del sources[f"cost.{name}"]
         values["cost"] = cost
+        values["llm_capabilities"] = resolve_capability_overrides(
+            table.get("llm"), given.get("llm_capabilities")
+        )
 
         parsed = {k: v for k, v in values.items() if k not in problems}
         out_of_range = _value_problems(
@@ -678,7 +696,7 @@ class DonkeyConfig:
         if need == "control_plane" and host_of(url) in STANDARD_CONTROL_PLANE_HOSTS:
             return
         # An unrecognised value leaves this switch off, like DONKEY_ALLOW_HTTP.
-        if os.environ.get(TRUST_PROJECT_CONFIG_ENV, "").strip().lower() in _TRUE_TOKENS:
+        if os.environ.get(TRUST_PROJECT_CONFIG_ENV, "").strip().lower() in TRUE_TOKENS:
             return
         outside = [
             f"{name} (from {self.source_of(name)})"
@@ -746,41 +764,6 @@ def _value_at(root: object, name: str) -> object:
     return value
 
 
-def _opt(v: object) -> str | None:
-    return None if v is None else str(v)
-
-
-def _as_int(v: object) -> int:
-    if not isinstance(v, bool):
-        try:
-            return int(str(v).strip())
-        except ValueError:
-            pass
-    raise ValueError("expected a whole number")
-
-
-def _as_float(v: object) -> float:
-    if not isinstance(v, bool):
-        try:
-            return float(str(v).strip())
-        except ValueError:
-            pass
-    raise ValueError("expected a number")
-
-
-def _as_bool(v: object) -> bool:
-    """A switch, parsed strictly: an unrecognised value such as ``"flase"`` is an
-    error, never a silent False (#809)."""
-    if isinstance(v, bool):
-        return v
-    token = str(v).strip().lower()
-    if token in _TRUE_TOKENS:
-        return True
-    if token in _FALSE_TOKENS:
-        return False
-    raise ValueError(f"expected one of {', '.join(_TRUE_TOKENS + _FALSE_TOKENS)}")
-
-
 def missing_llm_auth_error(mode: LlmProxyAuth) -> ConfigError:
     """The error for a token auth mode (:data:`TOKEN_AUTH_MODES`) used with no
     ``llm_auth`` provider attached to the shared data-plane client, which is
@@ -793,43 +776,6 @@ def missing_llm_auth_error(mode: LlmProxyAuth) -> ConfigError:
         "refreshes the token (see donkey_kit.core.auth). The module-level "
         "factories have no provider; use a Donkey instance instead."
     )
-
-
-def _as_token(v: object) -> str:
-    """A choice value, case-insensitive; :func:`_value_problems` checks it."""
-    return str(v).strip().lower()
-
-
-def _one_of(*choices: str) -> Callable[[object], str | None]:
-    """A check that accepts exactly ``choices``.
-
-    An unknown choice is reported, never replaced by the default: a silent
-    fall-back would leave a caller who typed ``llm_proxy_auth="oauth"`` believing
-    they had selected the wallet ingress (BG §1.1, #509), or
-    ``on_model_substitution="error"`` believing they had opted into strictness
-    (#309)."""
-    expected = "one of " + ", ".join(repr(c) for c in choices)
-
-    def check(value: object) -> str | None:
-        return None if value in choices else expected
-
-    return check
-
-
-def _positive_number(value: object) -> str | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
-        return "a number of seconds greater than 0"
-    return None
-
-
-def _non_negative_int(value: object) -> str | None:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        return "a whole number, 0 or more"
-    return None
-
-
-def _is_bool(value: object) -> str | None:
-    return None if isinstance(value, bool) else "True or False"
 
 
 @dataclass(frozen=True)
@@ -857,30 +803,30 @@ class _Field:
 # the value checks and the error messages all read it, and unit tests pin it
 # against the dataclass and the configuration docs.
 _FIELDS: tuple[_Field, ...] = (
-    _Field("client_id", "ANYPOINT_CLIENT_ID", _opt),
-    _Field("client_secret", "ANYPOINT_CLIENT_SECRET", _opt),
-    _Field("org_id", "ANYPOINT_ORG_ID", _opt),
+    _Field("client_id", "ANYPOINT_CLIENT_ID", opt),
+    _Field("client_secret", "ANYPOINT_CLIENT_SECRET", opt),
+    _Field("org_id", "ANYPOINT_ORG_ID", opt),
     _Field("environment", "ANYPOINT_ENV", str),
-    _Field("region", "ANYPOINT_REGION", str, _one_of(*sorted(REGION_HOSTS))),
-    _Field("base_url", "ANYPOINT_BASE_URL", _opt),
-    _Field("llm_proxy_url", "DONKEY_LLM_PROXY_URL", _opt),
-    _Field("llm_proxy_client_id", "DONKEY_LLM_PROXY_CLIENT_ID", _opt),
-    _Field("llm_proxy_client_secret", "DONKEY_LLM_PROXY_CLIENT_SECRET", _opt),
-    _Field("llm_proxy_key", "DONKEY_LLM_PROXY_KEY", _opt),
-    _Field("llm_proxy_key_header", "DONKEY_LLM_PROXY_KEY_HEADER", _opt),
+    _Field("region", "ANYPOINT_REGION", str, one_of(*sorted(REGION_HOSTS))),
+    _Field("base_url", "ANYPOINT_BASE_URL", opt),
+    _Field("llm_proxy_url", "DONKEY_LLM_PROXY_URL", opt),
+    _Field("llm_proxy_client_id", "DONKEY_LLM_PROXY_CLIENT_ID", opt),
+    _Field("llm_proxy_client_secret", "DONKEY_LLM_PROXY_CLIENT_SECRET", opt),
+    _Field("llm_proxy_key", "DONKEY_LLM_PROXY_KEY", opt),
+    _Field("llm_proxy_key_header", "DONKEY_LLM_PROXY_KEY_HEADER", opt),
     _Field(
-        "llm_proxy_auth", "DONKEY_LLM_PROXY_AUTH", _as_token, _one_of("client-id", "jwt", "bearer")
+        "llm_proxy_auth", "DONKEY_LLM_PROXY_AUTH", as_token, one_of("client-id", "jwt", "bearer")
     ),
-    _Field("llm_proxy_wallet_client_id", "DONKEY_LLM_PROXY_WALLET_CLIENT_ID", _opt),
-    _Field("user_token_header", "DONKEY_USER_TOKEN_HEADER", _opt),
-    _Field("application_name", "DONKEY_APP_NAME", _opt),
-    _Field("business_group", "DONKEY_BUSINESS_GROUP", _opt),
-    _Field("correlation_header", "DONKEY_CORRELATION_HEADER", _opt),
-    _Field("call_id_header", "DONKEY_CALL_ID_HEADER", _opt),
-    _Field("cost_team_header", "DONKEY_COST_TEAM_HEADER", _opt),
-    _Field("cost_project_header", "DONKEY_COST_PROJECT_HEADER", _opt),
-    _Field("cost_env_header", "DONKEY_COST_ENV_HEADER", _opt),
-    _Field("cost_enduser_header", "DONKEY_COST_ENDUSER_HEADER", _opt),
+    _Field("llm_proxy_wallet_client_id", "DONKEY_LLM_PROXY_WALLET_CLIENT_ID", opt),
+    _Field("user_token_header", "DONKEY_USER_TOKEN_HEADER", opt),
+    _Field("application_name", "DONKEY_APP_NAME", opt),
+    _Field("business_group", "DONKEY_BUSINESS_GROUP", opt),
+    _Field("correlation_header", "DONKEY_CORRELATION_HEADER", opt),
+    _Field("call_id_header", "DONKEY_CALL_ID_HEADER", opt),
+    _Field("cost_team_header", "DONKEY_COST_TEAM_HEADER", opt),
+    _Field("cost_project_header", "DONKEY_COST_PROJECT_HEADER", opt),
+    _Field("cost_env_header", "DONKEY_COST_ENV_HEADER", opt),
+    _Field("cost_enduser_header", "DONKEY_COST_ENDUSER_HEADER", opt),
     _Field("cost_dimensions", "DONKEY_COST_DIMENSIONS", dimension_names, dimension_names_problem),
     _Field(
         "high_cardinality_cost_dimensions",
@@ -888,30 +834,30 @@ _FIELDS: tuple[_Field, ...] = (
         dimension_names,
         dimension_names_problem,
     ),
-    _Field("timeout_s", "DONKEY_TIMEOUT_S", _as_float, _positive_number),
-    _Field("max_retries", "DONKEY_MAX_RETRIES", _as_int, _non_negative_int),
-    _Field("registry_cache_ttl_s", "DONKEY_REGISTRY_CACHE_TTL_S", _as_int, _non_negative_int),
-    _Field("tool_warn_count", "DONKEY_TOOL_WARN_COUNT", _as_int, _non_negative_int),
-    _Field("tool_warn_tokens", "DONKEY_TOOL_WARN_TOKENS", _as_int, _non_negative_int),
-    _Field("telemetry", "DONKEY_TELEMETRY", _as_bool, _is_bool),
-    _Field("telemetry_capture_content", "DONKEY_TELEMETRY_CAPTURE_CONTENT", _as_bool, _is_bool),
-    _Field("telemetry_install_global", "DONKEY_TELEMETRY_INSTALL_GLOBAL", _as_bool, _is_bool),
-    _Field("allow_a2a_sdk_telemetry", "DONKEY_ALLOW_A2A_SDK_TELEMETRY", _as_bool, _is_bool),
+    _Field("timeout_s", "DONKEY_TIMEOUT_S", as_float, positive_number),
+    _Field("max_retries", "DONKEY_MAX_RETRIES", as_int, non_negative_int),
+    _Field("registry_cache_ttl_s", "DONKEY_REGISTRY_CACHE_TTL_S", as_int, non_negative_int),
+    _Field("tool_warn_count", "DONKEY_TOOL_WARN_COUNT", as_int, non_negative_int),
+    _Field("tool_warn_tokens", "DONKEY_TOOL_WARN_TOKENS", as_int, non_negative_int),
+    _Field("telemetry", "DONKEY_TELEMETRY", as_bool, is_bool),
+    _Field("telemetry_capture_content", "DONKEY_TELEMETRY_CAPTURE_CONTENT", as_bool, is_bool),
+    _Field("telemetry_install_global", "DONKEY_TELEMETRY_INSTALL_GLOBAL", as_bool, is_bool),
+    _Field("allow_a2a_sdk_telemetry", "DONKEY_ALLOW_A2A_SDK_TELEMETRY", as_bool, is_bool),
     _Field(
-        "on_model_substitution", "DONKEY_ON_MODEL_SUBSTITUTION", _as_token, _one_of("off", "raise")
+        "on_model_substitution", "DONKEY_ON_MODEL_SUBSTITUTION", as_token, one_of("off", "raise")
     ),
-    _Field("send_cost_headers", "DONKEY_SEND_COST_HEADERS", _as_bool, _is_bool),
+    _Field("send_cost_headers", "DONKEY_SEND_COST_HEADERS", as_bool, is_bool),
     _Field(
         "retry_model_calls_on_gateway_errors",
         "DONKEY_RETRY_MODEL_CALLS_ON_GATEWAY_ERRORS",
-        _as_bool,
-        _is_bool,
+        as_bool,
+        is_bool,
     ),
 )
 
 _ENV_VARS: dict[str, str] = {spec.name: spec.env for spec in _FIELDS}
 _CHECKED_KEYS: tuple[str, ...] = tuple(spec.name for spec in _FIELDS if spec.check is not None)
-_OVERRIDE_NAMES: frozenset[str] = frozenset(_ENV_VARS) | {"cost"}
+_OVERRIDE_NAMES: frozenset[str] = frozenset(_ENV_VARS) | {"cost", "llm_capabilities"}
 
 
 def _pick(
@@ -1064,7 +1010,7 @@ def _read_table(path: Path, name: str = "donkey") -> dict[str, object]:
     table = data.get(name, {})
     if not isinstance(table, dict):
         raise ConfigError(f"{path}: [{name}] must be a table.")
-    known = {f.name for f in fields(DonkeyConfig) if not f.name.startswith("_")}
+    known = {f.name for f in fields(DonkeyConfig) if not f.name.startswith("_")} | {"llm"}
     return table if name != "donkey" else {k: v for k, v in table.items() if k in known}
 
 
