@@ -1,0 +1,17 @@
+{
+  "_note": "POST https://omni.mulesoft.com/api/apim-proxy/organizations/<orgId>/environments/<envId>/model-wallet with limits[0].resource = \"spend\" (#704). Refused; no wallet was created.",
+  "request_limits": [
+    {
+      "modelId": "openai:gpt-5-mini",
+      "provider": "openai",
+      "resource": "spend",
+      "timeWindow": "day",
+      "value": 0.001
+    }
+  ],
+  "status": 400,
+  "body": {
+    "name": "BadRequestError",
+    "message": "invalid_limit: limits[0].resource must be one of cost, tokens"
+  }
+}

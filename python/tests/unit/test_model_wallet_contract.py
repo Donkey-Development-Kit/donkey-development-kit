@@ -13,7 +13,8 @@ core/errors.classify() (and the SDK-side auth mode) is #509, deliberately not
 done here.
 
 The wallet spend-state / exhaustion captures (2026-09-30, instance 21189395,
-#301) are pinned at the bottom of this file.
+#301) and the Spend (USD) budget captures (2026-11-29, #704) are pinned at the
+bottom of this file.
 """
 
 from __future__ import annotations
@@ -250,3 +251,106 @@ def test_wallet_is_enforced_by_mw_policies_with_no_threshold_setting() -> None:
     assert {p["type"] for k in keys for p in k["predicates"]} == {"jwtClaim"}
     blob = json.dumps(doc["policies"]).lower()
     assert not any(word in blob for word in ("threshold", "alert", "warn"))
+
+
+# --- a Spend (USD) budget (docs/verified-apis.md §4 "Spend denomination", #704) ----
+# A temporary wallet with one `cost` line ($0.001/day on openai:gpt-5-mini) and the
+# same predicates as `ddk-model-wallet` was driven to refusal on 2026-11-29, then
+# deleted. These pin how the platform stores, materialises and enforces a money budget.
+
+_TEMP_WALLET = "ddk-verify-704-spend"
+
+
+def _usd_per_token(h: dict[str, str]) -> tuple[float, float]:
+    return (
+        float(h["x-llm-proxy-input-tokens-cost-per-1m"]) / 1e6,
+        float(h["x-llm-proxy-output-tokens-cost-per-1m"]) / 1e6,
+    )
+
+
+def test_spend_is_not_a_wallet_limit_resource() -> None:
+    """The UI calls the metric "Spend (USD)", but the omni API's word is `cost`: a
+    `resource: spend` limit is a 400 that names the two accepted values."""
+    doc = _load("wallet.create.spend-resource.400.json")
+    assert isinstance(doc, dict)
+    assert doc["request_limits"][0]["resource"] == "spend"
+    assert doc["status"] == 400
+    assert doc["body"]["message"] == "invalid_limit: limits[0].resource must be one of cost, tokens"
+
+
+def test_cost_budget_is_stored_and_materialised_as_a_token_limit_with_cost_limit() -> None:
+    """A `cost` line comes back, and reaches `mw-find-key-policy`, as a `tokenRateLimits`
+    entry: `costLimit` is the USD value sent, and `limit` is that value at the model's
+    input price per token. There is no separate cost-limit list."""
+    wallet = _load("wallet.cost.definition.json")
+    policy = _load("mw-find-key-policy.cost.json")
+    assert isinstance(wallet, dict)
+    assert isinstance(policy, dict)
+    sent = wallet["request_limits"][0]
+    assert sent["resource"] == "cost"
+    assert set(wallet["actions"]) == {"tokenRateLimits"}
+
+    (key,) = policy["configuration"]["clientKeys"]
+    assert policy["assetId"] == "mw-find-key-policy"
+    assert key["id"] == wallet["clientId"] == _TEMP_WALLET
+    in_price, _ = _usd_per_token(_headers("reject.wallet-cost-exhausted.headers.txt"))
+    for line in (wallet["actions"]["tokenRateLimits"][0], key["tokenRateLimits"][0]):
+        assert line["costLimit"] == sent["value"]
+        assert line["limit"] == round(sent["value"] / in_price)
+        assert line["timeWindow"] == sent["timeWindow"]
+
+
+def test_cost_budget_is_enforced_in_money_not_in_its_token_limit() -> None:
+    """The temporary wallet refused after far fewer tokens than its `limit`, at the first
+    call after the calls it answered cost more than `costLimit` at the listed input and
+    output rates. So the gateway counts money, output tokens at the output price included."""
+    run = _load("probe.cost-run.json")
+    assert isinstance(run, dict)
+    in_price, out_price = _usd_per_token(_headers("reject.wallet-cost-exhausted.headers.txt"))
+    mine = [c for c in run["calls"] if c["x-model-wallet-selected"] == _TEMP_WALLET]
+    ok = [c for c in mine if c["status"] == 200]
+    refused = [c for c in mine if c["status"] != 200]
+    assert refused and all(c["status"] == 429 for c in refused)
+    assert mine.index(refused[0]) == len(ok)
+
+    cost = [c["prompt_tokens"] * in_price + c["completion_tokens"] * out_price for c in ok]
+    tokens = sum(c["prompt_tokens"] + c["completion_tokens"] for c in ok)
+    wallet = _load("wallet.cost.definition.json")
+    assert isinstance(wallet, dict)
+    limit = wallet["actions"]["tokenRateLimits"][0]
+    assert tokens < limit["limit"]
+    assert sum(cost[:-1]) < limit["costLimit"] < sum(cost)
+
+
+def test_cost_exhaustion_refusal_is_the_tokens_refusal() -> None:
+    """The money refusal is the tokens refusal on the wire: same status, body bytes,
+    content type and `retry-after`, no `x-token-*`. Only the wallet name differs, so
+    nothing tells a caller which kind of budget ran out."""
+    cost = _headers("reject.wallet-cost-exhausted.headers.txt")
+    tokens = _headers("reject.wallet-exhausted.headers.txt")
+    assert (FIXTURES / "reject.wallet-cost-exhausted.body.json").read_bytes() == (
+        FIXTURES / "reject.wallet-exhausted.body.json"
+    ).read_bytes()
+    for key in ("retry-after", "content-type", "content-length", "x-llm-proxy-routing-type"):
+        assert cost[key] == tokens[key]
+    assert cost["x-model-wallet-selected"] == _TEMP_WALLET
+    assert not any(k in cost for k in _BUDGET_HEADER_KEYS)
+    wallet_keys = {k for k in cost if "wallet" in k or k.startswith("x-mw-")}
+    assert wallet_keys == {"x-model-wallet-selected"}
+
+
+def test_cost_budget_success_carries_no_in_band_wallet_state() -> None:
+    h = _headers("responses.cost-run.last.headers.txt")
+    assert h["x-model-wallet-selected"] == _TEMP_WALLET
+    assert not any(k in h for k in _BUDGET_HEADER_KEYS)
+    assert {k for k in h if "wallet" in k or k.startswith("x-mw-")} == {"x-model-wallet-selected"}
+
+
+def test_cost_exhaustion_classifies_as_wallet_exhausted() -> None:
+    """#315 holds for a money budget: the same WalletExhausted, carrying this wallet's id."""
+    h = _headers("reject.wallet-cost-exhausted.headers.txt")
+    body = (FIXTURES / "reject.wallet-cost-exhausted.body.json").read_bytes()
+    err = classify(httpx.Response(429, headers=h, content=body))
+    assert type(err) is WalletExhausted
+    assert err.wallet == _TEMP_WALLET
+    assert err.retry_after == 86400.0
