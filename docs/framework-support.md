@@ -35,7 +35,7 @@ install takes each framework's newest release.
 |  |  |  | `langchain-core` | 0.3.45 | 1.8.4 |  |
 | Google ADK | `connection_kwargs()` | `[adk]` | `google-adk` | 2.4 | 2.15.1 | None known |
 |  |  |  | `litellm` | 1.84 | 1.111.0 |  |
-| Strands | `connection_kwargs()` | `[strands]` | `strands-agents` | 1.57.1 | 1.67.0 | None known |
+| Strands | `connection_kwargs()` | `[strands]` | `strands-agents` | 1.57.1 | 1.68.0 | None known |
 | MS Agent Framework | `connection_kwargs()` | `[agent_framework]` | `agent-framework` | 1.13 | 1.26.0 | None known |
 | OpenAI Agents SDK | **Conformance-tested** | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.0 | None known |
 |  |  |  | `openai` | 2.45 | 3.59.0 |  |
