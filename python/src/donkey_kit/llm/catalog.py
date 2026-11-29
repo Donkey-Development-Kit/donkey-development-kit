@@ -11,9 +11,14 @@ function-calling support (BG §1.1).
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import logging
+import threading
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 
-__all__ = ["ModelCapabilities", "ModelHandle", "heuristic_capabilities"]
+__all__ = ["ModelCapabilities", "ModelHandle", "heuristic_capabilities", "resolve_capabilities"]
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -23,7 +28,8 @@ class ModelCapabilities:
     function_calling: bool = True
     vision: bool = False
     json_output: bool = False
-    # True when derived from the bundled heuristic table rather than the platform.
+    # True when derived from the bundled heuristic table rather than from the user's
+    # own override (``llm_capabilities``, #1872) or the platform.
     is_heuristic: bool = True
 
 
@@ -68,3 +74,46 @@ def heuristic_capabilities(model_id: str) -> ModelCapabilities:
     """
 
     return _HEURISTIC_CAPS.get(model_id, ModelCapabilities())
+
+
+# Model ids already warned about, so the heuristic warning fires once per id per
+# process however many times it is resolved (#1872).
+_warned: set[str] = set()
+_warned_lock = threading.Lock()
+
+
+def resolve_capabilities(
+    model_id: str, overrides: Mapping[str, Mapping[str, bool]] | None = None
+) -> ModelCapabilities:
+    """Capabilities for ``model_id``: the user's override if there is one, else the heuristic.
+
+    ``overrides`` is ``DonkeyConfig.llm_capabilities``. An override sets only the
+    flags it names; the rest come from the heuristic row (or the conservative
+    default), and the result has ``is_heuristic=False``: the user said so. With no
+    override the heuristic is returned and logged as a ``WARNING`` the first time
+    this process resolves ``model_id``, never on a later call (#1872).
+    """
+
+    override = (overrides or {}).get(model_id)
+    if override is not None:
+        return replace(heuristic_capabilities(model_id), **override, is_heuristic=False)
+    caps = heuristic_capabilities(model_id)
+    with _warned_lock:
+        first = model_id not in _warned
+        _warned.add(model_id)
+    if first:
+        source = "from the bundled heuristic table" if model_id in _HEURISTIC_CAPS else "defaulted"
+        _log.warning(
+            "Capabilities for model %r are %s (function_calling=%s, vision=%s, json_output=%s), "
+            "not read from the platform, so they may be wrong for this model. To state them, set "
+            'them under [donkey.llm.capabilities."%s"] in .donkey-kit.toml or pass '
+            "llm_capabilities={%r: {...}} to Donkey.from_env().",
+            model_id,
+            source,
+            caps.function_calling,
+            caps.vision,
+            caps.json_output,
+            model_id,
+            model_id,
+        )
+    return caps

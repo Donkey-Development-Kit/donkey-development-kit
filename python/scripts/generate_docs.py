@@ -276,7 +276,9 @@ def settings_index() -> str:
     ]
     intro = (
         "Every `DonkeyConfig` field except `cost` (set per dimension, see\n"
-        "[Cost-attribution tags](/reference/configuration/attribution#cost-attribution-tags)), "
+        "[Cost-attribution tags](/reference/configuration/attribution#cost-attribution-tags)) "
+        "and `llm_capabilities` (set per model id, see\n"
+        "[Model capabilities](/reference/configuration/attribution#model-capabilities)), "
         "in the order the SDK reads\n"
         f"them. The config-file key goes in the `[donkey]` table of `{config.TOML_NAME}`.\n"
         "This table is generated from the field table in `core/config.py`.\n"

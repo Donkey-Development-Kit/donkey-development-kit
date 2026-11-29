@@ -16,7 +16,7 @@ from donkey_kit.core import config as config_module
 from donkey_kit.core.config import DonkeyConfig
 
 # ``cost`` is set per dimension (DONKEY_COST_TEAM, ...), not by one env var.
-_NOT_ENV = {"cost"}
+_NOT_ENV = {"cost", "llm_capabilities"}
 
 
 @pytest.fixture
