@@ -119,6 +119,67 @@ def test_json_only_response_pii_capture_and_provenance() -> None:
     }
 
 
+def _elicitation_exchange(name: str) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """The fixture's reply, plus the SSE events and tool result of its ``tools/call``."""
+    capture = json.loads((_FIXTURES / f"elicitation-decline-{name}.json").read_text("utf-8"))
+    call, reply = capture["exchanges"]
+    assert json.loads(call["request"]["body"])["method"] == "tools/call"
+    assert call["response"]["status"] == 200
+    assert call["response"]["headers"]["content-type"] == "text/event-stream"
+    events = [
+        json.loads(block.removeprefix("event: message\ndata: "))
+        for block in call["response"]["body"].removesuffix("\n\n").split("\n\n")
+    ]
+    assert reply["response"]["status"] == 202
+    return json.loads(reply["request"]["body"]), events[0], events[1]["result"]
+
+
+@pytest.mark.parametrize(
+    ("name", "action", "approved_by", "ran"),
+    [
+        ("clean-accept", "accept", "reviewer", True),
+        ("pii-accept", "accept", "capture@example.com", False),
+        ("decline", "decline", None, False),
+        ("pii-control", "accept", "capture@example.com", True),
+    ],
+)
+def test_elicitation_decline_rewrite_is_visible_only_as_a_declined_tool_result(
+    name: str, action: str, approved_by: str | None, ran: bool
+) -> None:
+    """Ledger §9: wire evidence of the PII Detector's elicitation reply handling (#1384)."""
+    reply, elicitation, result = _elicitation_exchange(name)
+    assert elicitation["method"] == "elicitation/create"
+    assert elicitation["params"]["mode"] == "form"
+    assert reply["id"] == elicitation["id"]
+    assert reply["result"]["action"] == action
+    assert reply["result"].get("content", {}).get("approved_by") == approved_by
+    assert result["isError"] is (not ran)
+    text = result["content"][0]["text"]
+    if ran:
+        assert "ddk-openai-model-routing" in text
+    else:
+        assert text.startswith("lookup_proxy was not run: the user declined the approval")
+    # Not a gateway refusal: no JSON-RPC error and no policy marker anywhere.
+    assert "error" not in result
+    assert "mcp-pii-detector" not in json.dumps(result)
+
+
+def test_elicitation_capture_provenance_and_scrub() -> None:
+    provenance = json.loads((_FIXTURES / "elicitation-decline.provenance.json").read_text("utf-8"))
+    assert provenance["captured_on"] == "2026-11-30"
+    assert provenance["definition"] == {"assetId": "mcp-pii-detector", "version": "1.0.1"}
+    assert provenance["implementation"]["version"] is None  # never read from the gateway
+    assert provenance["configuration"] == {"entities": ["Email"], "action": "Reject"}
+    assert provenance["wire_body_modified"] is False
+    assert provenance["verification"]["temporary_policies_remaining"] == 0
+    assert provenance["verification"]["exact_original_chain_restored"] is True
+    for path in _FIXTURES.glob("elicitation-decline*.json"):
+        capture = json.loads(path.read_text("utf-8"))
+        for exchange in capture.get("exchanges", []):
+            assert set(exchange["response"]["headers"]) <= {"content-type", "server"}
+        assert "Authorization" not in path.read_text("utf-8")
+
+
 def test_poisoning_is_schema_drift_and_remove_tool_empties_catalog() -> None:
     _, blocked = _capture("poisoning-block-list")
     findings = blocked["error"]["data"]["findings"]

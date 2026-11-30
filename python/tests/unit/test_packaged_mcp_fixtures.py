@@ -115,6 +115,7 @@ def test_manifest_covers_exactly_the_copied_tree_without_served_shapes() -> None
     assert fixtures.fixture_bytes("anypoint", "README.mcp.md")
     assert not (root / "mcp_policies" / "pii-response-json.json").is_file()
     assert not (root / "mcp_policies" / "pii-response-json.provenance.json").is_file()
+    assert not list((root / "mcp_policies").glob("elicitation-decline*"))
 
 
 @pytest.mark.parametrize("path", sorted(_LOCK))

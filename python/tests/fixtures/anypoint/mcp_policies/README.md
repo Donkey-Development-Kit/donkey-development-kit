@@ -97,12 +97,13 @@ After every scenario the original policy IDs were present again:
 `9667746` (API Key). After the final redeploy, discovery returned the original
 four tools and `calculate("6*7")` returned HTTP 200 SSE text `42`.
 
-**Not yet captured:** the elicitation `decline` rewrite.
+**Elicitation decline rewrite:** captured 2026-11-30, see
+[Elicitation Decline Rewrite](#elicitation-decline-rewrite-2026-11-30-1384).
 The JSON-response attempt on Mule-hosted instance `21263396` hit HTTP 401
 `Authentication Attempt Failed` with the available consumer credentials; those
 responses are not fixtures or verification evidence. Its temporary PII policies
 were removed and its original policy IDs restored and redeployed. Issue #1384
-stays open for elicitation; #1390 owns detailed payload-transform coverage.
+stays open for the PII Detector on a live SSE stream (#1618); #1390 owns detailed payload-transform coverage.
 No SDK matcher, guard, or framework-support claim changes in this capture slice.
 
 ### Payload Optimization Transforms (2026-11-07, #1639, #1640)
@@ -171,3 +172,43 @@ Not explored: results over the default 8000-byte threshold, a proxy that answers
 non-2xx or times out (only an unresolvable host was seen), content entries
 beyond the first, and the `tool_overrides` interaction. The model's output is
 non-deterministic, so the contract test checks the size drop, not the exact bytes.
+
+### Elicitation Decline Rewrite (2026-11-30, #1384)
+
+Test-only captures (not packaged or simulator-served, like `pii-response-json`).
+Files: `elicitation-decline-{clean-accept,pii-accept,decline,pii-control}.json`
+and `elicitation-decline.provenance.json`. Each fixture keeps the two wire
+exchanges that matter, bodies verbatim as strings, in order: the client's
+`tools/call` POST with its SSE response (the server's `elicitation/create`
+request, then the tool result), and the client's reply POST (HTTP 202).
+Only `content-type` and `server` headers are kept.
+
+Setup: `mcp-pii-detector` definition `1.0.1` attached to `ddk-langgraph-mcp`
+(`21261437`, Omni Gateway `1.15.0`) as `{"entities":["Email"],"action":"Reject"}`,
+that instance redeployed alone, 30 s wait, protocol `2025-06-18`. The upstream
+tool `lookup_proxy` asks for a human approval through `elicitation/create` before
+it runs. The policy's implementation version was not read from the gateway.
+1.0.3 was the newest published when this ran, and it replaced 1.0.2, which
+buffered the SSE stream so the client never saw the elicitation (empty 502 or
+timeout). That the elicitation now reaches the client is the observable change.
+
+| Client reply | Policy | Observed |
+| --- | --- | --- |
+| accept, `approved_by: "reviewer"` | attached | tool ran, `isError: false` |
+| accept, `approved_by: "capture@example.com"` | attached | tool **not run**: `lookup_proxy was not run: the user declined the approval`, `isError: true` |
+| decline | attached | tool not run, same declined message |
+| accept, `approved_by: "capture@example.com"` | none (control) | tool ran, `isError: false` |
+
+The rewrite is inferred from the server's result: the client sent `accept`, and
+the upstream server reported a decline, which the control run does not. The
+rewritten request itself is not on the client wire. The decline did not come
+with a JSON-RPC error and carried no policy marker, so there is no
+`PIIDetected` shape to type here.
+
+The attach/probe/remove cycle ran twice with identical results. Both times the
+temporary policy was removed, the original six-policy chain
+(`9667638`, `9667744`, `9667745`, `9667746`, `9858934`, `9858936`) was confirmed
+and the instance redeployed alone. A post-restore control run accepted the
+synthetic email and the tool ran. The `email` is synthetic input from the client;
+no real PII was sent. The 2026-11-02 chain in "Original SSE Capture Restoration"
+above predates the tracing and agent-connection-telemetry policies.
