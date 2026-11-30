@@ -139,6 +139,12 @@
   uses existing invalid-body behavior: an empty payload on OpenAI routes (default
   happy-path `200` absent a scenario), and captured invalid-JSON `400` on native
   Anthropic/Gemini routes, not an uncaught parser error.
+- `donkey expose` and `donkey preflight` no longer read the 0.2.0 forms (#1890).
+  `--path` is now an unknown option, and a bare service ID is read as a path
+  again, so `donkey preflight my-svc` stops with `nothing to scan at my-svc` and
+  a hint to pass `--service my-svc`. Pass the path as the argument and the
+  service as `--service`: `donkey preflight ./repo --service my-svc` or
+  `donkey expose --service my-svc`.
 
 ## 0.2.1: CLI argument swap, an async lock() and narrower refusal types
 
@@ -161,13 +167,11 @@ the service ID moved to `--service`. A bare service ID is read as a path, so
 | 0.2.0 (old) | `donkey preflight my-svc` or `donkey expose my-svc --path ./repo` |
 | 0.2.1 (new) | `donkey preflight ./repo --service my-svc` or `donkey expose --service my-svc` |
 
-**Back-compat:** the old `SERVICE --path PATH` form still works. The hidden
-`--path` option is read, the first positional is taken as the service, and
-the command prints a deprecation warning on stderr. The bare `donkey preflight
-SERVICE` form, with no `--path`, is also deprecated: #1667 makes a single
-positional that is not an existing path and matches a declared service ID
-behave as `--service`, with the same warning. Both old forms are deprecated
-and are removed in 0.3.0.
+**Back-compat:** 0.2.1 kept two old forms working with a deprecation warning on
+stderr: `SERVICE --path PATH`, through the hidden `--path` option, and a bare
+`donkey preflight SERVICE`, where a single positional that is not an existing
+path and matches a declared service ID behaved as `--service` (#1667). Both
+were removed in 0.3.0 (#1890); see the first section above.
 
 **Fix:** pass the path as the argument and the service as `--service`. Only
 `--service` is needed when the project declares more than one service.
