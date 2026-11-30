@@ -3,7 +3,10 @@
 <!-- toc -->
 **Contents**
 
-- [Approval and credential hardening](#approval-and-credential-hardening)
+- [0.3.0: the 0.2.0 CLI forms are removed, and a spent wallet is WalletExhausted](#030-the-020-cli-forms-are-removed-and-a-spent-wallet-is-walletexhausted)
+  - [1. The 0.2.0 donkey expose and donkey preflight forms are removed](#1-the-020-donkey-expose-and-donkey-preflight-forms-are-removed)
+  - [2. A spent model wallet raises WalletExhausted](#2-a-spent-model-wallet-raises-walletexhausted)
+- [0.2.2: approval and credential hardening](#022-approval-and-credential-hardening)
 - [0.2.1: CLI argument swap, an async lock() and narrower refusal types](#021-cli-argument-swap-an-async-lock-and-narrower-refusal-types)
   - [1. donkey expose and donkey preflight take the path, not the service](#1-donkey-expose-and-donkey-preflight-take-the-path-not-the-service)
   - [2. donkey.tools.lock() is async](#2-donkeytoolslock-is-async)
@@ -71,7 +74,53 @@
   - [17. donkey-kit[all] leaves out the seven connection_kwargs() frameworks](#17-donkey-kitall-leaves-out-the-seven-connection_kwargs-frameworks)
 <!-- tocstop -->
 
-## Approval and credential hardening
+## 0.3.0: the 0.2.0 CLI forms are removed, and a spent wallet is WalletExhausted
+
+Two changes since `0.2.3` can affect existing code. The first removes the CLI
+forms that 0.2.1 deprecated. The second changes which exception type one
+gateway refusal raises.
+
+### 1. The 0.2.0 `donkey expose` and `donkey preflight` forms are removed
+
+**Who:** scripts, CI jobs and runbooks that still call
+`donkey expose SERVICE --path PATH` or a bare `donkey preflight SERVICE`. 0.2.1
+to 0.2.3 accepted these with a deprecation warning (#1667); 0.3.0 removes them
+(#1890).
+
+**Symptom:** `--path` is now an unknown option, so the command exits `2` with
+`No such option: --path`. A bare service ID is read as a path again, so
+`donkey preflight my-svc` stops with `nothing to scan at my-svc` and a hint to
+pass `--service my-svc`.
+
+| | Command |
+|---|---|
+| 0.2.0 (removed) | `donkey preflight my-svc` or `donkey expose my-svc --path ./repo` |
+| 0.2.1 and later | `donkey preflight ./repo --service my-svc` or `donkey expose --service my-svc` |
+
+**Fix:** pass the path as the argument and the service as `--service`. If you
+followed the deprecation warning on 0.2.1 to 0.2.3, nothing changes.
+
+### 2. A spent model wallet raises `WalletExhausted`
+
+**Who:** code that checks `type(err) is TokenBudgetExceeded`, reads
+`err.policy`, or counts refusals by type name, on an LLM proxy `429`.
+`except TokenBudgetExceeded` and `donkey.on(TokenBudgetExceeded)` still catch it.
+
+**Symptom:** the model wallet's exhaustion `429` carries
+`x-model-wallet-selected` and `retry-after`, and no `x-token-*` headers. 0.2.3
+raised `TokenBudgetExceeded` for it. 0.3.0 raises `WalletExhausted`, a
+`TokenBudgetExceeded` subclass with `.wallet` and `.retry_after` (#1865). Its
+`.policy` is `model-wallet` rather than `token-rate-limit`. The run ledger counts it
+under `refusal_counts["WalletExhausted"]`, and the `donkey.policy.type` span
+attribute is `wallet_exhausted` rather than `token_budget`. A token-window `429`
+is unchanged and stays `TokenBudgetExceeded`.
+
+**Fix:** keep catching `TokenBudgetExceeded`, or catch `WalletExhausted` to
+handle a spent wallet on its own. A wallet stays spent until its window resets,
+so wait for `retry_after` or ask the wallet's owner to raise the limit. See
+[Errors](/errors).
+
+## 0.2.2: approval and credential hardening
 
 - Approval-gated tools now execute detached argument snapshots. Mutating the
   original arguments or nested `Approval.arguments` values cannot change the
@@ -139,12 +188,6 @@
   uses existing invalid-body behavior: an empty payload on OpenAI routes (default
   happy-path `200` absent a scenario), and captured invalid-JSON `400` on native
   Anthropic/Gemini routes, not an uncaught parser error.
-- `donkey expose` and `donkey preflight` no longer read the 0.2.0 forms (#1890).
-  `--path` is now an unknown option, and a bare service ID is read as a path
-  again, so `donkey preflight my-svc` stops with `nothing to scan at my-svc` and
-  a hint to pass `--service my-svc`. Pass the path as the argument and the
-  service as `--service`: `donkey preflight ./repo --service my-svc` or
-  `donkey expose --service my-svc`.
 
 ## 0.2.1: CLI argument swap, an async lock() and narrower refusal types
 
@@ -171,7 +214,8 @@ the service ID moved to `--service`. A bare service ID is read as a path, so
 stderr: `SERVICE --path PATH`, through the hidden `--path` option, and a bare
 `donkey preflight SERVICE`, where a single positional that is not an existing
 path and matches a declared service ID behaved as `--service` (#1667). Both
-were removed in 0.3.0 (#1890); see the first section above.
+were removed in 0.3.0 (#1890); see
+[the 0.3.0 section](#1-the-020-donkey-expose-and-donkey-preflight-forms-are-removed).
 
 **Fix:** pass the path as the argument and the service as `--service`. Only
 `--service` is needed when the project declares more than one service.
