@@ -116,7 +116,7 @@ donkey.current_run: RunLedger | None
 
 A snapshot of the bound `donkey.run()` block's ledger, or `None` outside a run.
 
-Guide: [`/telemetry#run-ledger`](https://docs.donkey-kit.dev/telemetry.md#run-ledger)
+Guide: [`/correlation#run-ledger`](https://docs.donkey-kit.dev/correlation.md#run-ledger)
 
 ### `donkey.openai()`
 
@@ -142,7 +142,7 @@ donkey.registry: ExchangeRegistry
 
 The Exchange registry client used for tool discovery and resolution.
 
-Guide: [`/tool-access/discovery`](https://docs.donkey-kit.dev/tool-access/discovery.md)
+Guide: [`/registry/discovery/mcp`](https://docs.donkey-kit.dev/registry/discovery/mcp.md)
 
 ### `donkey.a2a`
 
@@ -152,7 +152,7 @@ donkey.a2a: A2AFacade
 
 Governed outbound A2A sends and context-managed streams.
 
-Guide: [`/tool-access/a2a`](https://docs.donkey-kit.dev/tool-access/a2a.md)
+Guide: [`/a2a/call`](https://docs.donkey-kit.dev/a2a/call.md)
 
 ### `donkey.tools`
 
@@ -177,10 +177,19 @@ donkey.run(
     business_group: str | None = None,
     typed_refusals: bool = True,
     ledger_max_entries: int = 1000,
+    **dimensions: str | None,
 ) -> RunScope
 ```
 
 Group one logical agent run under a shared correlation id.
+
+### `donkey.evaluate()`
+
+```python nocheck
+donkey.evaluate(*, on: Literal['run_end'], with_: RunScorer) -> None
+```
+
+Score every `donkey.run()` block at its end, on the run span.
 
 ### `donkey.run_from_headers()`
 
@@ -195,12 +204,13 @@ donkey.run_from_headers(
     business_group: str | None = None,
     typed_refusals: bool = True,
     ledger_max_entries: int = 1000,
+    **dimensions: str | None,
 ) -> RunScope
 ```
 
 Join the caller's run: `run`, with the id read from an inbound request's headers.
 
-Guide: [`/telemetry`](https://docs.donkey-kit.dev/telemetry.md)
+Guide: [`/correlation`](https://docs.donkey-kit.dev/correlation.md)
 
 ### `donkey.correlation_headers()`
 
@@ -228,10 +238,13 @@ donkey.attribution(
     project: str | None = None,
     env: str | None = None,
     enduser_id: str | None = None,
+    **dimensions: str | None,
 ) -> AttributionScope
 ```
 
 Attribute every governed call in the block to a business group and cost tags, per request, without starting a run.
+
+Guide: [`/cost-attribution`](https://docs.donkey-kit.dev/cost-attribution.md)
 
 ### `donkey.cache()`
 
@@ -268,6 +281,7 @@ donkey.governed(
     enduser_id: str | None = None,
     business_group: str | None = None,
     typed_refusals: bool = True,
+    **dimensions: str | None,
 ) -> Callable[P, R] | Callable[[Callable[P, R]], Callable[P, R]]
 ```
 
@@ -299,7 +313,7 @@ donkey.agent(*, name: str, skills: Sequence[str] = ()) -> Callable[[Callable], C
 
 Mark a callable as an agent entry point, recording its name, skills and docstring in an introspectable registry.
 
-Guide: [`/a2a`](https://docs.donkey-kit.dev/a2a.md)
+Guide: [`/registry/serve`](https://docs.donkey-kit.dev/registry/serve.md)
 
 ### `donkey.serve()`
 
@@ -316,7 +330,7 @@ donkey.serve(
 
 Serve a `@donkey.agent` handler over A2A on `host:port`, blocking until the server stops.
 
-Guide: [`/a2a`](https://docs.donkey-kit.dev/a2a.md)
+Guide: [`/registry/serve`](https://docs.donkey-kit.dev/registry/serve.md)
 
 ### `donkey.approvals`
 
@@ -374,7 +388,7 @@ donkey.simulate_mcp(
 
 Inject a captured gateway refusal into MCP tool calls, no gateway.
 
-Guide: [`/simulator`](https://docs.donkey-kit.dev/simulator.md)
+Guide: [`/simulator/mcp`](https://docs.donkey-kit.dev/simulator/mcp.md)
 
 ### `donkey.simulate_a2a()`
 
@@ -391,7 +405,7 @@ donkey.simulate_a2a(
 
 Inject a captured gateway refusal into outbound A2A calls, no gateway.
 
-Guide: [`/simulator`](https://docs.donkey-kit.dev/simulator.md)
+Guide: [`/simulator/a2a`](https://docs.donkey-kit.dev/simulator/a2a.md)
 
 ### `donkey.flush_telemetry()`
 
@@ -542,7 +556,7 @@ List logical models the proxy exposes.
 donkey.llm.resolve(model_id: str, *, provider: str | None = None) -> ModelHandle
 ```
 
-A heuristic `ModelHandle` for a known model id.
+A `ModelHandle` for a model id.
 
 ## `Budget` (`donkey.budget`)
 
@@ -690,6 +704,7 @@ is raised.
 | `UngovernedMcpServer` | `DonkeyError` | A `ToolSet` binding was refused because a server in it is not governed. |
 | `UpstreamModelError` | `DonkeyError` | Provider-side failure (5xx). Retryable. |
 | `UpstreamRequestError` | `DonkeyError` | The upstream provider rejected the request (4xx), passed through the gateway verbatim (e.g. OpenAI `model_not_found`). This is a client-side mistake, NOT a gateway policy refusal and NOT a provider outage, so it is terminal (never retried) but distinct from `PolicyViolation`. |
+| `WalletExhausted` | `TokenBudgetExceeded` | A model wallet is spent: the gateway refused the call because the wallet that matched the caller has no budget left in its window. |
 
 ## Other exports
 
@@ -707,7 +722,7 @@ is raised.
 | `CacheScope` | class | A **dual sync/async** context manager that applies `CacheControls` to the governed calls made in its block. |
 | `Classifier` | class | `classify`: call it to map an error response to a typed `DonkeyError`; register a custom policy's refusal shape on it. |
 | `ConfigOverrides` | class | The public `DonkeyConfig` fields, each optional, as keyword arguments: what `DonkeyConfig.resolve`, `DonkeyConfig.with_overrides` and `Donkey.from_env` accept, so a misspelt field fails type checking. |
-| `CostTags` | class | The fixed four-dimension cost-attribution set. |
+| `CostTags` | class | The fixed four-dimension cost-attribution set, plus the values of any custom dimensions. |
 | `Donkey` | class | The SDK entry point: one governed handle on Agent Fabric. |
 | `DonkeyAsyncClientView` | class | A non-owning `httpx.AsyncClient` over a shared `DonkeyAsyncClient`. |
 | `DonkeyClientView` | class | The blocking twin of `DonkeyAsyncClientView`, over a shared `DonkeyClient`. Get one from `DonkeyClient.view`. |

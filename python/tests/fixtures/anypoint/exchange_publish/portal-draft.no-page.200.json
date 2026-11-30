@@ -1,0 +1,20 @@
+{
+  "assetId": "ddk-verify-1487-fixture",
+  "createdDate": "2026-11-29T16:36:16.079Z",
+  "draftStatus": "PUBLISHED",
+  "groupId": "00000000-0000-4000-8000-4256cc8e6f68",
+  "id": "00000000-0000-4000-8000-685fe596243b",
+  "organizationId": "00000000-0000-4000-8000-4256cc8e6f68",
+  "pages": [
+    {
+      "name": "home",
+      "path": "home",
+      "synthetic": true
+    }
+  ],
+  "projectId": "00000000-0000-4000-8000-3a50d18df39d",
+  "publishedVersionReferenceId": "0000000000000000000000000000000000000000",
+  "updatedDate": "2026-11-29T16:36:16.079Z",
+  "versionGroup": "_1.0",
+  "versionId": "1.0.0"
+}

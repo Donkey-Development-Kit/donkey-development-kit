@@ -1,3 +1,8 @@
+// Sidebar order, grouped by capability first, surface second (#1851, revising the
+// surface-first layout of epic #1824). Each capability is a group or a folder, and
+// where a capability differs by surface its surfaces are same-named leaf pages in a
+// fixed order: Models, MCP tools, A2A agents.
+// `display: 'children'` lifts a container folder's children into its parent group.
 export default {
   '-- get-started': {
     type: 'separator',
@@ -6,15 +11,26 @@ export default {
   index: 'Introduction',
   quickstart: 'Quickstart',
   'feature-overview': 'Feature overview',
-  '-- model-access': {
+  'use-with-your-agent': 'Use with your coding agent',
+  '-- connect': {
     type: 'separator',
-    title: 'Model access',
+    title: 'Connect',
   },
-  frameworks: 'Frameworks',
+  connect: 'Overview',
+  'supported-frameworks': { title: 'Supported frameworks', theme: { collapsed: true } },
+  frameworks: { title: 'Models', theme: { collapsed: true } },
+  'tool-access': { title: 'MCP tools', theme: { collapsed: true } },
+  a2a: { title: 'A2A agents', theme: { collapsed: true } },
+  '-- registry': {
+    type: 'separator',
+    title: 'Registry & catalog',
+  },
+  registry: { display: 'children' },
   '-- governance': {
     type: 'separator',
     title: 'Governance',
   },
+  governance: { display: 'children' },
   errors: 'Typed refusals',
   'refusal-handlers': 'Refusal handlers',
   'custom-policies': 'Custom policies',
@@ -22,52 +38,34 @@ export default {
   identity: 'Identity',
   hitl: 'Human-in-the-loop',
   policies: 'Policy handshake',
-  'a2a-gateway-policies': 'A2A gateway policies',
   '-- observability': {
     type: 'separator',
     title: 'Observability',
   },
-  telemetry: 'Telemetry & cost',
-  '-- developer-tooling': {
+  telemetry: 'OpenTelemetry spans',
+  correlation: 'Correlation IDs',
+  'cost-attribution': 'Cost attribution',
+  '-- build-test-ship': {
     type: 'separator',
-    title: 'Developer tooling',
+    title: 'Build, test & ship',
   },
   simulator: 'Local simulator',
   testing: 'Testing & conformance',
-  cli: 'CLI & decorators',
+  decorators: 'Decorators',
+  cli: 'CLI',
   troubleshooting: 'Troubleshooting',
-  'use-with-your-agent': 'Use with your coding agent',
-  '-- registry': {
+  '-- learn': {
     type: 'separator',
-    title: 'Registry & catalog',
-  },
-  'tool-access': 'Tool access',
-  a2a: 'A2A agents',
-  publishing: 'Scan & publish',
-  '-- scenarios': {
-    type: 'separator',
-    title: 'Scenarios',
+    title: 'Learn',
   },
   scenarios: 'Scenarios',
-  '-- examples': {
-    type: 'separator',
-    title: 'Examples',
-  },
   examples: 'Examples',
-  '-- roadmap': {
+  '-- reference-project': {
     type: 'separator',
-    title: 'Roadmap',
-  },
-  roadmap: 'Roadmap',
-  'release-notes': 'Release notes',
-  '-- community': {
-    type: 'separator',
-    title: 'Community',
-  },
-  community: 'Community',
-  '-- reference': {
-    type: 'separator',
-    title: 'Reference',
+    title: 'Reference & project',
   },
   reference: 'Reference',
+  'release-notes': 'Release notes',
+  roadmap: 'Roadmap',
+  community: 'Community',
 }

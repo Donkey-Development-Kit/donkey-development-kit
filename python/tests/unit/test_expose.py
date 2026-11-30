@@ -412,7 +412,7 @@ async def test_a_label_taken_by_another_asset_fails_the_instance(
     assert f"POST {APIM}/apis" not in anypoint.writes()
 
 
-async def test_more_instances_than_one_read_returns_fails_rather_than_guess(
+async def test_an_instance_list_that_never_reaches_its_total_fails_rather_than_guess(
     build: Build, anypoint: FakeAnypoint, http: httpx.AsyncClient
 ) -> None:
     anypoint.refuse["list"] = httpx.Response(200, json={"total": 501, "assets": []})
@@ -420,7 +420,38 @@ async def test_more_instances_than_one_read_returns_fails_rather_than_guess(
     report = await _run(build(), http)
 
     assert report.steps[3].status == "failed"
-    assert "501 instances" in report.steps[3].detail
+    assert "501 API assets" in report.steps[3].detail
+    assert f"POST {APIM}/apis" not in anypoint.writes()
+
+
+async def test_the_instance_on_a_later_page_is_found_and_reused(
+    build: Build, anypoint: FakeAnypoint, http: httpx.AsyncClient
+) -> None:
+    for n in range(104):
+        anypoint.add_instance(f"filler-{n}", f"filler-{n}")
+    api_id = anypoint.add_instance(MCP, MCP, target=GATEWAY)
+
+    report = await _run(build(), http)
+
+    assert _statuses(report)["instance"] == "present"
+    assert f"({api_id})" in report.steps[3].detail
+    assert f"POST {APIM}/apis" not in anypoint.writes()
+
+
+async def test_a_label_in_the_tail_of_a_multi_instance_listing_is_not_missed(
+    build: Build, anypoint: FakeAnypoint, http: httpx.AsyncClient
+) -> None:
+    # 104 assets with two instances each: the first page already holds 200 rows,
+    # more than the 104 assets ``total`` counts, so comparing the two would pass.
+    for n in range(104):
+        anypoint.add_instance(f"filler-{n}-a", f"filler-{n}")
+        anypoint.add_instance(f"filler-{n}-b", f"filler-{n}")
+    anypoint.add_instance(MCP, "someone-else")
+
+    report = await _run(build(), http)
+
+    assert report.steps[3].status == "failed"
+    assert f"{ORG}:someone-else" in report.steps[3].detail
     assert f"POST {APIM}/apis" not in anypoint.writes()
 
 

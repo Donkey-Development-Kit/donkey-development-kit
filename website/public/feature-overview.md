@@ -11,7 +11,29 @@ Everything below hangs off a single shared transport inside your process — the
 one place where every request enters and every response leaves. Each capability
 attaches there once, so you never wire it call by call.
 
-## Model access
+## Capability by surface
+
+DDK's capabilities apply to three surfaces an agent reaches through the gateway:
+**models**, **MCP tools** and **A2A agents**. Pick the row for what you want to
+do and the column for the surface. **n/a** means the capability does not apply to
+that surface today. Each linked page carries its own status badge.
+
+| Capability | Models | MCP tools | A2A agents |
+|---|---|---|---|
+| **Connect** | [Models](https://docs.donkey-kit.dev/frameworks.md) | [MCP tools](https://docs.donkey-kit.dev/tool-access.md) | [A2A agents](https://docs.donkey-kit.dev/a2a.md) |
+| **Discover** | [Models](https://docs.donkey-kit.dev/registry/discovery/models.md) | [MCP tools](https://docs.donkey-kit.dev/registry/discovery/mcp.md) | [A2A agents](https://docs.donkey-kit.dev/registry/discovery/a2a.md) |
+| **Pin** | n/a | [Pinning & lockfile](https://docs.donkey-kit.dev/registry/lockfile.md) | n/a |
+| **Publish** | n/a | [Scan & publish](https://docs.donkey-kit.dev/registry/publish.md#publishing-mcp-servers) | [Scan & publish](https://docs.donkey-kit.dev/registry/publish.md#publishing-agents) |
+| **Serve** | n/a | n/a | [Serve & expose](https://docs.donkey-kit.dev/registry/serve.md) |
+| **Gateway policies** | [Models](https://docs.donkey-kit.dev/governance/gateway-policies/models.md) | [MCP tools](https://docs.donkey-kit.dev/governance/gateway-policies/mcp.md) | [A2A agents](https://docs.donkey-kit.dev/governance/gateway-policies/a2a.md) |
+| **Typed refusals, handlers, approvals** | [Typed refusals](https://docs.donkey-kit.dev/errors.md) | [Typed refusals](https://docs.donkey-kit.dev/errors.md#json-rpc-refusal-matching), [step-up](https://docs.donkey-kit.dev/hitl/gateway-step-up.md#step-up-on-a-tool-call) | [Typed refusals](https://docs.donkey-kit.dev/errors.md#json-rpc-refusal-matching), [challenges](https://docs.donkey-kit.dev/hitl/gateway-step-up.md#a2a-authorization-code-challenges) |
+| **Observability** | [Spans](https://docs.donkey-kit.dev/telemetry.md) | [Spans](https://docs.donkey-kit.dev/telemetry.md) | [Outbound A2A spans](https://docs.donkey-kit.dev/telemetry.md#outbound-a2a-spans), [hops](https://docs.donkey-kit.dev/correlation.md#across-agent-hops) |
+| **Test offline** | [Simulator](https://docs.donkey-kit.dev/simulator.md) | [MCP faults](https://docs.donkey-kit.dev/simulator/mcp.md) | [A2A faults](https://docs.donkey-kit.dev/simulator/a2a.md) |
+
+The sections below describe each capability in turn. The first three cover the
+surfaces themselves, and the ones after them cut across all three.
+
+## Models
 
   
     **Purpose:** point any of eight agent frameworks at your governed Omni
@@ -43,6 +65,43 @@ Every adapter offers the same governed connection three ways — a factory on a
 shared `Donkey` (`donkey.langgraph.chat_model(...)`), a module-level factory
 (`from donkey_kit.integrations.langgraph import chat_model`), or
 `connection_kwargs()` when you want to build the native object yourself.
+
+Model calls also carry the model policies: [Model gateway policies](https://docs.donkey-kit.dev/governance/gateway-policies/models.md)
+lists each one and what your code sees, and [Routing & fallback](https://docs.donkey-kit.dev/frameworks/routing.md)
+covers how the gateway picks the provider.
+
+## MCP tools
+
+  
+    **Purpose:** discover governed MCP tools from the catalog and bind them as
+    native framework tools. **Advantage:** allow/deny filtering and approval
+    gates, and a `donkey.lock` that turns catalog drift into a typed error —
+    only governed tools reach your agent.
+  
+
+The MCP policies the gateway enforces on tool calls are on
+[MCP gateway policies](https://docs.donkey-kit.dev/governance/gateway-policies/mcp.md).
+
+## A2A agents
+
+  
+    **Purpose:** `donkey.serve()` makes your agent callable by other agents in
+    one line, on the official `a2a-sdk`; `donkey expose` puts it behind a
+    gateway instance with its policies; `donkey dev` puts a simulated gateway in
+    front of it on your laptop. **Advantage:** the agent card is generated from your code, and
+    inbound tasks are governed with the same correlation, spans and
+    refusals.
+  
+  
+    **Purpose:** `donkey.a2a.send()` and context-managed `stream()` delegate
+    using official SDK requests and responses. **Advantage:** registry-pinned
+    gateway routing, per-request credentials and local stream cleanup.
+    Provisional API; successful gateway send and SSE are not yet live-verified
+    by this implementation. Framework agent-as-tool binding remains planned.
+  
+
+The A2A policies the gateway enforces are on
+[A2A gateway policies](https://docs.donkey-kit.dev/governance/gateway-policies/a2a.md).
 
 ## Governance
 
@@ -94,9 +153,14 @@ shared `Donkey` (`donkey.langgraph.chat_model(...)`), a module-level factory
     out by default. Zero-config OTLP export.
   
   
-    **Purpose:** `donkey.run(id=…, team=…, project=…)` binds one correlation
-    ID and validated cost tags to every call in a task. **Advantage:** your
-    log line, your span and the gateway's audit record join on the same ID.
+    **Purpose:** `donkey.run(id=…)` binds one correlation ID to every call in a
+    task. **Advantage:** your log line, your span and the gateway's audit record
+    join on the same ID.
+  
+  
+    **Purpose:** `donkey.run(team=…, project=…)` binds validated cost tags to
+    every call in a task. **Advantage:** spend is attributed to the team, project
+    or environment that caused it, in the gateway's own records.
   
   
     **Purpose:** `donkey.last_call` records which gateway served the call,
@@ -104,7 +168,7 @@ shared `Donkey` (`donkey.langgraph.chat_model(...)`), a module-level factory
     substitution — or make it raise — instead of discovering it in a bill.
   
 
-## Developer tooling
+## Build, test & ship
 
   
     **Purpose:** `donkey mock` replays real gateway responses and refusal
@@ -124,28 +188,6 @@ shared `Donkey` (`donkey.langgraph.chat_model(...)`), a module-level factory
     function a run scope, span and typed refusals.
   
   
-    **Purpose:** the docs are published as `llms.txt` and per-page markdown.
-    **Advantage:** Cursor, Claude Code and other assistants write correct DDK
-    code from the source.
-  
-
-## Registry & catalog
-
-  
-    **Purpose:** discover governed MCP tools from the catalog and bind them as
-    native framework tools. **Advantage:** allow/deny filtering and approval
-    gates, and a `donkey.lock` that turns catalog drift into a typed error —
-    only governed tools reach your agent.
-  
-  
-    **Purpose:** `donkey.serve()` makes your agent callable by other agents in
-    one line, on the official `a2a-sdk`; `donkey expose` puts it behind a
-    gateway instance with its policies; `donkey dev` puts a simulated gateway in
-    front of it on your laptop. **Advantage:** the agent card is generated from your code, and
-    inbound tasks are governed with the same correlation, spans and
-    refusals.
-  
-  
     **Purpose:** `donkey scan` derives a model of your agents, tools and
     MCP servers from code; `donkey scaffold` adds the `.donkey-kit.toml`
     declarations they still need and says what each workflow is missing;
@@ -153,12 +195,17 @@ shared `Donkey` (`donkey.langgraph.chat_model(...)`), a module-level factory
     `donkey verify` checks the live servers and agents against what was
     published. **Advantage:** the catalog stays in sync from CI, not by hand.
   
+  
+    **Purpose:** the docs are published as `llms.txt` and per-page markdown.
+    **Advantage:** Cursor, Claude Code and other assistants write correct DDK
+    code from the source.
+  
 
-    **Purpose:** `donkey.a2a.send()` and context-managed `stream()` delegate
-    using official SDK requests and responses. **Advantage:** registry-pinned
-    gateway routing, per-request credentials and local stream cleanup.
-    Provisional API; successful gateway send and SSE are not yet live-verified
-    by this implementation. Framework agent-as-tool binding remains planned.
+## Gateway policies at a glance
+
+The policy families the gateway enforces on each surface are lined up on
+[Gateway policies](https://docs.donkey-kit.dev/governance/gateway-policies.md#policy-families-across-surfaces),
+with a link to the section that documents each one.
 
 ## What DDK leaves to the platform
 

@@ -167,10 +167,10 @@ Beside it:
   (`tests/unit/test_architecture.py`): httpx and the stdlib backfills at module
   level, plus the optional `opentelemetry` lazily.
 - **core is layered too:** `runtime` → `transport | approvals | inbound` → `budget | cache |
-  cachecontrol | identity | telemetry | toolspec` → `auth | correlation | spanflush` → `config` →
+  cachecontrol | identity | telemetry | toolspec` → `auth | correlation | spanflush` → `config | runspan` →
   `classifier | cost | endpoints | header_names | reactions | refusals` →
    `tool_access` → `_policy_spec` → `jsonrpc_refusals` →
-   `runledger | step_up | _tool_access` → `approval_types` → `errors` →
+   `runledger | step_up | wallet | _tool_access` → `approval_types` → `errors` →
   `_refusal_body | lastcall | masking` → `_verify` →
    `_wire | _response | _budget_headers | _window | _policy_sample | _scope_entry`.
   `lastcall` sits below `errors` because a `DonkeyError` reads its request id
@@ -208,6 +208,13 @@ Beside it:
   Inside a LangGraph graph the gate pauses with `interrupt()` instead
   (#212): `donkey.py` passes the LangGraph adapter's hook into `gate(natives=...)`,
   so core still imports no framework.
+  `runspan` owns the `donkey.run` span every `donkey.run()` block opens (#317,
+  #232, `BG §3.4`). On exit `correlation` has it record the run ledger's rollup
+  (calls, tool calls, refusals by type, tokens, wall time, gateway spend when
+  reported) as `donkey.run.*` attributes. A scorer registered through
+  `donkey.evaluate(...)` is then handed the ledger and its number is recorded as
+  `donkey.evaluation.score`. `telemetry` sits above `correlation`, so `donkey.py`
+  passes `telemetry.tracer` into `run_scope` rather than `runspan` importing it.
   `inbound` binds the run for one inbound A2A task (#225): it adopts the
   caller's `X-Correlation-Id` or mints one, enters `run_scope`, and opens the
   `donkey.a2a.task` span. It takes headers as a plain mapping, so it imports no
@@ -227,7 +234,9 @@ Beside it:
   0012) over `_policy_spec`, its match-spec checks; it fills a hook slot in
   `errors`, so `errors` never imports it. `step_up` (#1320) holds the OAuth2
   OBO policy's CIBA step-up types, which subclass `errors`' own, and fills a
-  second hook slot there the same way, ahead of the auth rule. `tool_access`
+  second hook slot there the same way, ahead of the auth rule. `wallet` (#315)
+  holds the spent-model-wallet refusal, a `TokenBudgetExceeded` subtype, and
+  shares that slot, ahead of the generic token-budget rule. `tool_access`
    (#312) re-exports the MCP tool-access type from `_tool_access` and delegates
    to `jsonrpc_refusals`, the framework-free error walk (ADR 0021, #1385).
    `classifier` fills its registry hook; explicit `jsonrpc_code` entries use the

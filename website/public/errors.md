@@ -1,10 +1,12 @@
-# Governed error taxonomy
+# Typed refusals
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
 The proxy doesn't just pass model calls through — it enforces policy. When it
 rejects a call, DDK turns the response into a **typed exception** so you
-branch on the governance outcome instead of parsing bodies.
+branch on the governance outcome instead of parsing bodies. This page is the
+governed error taxonomy: every refusal shape DDK types, how it is told apart,
+and what to do next.
 
 ## The rejection shapes `classify()` types
 
@@ -16,6 +18,9 @@ and the same nested-object envelope is emitted by both the upstream provider and
 a gateway policy. The authoritative discriminator is the error **`type`** plus
 specific headers.
 
+For what each model policy means for your code, policy by policy, see
+[Model gateway policies](https://docs.donkey-kit.dev/governance/gateway-policies/models.md).
+
 | Rejection | HTTP | Discriminator | Maps to |
 |---|---|---|---|
 | Client-ID enforcement (auth) | `401` | flat `{"error":"…"}` + `www-authenticate: Client-ID-Enforcement` | `AuthError` |
@@ -25,6 +30,7 @@ specific headers.
 | Regex prompt guard | `403` | top-level `matched_patterns` list (flat `error`) | `PromptInjectionBlocked` (`policy="regex-prompt-guard"`) |
 | Content safety / guardrails | `403` | header `x-llm-proxy-<vendor>-…-action: reject` (Azure Content Safety / Bedrock Guardrails / Google Model Armor / CrowdStrike AIDR). The CrowdStrike AIDR shape is read from the policy's source, not captured from a live gateway. The same header on a `503` is the policy failing closed (its moderation service was unreachable): an `UpstreamModelError` | `ContentSafetyBlocked` (sets `provider`, parses `categories`) |
 | Token rate limit | `429` | **empty body**; `x-token-limit`/`-remaining`/`-reset` headers (ms) | `TokenBudgetExceeded` (`retry_after` derived) |
+| Model wallet exhausted | `429` | `x-model-wallet-selected` and `retry-after` (seconds), `text/plain` body `{"error":"token rate limit exceeded"}`, **no** `x-token-*` | `WalletExhausted` (`retry_after`, `wallet`) |
 | Request rate limit | `429` | body `{"error":"Too Many Requests"}`; `x-ratelimit-limit`/`-remaining`/`-reset` headers (ms), **no** `x-token-*`, **no** `retry-after` | `RequestRateLimitExceeded` (`retry_after` derived) |
 | Content moderation (undiscriminated) | `4xx` | falls through — no nested `error`, no injection/guard/safety discriminator | generic `PolicyViolation` |
 | Upstream provider 4xx | `4xx` | nested `error` object **with** `code`/`type`/`param` — in an OpenAI-style object envelope `{"error":{…}}` **or** a Gemini-style list envelope `[{"error":{…}}]` (`status`→`error_type`) | `UpstreamRequestError` |
@@ -120,8 +126,8 @@ from a per-tool binding, or any call under `donkey.run()` or `typed_refusals()`,
 `GatewayApprovalPending`, `GatewayApprovalDenied` or, for the kill switch, `AgentKilled`.
 On `mcp` 2.x the client raises an `MCPError` `-32603` with no status or body, so the
 answer reaches you as the framework's own error. [Step-up on a tool
-call](https://docs.donkey-kit.dev/hitl.md#step-up-on-a-tool-call) has the details. `donkey mock
---scenario ciba:pending=2` plays the sequence offline. [Gateway step-up](https://docs.donkey-kit.dev/hitl.md#gateway-step-up)
+call](https://docs.donkey-kit.dev/hitl/gateway-step-up.md#step-up-on-a-tool-call) has the details. `donkey mock
+--scenario ciba:pending=2` plays the sequence offline. [Gateway step-up](https://docs.donkey-kit.dev/hitl/gateway-step-up.md#gateway-step-up)
 covers the whole flow.
 
 The Injection Protection shape is live-verified against a deployed proxy
@@ -164,7 +170,7 @@ A2A PII and schema-policy responses still lack a reliable policy identifier:
 guardrail headers identifies PII. Fail-closed Azure and Bedrock HTTP `503`
 responses remain `UpstreamModelError`, not `ContentSafetyBlocked` or
 `GatewayUnavailable`. A Bedrock A2A content-block shape remains unverified.
-See [A2A gateway policies](https://docs.donkey-kit.dev/a2a-gateway-policies.md) for the version-specific
+See [A2A gateway policies](https://docs.donkey-kit.dev/governance/gateway-policies/a2a.md) for the version-specific
 capture inventory and the difference between refusals and auth-required tasks.
 
 When you explicitly call `classify(response)` on a `jsonrpc: "2.0"` error
@@ -180,7 +186,7 @@ explicitly classified HTTP 200/400 envelopes are auth errors too; 429 retains
 rate-limit precedence.
 Normal HTTP classification is unchanged. MCP binding coverage and A2A
 PII/schema-specific typing are unchanged. The scoped [outbound A2A
-facade](https://docs.donkey-kit.dev/tool-access/a2a.md) now intercepts non-success HTTP responses and buffered
+facade](https://docs.donkey-kit.dev/a2a/call.md) now intercepts non-success HTTP responses and buffered
 JSON-RPC errors, including HTTP 200 error envelopes, before SDK rendering.
 Successful streams remain unread by core; the official SDK handles their
 protocol events. SDK parsing/protocol failures become safe `ToolInvocationError`.
@@ -188,7 +194,7 @@ Original HTTP responses on errors remain potentially sensitive; do not log them.
 
 ### MCP PII metadata
 
-The [MCP gateway policy inventory](https://docs.donkey-kit.dev/tool-access/gateway-policies.md) covers
+The [MCP gateway policy inventory](https://docs.donkey-kit.dev/governance/gateway-policies/mcp.md) covers
 policy configuration boundaries and which native bindings preserve these refusals.
 
 For an MCP PII rejection, `.policy` is `"mcp-pii-detector"`, `.phase` is
@@ -223,6 +229,7 @@ DonkeyError                     # base of the whole tree
 │  ├─ AgentKilled               # 403, code=agent_killed — the Agent Kill Switch blocked this agent
 │  ├─ GatewayApprovalDenied     # 403, error=access_denied — the user denied the CIBA step-up; also an ApprovalError
 │  ├─ TokenBudgetExceeded       # 429; .retry_after (seconds)
+│  │  └─ WalletExhausted        # 429, spent model wallet; .retry_after (seconds), .wallet; a TokenBudgetExceeded
 │  ├─ RequestRateLimitExceeded  # 429, rate-limiting policy; .retry_after (seconds); sibling of TokenBudgetExceeded
 │  ├─ PromptInjectionBlocked    # x-injection-protection: blocked, or regex matched_patterns
 │  ├─ ContentSafetyBlocked      # Azure Content Safety / Bedrock Guardrails / Google Model Armor / CrowdStrike AIDR (policy source) 403 reject header; .provider, .categories
@@ -270,6 +277,7 @@ never burn an exhausted budget or replay a blocked prompt.
 | `GatewayApprovalDenied` | `403`, flat `error: "access_denied"` | **No** — a `PolicyViolation`, never retried; the gateway keeps answering with the denial until its cached decision expires. | Tell the user the action was not authorized. |
 | `GatewayAuthRequired` | Complete captured v0.3 `auth-required` task with status-message `authChallenge`, decoded by the outbound facade | **No automatic replay**; not a policy refusal or CIBA polling outcome. | Validate the challenge metadata and hand it to your application's OAuth flow. DDK does not acquire tokens or resend the task; completed OAuth is unverified. |
 | `TokenBudgetExceeded` | `429`, empty body, `x-token-*` headers | **Not immediately** — never auto-retried; only worth retrying *after* the window resets. | Wait for `.retry_after` (seconds) / the reset, then retry — or request an increase in API Manager. |
+| `WalletExhausted` | `429` with `x-model-wallet-selected` and **no** `x-token-*` | **No** — a `TokenBudgetExceeded`, never retried; the wallet's window decides when it can succeed. | Wait for `.retry_after` (seconds), or ask the wallet's owner to raise the limit. It does not say whether tokens or dollars ran out. |
 | `RequestRateLimitExceeded` | `429` with `x-ratelimit-limit` and `x-ratelimit-remaining` and **no** `x-token-limit` | **Not immediately** — never auto-retried; only worth retrying *after* the window resets. | Wait for `.retry_after` (seconds) / the reset, then retry — or request an increase in API Manager. |
 | `PromptInjectionBlocked` | header `x-injection-protection: blocked`, **or** a top-level `matched_patterns` list (regex prompt guard) | **No** — a `PolicyViolation`, never retried. | Review and sanitise the untrusted input, or adjust the policy's sensitivity / deny-list in API Manager. |
 | `ContentSafetyBlocked` | `403` + `x-llm-proxy-<vendor>-…-action: reject` (Azure Content Safety / Bedrock Guardrails / Google Model Armor / CrowdStrike AIDR, whose shape is read from the policy's source and not captured live) | **No** — a `PolicyViolation`, never retried. | Revise the flagged content (`.categories`), or adjust the policy's categories / severity thresholds in API Manager (for Google Model Armor, the template's filters in Google Cloud; for CrowdStrike AIDR, the collector's AIDR policy in the Falcon console). |
@@ -278,8 +286,8 @@ never burn an exhausted budget or replay a blocked prompt.
 | `UpstreamRequestError` | non-`429` `4xx`, nested `error` with `code`/`type`/`param` (object **or** Gemini list envelope) | **No** — a client-side request mistake passed through the gateway, terminal. | Fix the flagged model or parameter (`.code` / `.param`); if `model_not_found`, request the model in API Manager. |
 | `ModelNotRoutable` | `400`, flat `error` saying the model "is not in the known unique model map" (model-based routing with more than one provider), "Missing 'model' field in request", or "Unsupported provider '…'. No fallback configuration." | **No** — a client configuration mistake, terminal; the upstream was never called. | For a bare model name, use the `provider/model` form, e.g. `openai/gpt-5-mini` instead of `gpt-5-mini`. For a missing model, send the model where the proxy's format expects it (the `model` body field for OpenAI ingress, the URL path for native Gemini ingress), with the client that matches the proxy's format. For an unsupported provider (`.provider`), use a provider the proxy routes to, or ask the proxy owner to add a route or a fallback for it. |
 | `UpstreamModelError` | `5xx` | **Yes** — the transport already retries a `503`, and a `502` / `504` too unless the request was a model call (set `retry_model_calls_on_gateway_errors` to include those); a persistent `5xx` is safe for you to retry once you accept a possible second charge. | Transient provider failure — retry, then escalate if it persists. |
-| `GatewayUnavailable` | transport failure — DNS, refused connection, TLS, timeout — with **no** HTTP response | **Not automatically** — terminal here; you may retry or fall back. | Check host reachability, `.base_url`, and network egress; run [`donkey doctor`](https://docs.donkey-kit.dev/cli.md). |
-| `ApprovalError` | client-side base of `ApprovalRejected` (a reviewer refused a [framework-paused](https://docs.donkey-kit.dev/hitl.md#the-framework-approval-helpers) tool) and `GatewayApprovalDenied` (the user refused the gateway's step-up). Catch it to handle both refusals at once. | **No** — the call was refused at its approval step. | Tell the user or the agent that the action was not authorized; don't retry it unchanged. |
+| `GatewayUnavailable` | transport failure — DNS, refused connection, TLS, timeout — with **no** HTTP response | **Not automatically** — terminal here; you may retry or fall back. | Check host reachability, `.base_url`, and network egress; run [`donkey doctor`](https://docs.donkey-kit.dev/cli/setup.md). |
+| `ApprovalError` | client-side base of `ApprovalRejected` (a reviewer refused a [framework-paused](https://docs.donkey-kit.dev/hitl/frameworks.md#the-framework-approval-helpers) tool) and `GatewayApprovalDenied` (the user refused the gateway's step-up). Catch it to handle both refusals at once. | **No** — the call was refused at its approval step. | Tell the user or the agent that the action was not authorized; don't retry it unchanged. |
 | `ApprovalNotFound` | client-side, also a `KeyError`: `donkey.approvals.get`, `resolve` or `reject` of an id this `Donkey` holds no pending approval for. It was already decided, [another `Donkey` recorded it](https://docs.donkey-kit.dev/hitl.md#resolving), or the process restarted. `.approval_id` is the id. | **No** — the same id is never pending again. | Decide each approval once, on the `Donkey` that recorded it. After a restart, call the tool again to ask for a fresh decision. |
 | `DescriptorMismatch` | client-side, also a `ValueError`, from `donkey_kit.experimental`: `derive_descriptor(..., mode="auto:check")` derived a descriptor that differs from the committed file. | **No** — the code and the file disagree until one changes. | Regenerate the committed descriptor with `mode="auto"` if the change is intended, or fix the tool definition. |
 
@@ -320,7 +328,7 @@ closed the client it was given), and a call whose pooled connections belong to
 an event loop that has closed. The SDK's own connection pools are per event
 loop, so a second `asyncio.run()` on one `Donkey` works; this one comes from a
 transport you passed in and reused across `asyncio.run()` calls. Its
-`.remediation` names the fix for each. Outside a [`donkey.run()`](https://docs.donkey-kit.dev/telemetry.md#correlation-ids)
+`.remediation` names the fix for each. Outside a [`donkey.run()`](https://docs.donkey-kit.dev/correlation.md)
 block, `typed_refusals()` or `@donkey.governed`, it reaches you the way
 `GatewayUnavailable` does: `openai` before 3 and `anthropic` wrap it in an
 `APIConnectionError` (read the `ConfigError` from `e.__cause__`), and `openai`
@@ -329,7 +337,7 @@ block, `typed_refusals()` or `@donkey.governed`, it reaches you the way
 
 `AuthError.remediation` follows the plane that failed. Errors classified from
 an LLM-proxy response use the canonical consumer-credential guidance that
-[`donkey doctor`](https://docs.donkey-kit.dev/cli.md) also prints. Control-plane token failures override that
+[`donkey doctor`](https://docs.donkey-kit.dev/cli/setup.md) also prints. Control-plane token failures override that
 default with guidance for the provider that failed: connected-app errors point
 to the Anypoint credentials and scopes, while an exhausted `ChainedAuth` points
 to each configured provider's credential or token source. A registry read the
@@ -383,6 +391,8 @@ a canonical default. For the refusals:
 - `GatewayApprovalDenied` → tell the user the action was not authorized.
 - `TokenBudgetExceeded` → wait for the window to reset (see `retry_after`) or
   request an increase.
+- `WalletExhausted` → wait for the wallet's window to reset (see `retry_after`) or
+  ask the wallet's owner to raise the limit.
 - `RequestRateLimitExceeded` → wait for the window to reset (see
   `retry_after`) or request an increase.
 - `PromptInjectionBlocked` → review and sanitise the untrusted input, or adjust
@@ -392,7 +402,7 @@ a canonical default. For the refusals:
 
 The text names the **action you can take**, not the policy that fired. Because
 each default lives on the exception class, it is a single source of wording that
-[`donkey doctor`](https://docs.donkey-kit.dev/cli.md) reuses for its own failure output, so the CLI and the
+[`donkey doctor`](https://docs.donkey-kit.dev/cli/setup.md) reuses for its own failure output, so the CLI and the
 exception never disagree.
 
 ## Refusal messages don't repeat blocked content
@@ -401,7 +411,7 @@ The LLM PII policy's rejection text repeats every value it flagged. `PIIDetected
 builds its own message instead, from the entity types, their count and their
 character offsets. So `str(exc)`, `repr(exc)` and `exc.args` never contain the
 blocked value, and neither does a log line, a traceback or
-[`donkey doctor`](https://docs.donkey-kit.dev/cli.md):
+[`donkey doctor`](https://docs.donkey-kit.dev/cli/setup.md):
 
 ```
 Request blocked: personally identifiable information detected (403): 1 entity (Email at chars 12-32). Values withheld; the gateway's text is on .gateway_message.
@@ -446,7 +456,7 @@ logs and to the gateway's own record:
 
 | Attribute | What it is | Provenance |
 | --- | --- | --- |
-| `.correlation_id` | The **run** id, shared by every call in a [`donkey.run()`](https://docs.donkey-kit.dev/telemetry.md#correlation-ids) block | The `X-Correlation-Id` request header the client sent — always equals what went on the wire. |
+| `.correlation_id` | The **run** id, shared by every call in a [`donkey.run()`](https://docs.donkey-kit.dev/correlation.md) block | The `X-Correlation-Id` request header the client sent — always equals what went on the wire. |
 | `.call_id` | The **per-call** id, unique per logical request and stable across that request's retries | The `X-Donkey-Request-Id` request header the client sent. Present **even when the request fails before any response** (a transport error). |
 | `.request_id` | The **upstream provider's own** id, passed through by the gateway | Read back from a **response** header whose name varies by provider (`x-request-id` for OpenAI, `x-amzn-requestid` for Bedrock, `apim-request-id` for Azure, `request-id` for a native Anthropic proxy). Quote it to the provider's support team. Absent on a transport error, or on a route where the provider forwarded none. |
 
@@ -463,8 +473,8 @@ A lost gateway becomes an `APIConnectionError` with the `GatewayUnavailable`
 hidden on its `__cause__` under `openai` before 3 and under `anthropic`, while
 `openai` 3 and later raises `GatewayUnavailable` as it is. LangChain re-wraps
 these again, and Strands and Agent Framework wrap them in their own types. Inside a
-[`donkey.run()`](https://docs.donkey-kit.dev/telemetry.md#correlation-ids) block or a
-[`@donkey.governed`](https://docs.donkey-kit.dev/telemetry.md#correlation-ids) function, none of that reaches
+[`donkey.run()`](https://docs.donkey-kit.dev/correlation.md) block or a
+[`@donkey.governed`](https://docs.donkey-kit.dev/correlation.md) function, none of that reaches
 you: a refusal or a lost gateway leaves the block as its typed `DonkeyError`,
 so one `except` covers every framework.
 
@@ -604,7 +614,7 @@ surfaces immediately as `AuthError`. A CIBA `401` (`GatewayApprovalPending`) is
 not a credential failure, but in `jwt` mode it still triggers that one refresh
 and re-send before it reaches you; the re-send just gets "pending" again. The Anypoint control-plane credential
 lives on a separate client: model calls never fetch, send or refresh it. See
-[What the SDK sends where](https://docs.donkey-kit.dev/reference/configuration.md#what-the-sdk-sends-where).
+[What the SDK sends where](https://docs.donkey-kit.dev/reference/configuration/control-plane.md#what-the-sdk-sends-where).
 
 The scoped outbound A2A plane is different: **no automatic replay**, including
 401 refresh/re-send, every 5xx, refusal-handler actions and stream
@@ -613,7 +623,7 @@ resubscription. Model retry settings do not override this. The captured v0.3
 `GatewayAuthRequired`, carrying a frozen challenge and returned task/context
 IDs. It is not a refusal, CIBA polling outcome, or completed OAuth flow.
 Unknown layouts and v1 tasks stay SDK responses. See
-[Authentication challenges](https://docs.donkey-kit.dev/tool-access/a2a.md#authentication-challenges).
+[Authentication challenges](https://docs.donkey-kit.dev/a2a/call.md#authentication-challenges).
 Leaving a stream context cleans up locally, not by cancelling the remote task.
 The facade is OFFLINE-VERIFIED; successful gateway send and SSE are NOT live
 verified by this implementation yet. Refusal captures do not prove SSE success.

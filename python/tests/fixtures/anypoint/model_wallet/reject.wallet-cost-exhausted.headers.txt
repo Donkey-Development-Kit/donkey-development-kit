@@ -1,0 +1,17 @@
+HTTP/1.1 429 Too Many Requests
+retry-after: 86400
+content-length: 37
+content-type: text/plain
+x-llm-proxy-routing-type: ModelBased
+x-llm-proxy-routing-fallback: false
+x-llm-proxy-llm-provider: openai
+x-llm-proxy-llm-model: gpt-5-mini
+x-llm-proxy-input-tokens-cost-per-1m: 0.25
+x-llm-proxy-output-tokens-cost-per-1m: 2
+x-llm-proxy-model-based-routing-success: Request successfully matched. Provider: openai, Model: gpt-5-mini.
+x-model-wallet-selected: ddk-verify-704-spend
+date: Sun, 29 Nov 2026 18:25:51 GMT
+server: Anypoint Flex Gateway
+x-correlation-id: 00000000-0000-4000-8000-d1c6b86644a0
+strict-transport-security: max-age=31536000; includeSubdomains
+connection: Keep-Alive

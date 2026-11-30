@@ -43,14 +43,14 @@ from .core.classifier import Classifier
 from .core.classifier import classify as _classify
 from .core.config import ConfigOverrides, DonkeyConfig
 from .core.correlation import AttributionScope, attribution_scope
-from .core.cost import CostTags
+from .core.cost import CostTags, DimensionGuard
 from .core.errors import ConfigError
 from .core.identity import UserScope
 from .core.lastcall import UNOBSERVED, LastCall, current_last_call, unavailable
 from .core.reactions import Duration, OnRefusal
 from .core.runledger import DEFAULT_MAX_ENTRIES, RunLedger, current_run_ledger
 from .core.runtime import Runtime
-from .core.telemetry import RunScope, run_scope
+from .core.telemetry import RunScope, run_scope, tracer
 from .core.toolspec import register_agent, register_tool, validate_service_id
 from .core.transport import (
     DonkeyAsyncClient,
@@ -79,6 +79,7 @@ if TYPE_CHECKING:
     from openai import AsyncOpenAI, OpenAI
 
     from .core.errors import DonkeyError, PolicyViolation
+    from .core.runspan import RunScorer
     from .integrations._base import Adapter
     from .integrations.adk import ADKAdapter
     from .integrations.agent_framework import AgentFrameworkAdapter
@@ -276,7 +277,7 @@ class ToolsFacade:
                 Tool-level drift raises when the set is described or bound.
             NotImplementedError: ``domain`` was given; see docs/verified-apis.md §7.
 
-        Docs: https://docs.donkey-kit.dev/tool-access/discovery
+        Docs: https://docs.donkey-kit.dev/registry/discovery/mcp
         """
         lock = read_lock(Path(lock_path)) if locked else None
         return await self._discovery.discover(
@@ -307,7 +308,7 @@ class ToolsFacade:
             AuthError: The gateway refused the credential.
             ToolInvocationError: The server could not list its tools.
 
-        Docs: https://docs.donkey-kit.dev/publishing#verifying-at-runtime-verify
+        Docs: https://docs.donkey-kit.dev/registry/publish/publication#verifying-at-runtime-verify
         """
         return await self._discovery.live_tools(ref)
 
@@ -333,7 +334,7 @@ class ToolsFacade:
                 control plane the working directory's config files named (ADR 0019).
             AuthError: The gateway refused the credential.
 
-        Docs: https://docs.donkey-kit.dev/publishing#verifying-at-runtime-verify
+        Docs: https://docs.donkey-kit.dev/registry/publish/publication#verifying-at-runtime-verify
         """
         return await self._discovery.agent_card(ref)
 
@@ -368,7 +369,7 @@ class ToolsFacade:
             RegistryError: Exchange or API Manager refused a read.
             NotImplementedError: ``domain`` was given; see docs/verified-apis.md §7.
 
-        Docs: https://docs.donkey-kit.dev/tool-access/discovery#defaults-and-performance
+        Docs: https://docs.donkey-kit.dev/registry/discovery/mcp#defaults-and-performance
         """
         return await self._discovery.warm(domain=domain, tags=tags, governed=governed)
 
@@ -423,7 +424,7 @@ class ToolsFacade:
             ValueError: A server lists a tool with no name or two of one name.
             OSError: The lockfile cannot be written.
 
-        Docs: https://docs.donkey-kit.dev/tool-access/lockfile
+        Docs: https://docs.donkey-kit.dev/registry/lockfile
         """
         tools = await self._discovery.discover(domain=None, tags=tags, governed=governed, auth=auth)
         if not tools.servers:
@@ -508,8 +509,13 @@ class Donkey:
         self._registry = ExchangeRegistry(self._cfg, self._control_http)
         self._a2a = A2AFacade(self._registry, self._cfg, self._http, self._llm_auth)
         self._approvals = Approvals()
+        self._run_scorer: RunScorer | None = None
         self._tools = ToolsFacade(self._registry, self._cfg, self._llm_auth, self._approvals)
         self._adapter_cache: dict[str, Adapter] = {}
+        # The declared custom cost dimensions and their cardinality guard (#316).
+        self._dimensions = DimensionGuard(
+            self._cfg.cost_dimensions, self._cfg.high_cardinality_cost_dimensions
+        )
 
     @classmethod
     def from_env(
@@ -672,7 +678,7 @@ class Donkey:
         adapter used routes outside it, ``available`` is false: unavailable, not
         empty.
 
-        Docs: https://docs.donkey-kit.dev/telemetry#run-ledger
+        Docs: https://docs.donkey-kit.dev/correlation#run-ledger
         """
         return current_run_ledger(self._unobservable_surface())
 
@@ -723,7 +729,7 @@ class Donkey:
     def registry(self) -> ExchangeRegistry:
         """The Exchange registry client used for tool discovery and resolution (BG §2.7).
 
-        Docs: https://docs.donkey-kit.dev/tool-access/discovery
+        Docs: https://docs.donkey-kit.dev/registry/discovery/mcp
         """
         return self._registry
 
@@ -734,7 +740,7 @@ class Donkey:
         Provisional (ADR 0020): may change in a minor release with a migration
         note. ADR 0022 also makes its root-exported ``A2AFacade`` provisional.
 
-        Docs: https://docs.donkey-kit.dev/tool-access/a2a
+        Docs: https://docs.donkey-kit.dev/a2a/call
         """
         return self._a2a
 
@@ -757,6 +763,7 @@ class Donkey:
         business_group: str | None = None,
         typed_refusals: bool = True,
         ledger_max_entries: int = DEFAULT_MAX_ENTRIES,
+        **dimensions: str | None,
     ) -> RunScope:
         """Group one logical agent run under a shared correlation id (BG §1.7, #195).
 
@@ -791,7 +798,9 @@ class Donkey:
         the contextvar, so it reaches framework-spawned tasks and restores on exit.
         ``business_group=`` (#310) does the same for the business group: it
         replaces the configured one for every call in the block. To attribute
-        part of a run without starting a new one, use :meth:`attribution`.
+        part of a run without starting a new one, use :meth:`attribution`. Any
+        other keyword sets a custom cost dimension declared in ``cost_dimensions``
+        (#316), exactly as :meth:`attribution` does.
 
         **Typed refusals** (BG §1.2, #724): a governance refusal or a transport
         failure leaving the block is re-raised as its typed
@@ -808,7 +817,7 @@ class Donkey:
         ``scope.ledger``). ``ledger_max_entries`` caps the calls and refusals kept
         (default 1000 each); the totals keep counting past it.
         """
-        override = CostTags(team=team, project=project, env=env, enduser_id=enduser_id)
+        override = self._cost_override("donkey.run()", team, project, env, enduser_id, dimensions)
         return run_scope(
             id,
             override if not override.is_empty else None,
@@ -817,7 +826,35 @@ class Donkey:
             ledger_max_entries=ledger_max_entries,
             surface=self._unobservable_surface,
             client=self._approvals,
+            scorer=self._run_scorer,
+            tracer=tracer,
         )
+
+    def evaluate(self, *, on: Literal["run_end"], with_: RunScorer) -> None:
+        """Score every ``donkey.run()`` block at its end, on the run span (BG §3.4, #232).
+
+        Provisional (ADR 0020): this is new surface, so its signature may change in a
+        minor release with a migration note.
+
+        ``with_`` is your function, called once per run with the run's ledger
+        (:class:`~donkey_kit.core.runledger.RunLedger`). It returns a number, or
+        ``None`` to record nothing; the number lands as ``donkey.evaluation.score``
+        on the run's ``donkey.run`` span. DDK does not score anything itself: plug in
+        your eval tool's scorer (Langfuse, Phoenix, Braintrust, or your own).
+
+        The run span is opened for every run with OpenTelemetry installed, and carries
+        the run's cost rollup (#317); registering a scorer adds the score to it. Without
+        OpenTelemetry there is no span, so the scorer is not called. A scorer that
+        raises is logged and the run's result is unchanged. Calling this again
+        replaces the scorer; pass a composed function to run several.
+
+        ::
+
+            donkey.evaluate(on="run_end", with_=lambda run: 1.0 if run.refusals == 0 else 0.0)
+        """
+        if on != "run_end":
+            raise ValueError(f"evaluate(on=...) supports only 'run_end', not {on!r}")
+        self._run_scorer = with_
 
     def run_from_headers(
         self,
@@ -830,6 +867,7 @@ class Donkey:
         business_group: str | None = None,
         typed_refusals: bool = True,
         ledger_max_entries: int = DEFAULT_MAX_ENTRIES,
+        **dimensions: str | None,
     ) -> RunScope:
         """Join the caller's run: :meth:`run`, with the id read from an inbound
         request's headers (#308).
@@ -858,12 +896,14 @@ class Donkey:
         does not carry, such as your own MCP or A2A client, pass it
         :meth:`correlation_headers`.
 
-        Docs: https://docs.donkey-kit.dev/telemetry
+        Docs: https://docs.donkey-kit.dev/correlation
         """
         from .core.inbound import correlation_id_from_headers
 
         inbound = correlation_id_from_headers(headers, self._cfg.correlation_header)
-        override = CostTags(team=team, project=project, env=env, enduser_id=enduser_id)
+        override = self._cost_override(
+            "donkey.run_from_headers()", team, project, env, enduser_id, dimensions
+        )
         return run_scope(
             inbound.correlation_id,
             override if not override.is_empty else None,
@@ -873,6 +913,8 @@ class Donkey:
             ledger_max_entries=ledger_max_entries,
             surface=self._unobservable_surface,
             client=self._approvals,
+            scorer=self._run_scorer,
+            tracer=tracer,
         )
 
     def correlation_headers(self) -> dict[str, str]:
@@ -917,6 +959,7 @@ class Donkey:
         project: str | None = None,
         env: str | None = None,
         enduser_id: str | None = None,
+        **dimensions: str | None,
     ) -> AttributionScope:
         """Attribute every governed call in the block to a business group and
         cost tags, per request, without starting a run (#310).
@@ -954,11 +997,43 @@ class Donkey:
         (``connection_kwargs()``) captured the configured group when it was
         built and does not follow this scope. The header name is still an
         unverified placeholder (``docs/verified-apis.md`` §3, #21).
+
+        **Custom dimensions** (#316): any other keyword sets a cost dimension the
+        client declared once, at construction, and it shares this scope with the
+        business group::
+
+            donkey = Donkey.from_env(cost_dimensions=["cost_center", "legal_entity"])
+            with donkey.attribution(business_group="risk-eu", cost_center="CC-4471"):
+                ...
+
+        Each value is emitted as a ``donkey.cost.<name>`` span attribute, and as a
+        request header only with ``send_cost_headers``. A name that was not declared
+        raises :class:`~donkey_kit.core.errors.ConfigError` naming it, and so does a
+        dimension's 1001st distinct value in this client, unless the dimension is
+        listed in ``high_cardinality_cost_dimensions``.
+
+        Docs: https://docs.donkey-kit.dev/cost-attribution
         """
         return attribution_scope(
-            CostTags(team=team, project=project, env=env, enduser_id=enduser_id),
+            self._cost_override("donkey.attribution()", team, project, env, enduser_id, dimensions),
             business_group,
         )
+
+    def _cost_override(
+        self,
+        where: str,
+        team: str | None,
+        project: str | None,
+        env: str | None,
+        enduser_id: str | None,
+        dimensions: Mapping[str, str | None],
+    ) -> CostTags:
+        """The cost tags a scope binds: the fixed four plus the custom ``dimensions``,
+        each checked against the declared set and its cardinality ceiling (#316)."""
+        tags = CostTags(team=team, project=project, env=env, enduser_id=enduser_id)
+        if not dimensions:
+            return tags
+        return tags.merge(self._dimensions.tags(dimensions, where=where))
 
     def cache(
         self,
@@ -1079,6 +1154,7 @@ class Donkey:
         enduser_id: str | None = None,
         business_group: str | None = None,
         typed_refusals: bool = True,
+        **dimensions: str | None,
     ) -> Callable[_P, _R]: ...
 
     @overload
@@ -1092,6 +1168,7 @@ class Donkey:
         enduser_id: str | None = None,
         business_group: str | None = None,
         typed_refusals: bool = True,
+        **dimensions: str | None,
     ) -> Callable[[Callable[_P, _R]], Callable[_P, _R]]: ...
 
     def governed(
@@ -1104,6 +1181,7 @@ class Donkey:
         enduser_id: str | None = None,
         business_group: str | None = None,
         typed_refusals: bool = True,
+        **dimensions: str | None,
     ) -> Callable[_P, _R] | Callable[[Callable[_P, _R]], Callable[_P, _R]]:
         """Wrap a callable so its body runs inside a ``donkey.run()`` scope (#200).
 
@@ -1124,12 +1202,26 @@ class Donkey:
         callable uses the plain ``with`` form. Usable bare (``@donkey.governed``)
         or parametrised (``@donkey.governed(team=...)``).
 
+        Other keywords set custom cost dimensions declared at construction
+        (``cost_dimensions=``, #316), exactly as on :meth:`run`::
+
+            @donkey.governed(team="support", cost_center="CC-4471")
+            async def handle_ticket(ticket): ...
+
+        An undeclared name raises :class:`~donkey_kit.core.errors.ConfigError`,
+        naming the typo, when the decorated function is called.
+
         There is deliberately **no** ``id=`` argument: each call opens its own
         run, and a fixed id pinned across every call would collapse unrelated runs
         into one correlation. When you need to pin a specific id, use
         ``donkey.run(id=...)`` directly. ``approval=`` / ``risk=`` live on
         :meth:`tool`, per tool (BG §2.3).
         """
+
+        # ``run()`` also has non-str keywords (``ledger_max_entries``), which a
+        # ``**dict[str, str | None]`` cannot be proven not to fill; the values are
+        # checked at run time by the declared-dimension guard.
+        custom: dict[str, Any] = dict(dimensions)
 
         def decorate(fn: Callable[_P, _R]) -> Callable[_P, _R]:
             if inspect.iscoroutinefunction(fn):
@@ -1146,6 +1238,7 @@ class Donkey:
                         enduser_id=enduser_id,
                         business_group=business_group,
                         typed_refusals=typed_refusals,
+                        **custom,
                     ):
                         return await coro_fn(*args, **kwargs)
 
@@ -1160,6 +1253,7 @@ class Donkey:
                     enduser_id=enduser_id,
                     business_group=business_group,
                     typed_refusals=typed_refusals,
+                    **custom,
                 ):
                     return fn(*args, **kwargs)
 
@@ -1337,7 +1431,7 @@ class Donkey:
                 blank or repeated, or the callable has no docstring (it is the
                 agent's description).
 
-        Docs: https://docs.donkey-kit.dev/a2a
+        Docs: https://docs.donkey-kit.dev/registry/serve
         """
         validate_service_id(name, what="name")
         if isinstance(skills, str):
@@ -1404,7 +1498,7 @@ class Donkey:
             TypeError: ``handler`` is not marked with ``@donkey.agent``.
             ImportError: The ``[a2a]`` extra is not installed.
 
-        Docs: https://docs.donkey-kit.dev/a2a
+        Docs: https://docs.donkey-kit.dev/registry/serve
         """
         from .a2a import serve
 
@@ -1559,7 +1653,7 @@ class Donkey:
         Supported bindings and their version floors are those of
         :func:`donkey_kit.simulator.mcp.simulate_mcp`; ADK and CrewAI are refused.
 
-        Docs: https://docs.donkey-kit.dev/simulator
+        Docs: https://docs.donkey-kit.dev/simulator/mcp
         """
         from .simulator.mcp import simulate_declared
 
@@ -1605,7 +1699,7 @@ class Donkey:
         call raises ``ConfigError``. Set that variable to ``false`` before
         importing ``a2a``, or build with ``allow_a2a_sdk_telemetry=True``.
 
-        Docs: https://docs.donkey-kit.dev/simulator
+        Docs: https://docs.donkey-kit.dev/simulator/a2a
         """
         from .simulator.a2a import simulate_declared
 

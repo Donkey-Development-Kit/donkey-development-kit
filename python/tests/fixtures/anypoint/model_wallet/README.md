@@ -110,6 +110,43 @@ Running this probe **spends the shared wallet's daily openai budget**, so the
 `ddk-model-wallet` openai route stays refused until the window resets. The gemini
 route is unaffected.
 
+## A Spend (USD) budget — LIVE capture 2026-11-29 (#704)
+
+The omni API has no verified update verb, so the shared `ddk-model-wallet` was
+not changed. A temporary wallet, `ddk-verify-704-spend`, was created with the
+same predicates (`group=ddk`, `client_id=ddk-model-wallet-client`) and one
+budget line, `{resource: cost, provider: openai, modelId: openai:gpt-5-mini,
+value: 0.001, timeWindow: day}`. The same caller sent the #301 request with
+`X-Client-Id: ddk-verify-704-spend` until the wallet refused, on instance
+`21189395`, and the wallet was deleted right after (`DELETE …/model-wallet/<id>`).
+
+- `wallet.create.spend-resource.400.json` — the first attempt, with
+  `resource: spend`: a `400` naming `cost` and `tokens` as the accepted values.
+  The UI says "Spend (USD)", but the API says `cost`.
+- `wallet.cost.definition.json` — the wallet as the API returned it. The `cost`
+  line is stored as a `tokenRateLimits` entry with `costLimit: 0.001` (the value
+  sent) and `limit: 4000` (that value at the `0.25`/1M input price).
+- `mw-find-key-policy.cost.json` — the wallet as the gateway policy carries it:
+  the same `costLimit` and `limit`. `clientKeys` is trimmed to this wallet.
+- `probe.cost-run.json` — per call: status, `x-model-wallet-selected`, prompt and
+  completion tokens, and the header keys. Calls 1–23 were answered by
+  `ddk-model-wallet`: the gateway had not yet applied the new wallet, though the
+  policy listing already showed it. The temporary wallet then answered 8 `200`s
+  (632 tokens, far below its `limit`) and refused the 9th. At the listed rates
+  (`0.25` in, `2` out per 1M) those 8 calls cost $0.001096, and the first 7 cost
+  $0.000943, so the budget is counted in money, output tokens at the output
+  price included. The gateway reports no spend itself;
+  `cumulative_usd_at_listed_rates` is computed here.
+- `responses.cost-run.last.headers.txt` — the last `200`. The only wallet header
+  is `x-model-wallet-selected`, as for a tokens budget.
+- `reject.wallet-cost-exhausted.{headers.txt,body.json}` — the refusal: `429`,
+  `{"error":"token rate limit exceeded"}` as `text/plain`, `retry-after: 86400`,
+  no `x-token-*`. It matches `reject.wallet-exhausted.*` byte for byte in the
+  body and in every policy header, so a caller cannot tell a spent money budget
+  from a spent token budget. Only the wallet name differs.
+
+Calls 1–23 count against `ddk-model-wallet`'s daily `openai` token budget.
+
 ## Auth / secrets
 
 The JWT is minted per-call from the DDK reference Keycloak IdP and is **never

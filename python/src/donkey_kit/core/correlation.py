@@ -30,13 +30,16 @@ from .runledger import (
     RunLedger,
     bind_run_ledger,
     checked_max_entries,
+    release_run_ledger,
 )
+from .runspan import begin_run_span, current_run_span, finish_run_span
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
     from .refusals import TypedRefusals
     from .runledger import _Ledger
+    from .runspan import RunScorer, TracerFactory
 
 __all__ = [
     "AttributionScope",
@@ -186,6 +189,11 @@ class RunScope:
     :attr:`ledger`. A scope that rebinds the enclosing run's own id shares that
     run's ledger.
 
+    With a tracer, the block also opens the run's ``donkey.run`` span and, on
+    exit, records the ledger's rollup on it (#317, :mod:`~donkey_kit.core.runspan`).
+    A nested run with a different id has its own ledger and span, so it rolls up
+    to its own scope and the outer run's rollup excludes it.
+
     ``donkey.run()`` also binds its client's approvals registry (#1423), so an
     approval-gated tool called in the block is resolved on that client.
     """
@@ -200,6 +208,8 @@ class RunScope:
         "_surface",
         "_ledger",
         "_client",
+        "_scorer",
+        "_tracer",
     )
 
     def __init__(
@@ -212,9 +222,13 @@ class RunScope:
         ledger_max_entries: int = DEFAULT_MAX_ENTRIES,
         surface: Callable[[], str | None] | None = None,
         client: object | None = None,
+        scorer: RunScorer | None = None,
+        tracer: TracerFactory | None = None,
     ) -> None:
         self._run_id = run_id
         self._client = client
+        self._scorer = scorer
+        self._tracer = tracer
         self._source = source
         self._refusals = refusals
         self._max_entries = checked_max_entries(ledger_max_entries)
@@ -239,6 +253,7 @@ class RunScope:
         tokens.append(ledger_token)
         if self._client is not None:
             tokens.append(_approvals_client.set(self._client))
+        tokens.extend(begin_run_span(self._tracer))
         push_entry(self, tokens)
         return rid
 
@@ -252,6 +267,12 @@ class RunScope:
         return self._ledger.snapshot(self._surface() if self._surface is not None else None)
 
     def _unbind(self) -> None:
+        # Stop the run's clock first, so the rollup and any score see its final duration.
+        release_run_ledger()
+        span = current_run_span()
+        if span is not None:
+            # Roll up and score while this entry's run span and ledger are still bound.
+            finish_run_span(span, self._scorer, self.ledger)
         pop_entry(self)
 
     def __enter__(self) -> str:
@@ -360,6 +381,8 @@ def run_scope(
     ledger_max_entries: int = DEFAULT_MAX_ENTRIES,
     surface: Callable[[], str | None] | None = None,
     client: object | None = None,
+    scorer: RunScorer | None = None,
+    tracer: TracerFactory | None = None,
 ) -> RunScope:
     """Build a :class:`RunScope` — the dual sync/async run correlation binding
     behind ``donkey.run(id=...)`` (BG §1.1, #195), optionally carrying per-run
@@ -368,9 +391,21 @@ def run_scope(
     came from (#308), with a run ledger of ``ledger_max_entries`` (#613).
     ``surface`` names the adapters that cannot feed the ledger, if any. ``client``
     is the approvals registry of the ``Donkey`` opening the run, bound for the
-    block so a gated tool called in it records its approval there (#1423)."""
+    block so a gated tool called in it records its approval there (#1423). The
+    run's ``donkey.run`` span (#317) is opened from the ``tracer`` factory, when
+    one resolves, and carries the run's rollup on exit; a ``scorer`` (#232) adds
+    its score there."""
     return RunScope(
-        run_id, cost, refusals, business_group, source, ledger_max_entries, surface, client
+        run_id,
+        cost,
+        refusals,
+        business_group,
+        source,
+        ledger_max_entries,
+        surface,
+        client,
+        scorer,
+        tracer,
     )
 
 

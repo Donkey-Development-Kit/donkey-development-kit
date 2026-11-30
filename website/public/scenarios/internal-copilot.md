@@ -16,7 +16,7 @@ copilot that are still blocked on verification.
   [`ContentSafetyBlocked`](https://docs.donkey-kit.dev/errors.md), driven by the `donkey-sim/content-safety`
   sentinel — no need to craft a prompt that a real guardrail would reject.
 - **Per-run correlation joins the refusal to your logs.** Inside a
-  [`donkey.run(id=...)`](https://docs.donkey-kit.dev/telemetry.md) block the bound id becomes the
+  [`donkey.run(id=...)`](https://docs.donkey-kit.dev/correlation.md) block the bound id becomes the
   `X-Correlation-Id` on every request *and* lands on
   `ContentSafetyBlocked.correlation_id`, so a log line for the block joins to
   the gateway's own record with no extra wiring.
@@ -84,7 +84,7 @@ an endpoint:
   governed MCP tools rather than ad-hoc HTTP — is a [Phase 2 surface](https://docs.donkey-kit.dev/roadmap.md).
   Exchange→MCP tool discovery is still blocked on verification; the SDK raises
   `NotImplementedError("blocked on verification: …")` at call time rather than
-  guessing an endpoint. See [Tool access](https://docs.donkey-kit.dev/tool-access.md).
+  guessing an endpoint. See [MCP tools](https://docs.donkey-kit.dev/tool-access.md).
 
   **Agent identity and a kill switch** — a verifiable identity for the copilot,
   and the ability to disable it centrally — are platform capabilities the SDK's

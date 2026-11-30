@@ -1,5 +1,5 @@
 ---
-description: Every DDK capability at a glance — its purpose, its goal, and what it saves developers — grouped by pillar.
+description: Every DDK capability at a glance, as a capability by surface matrix (models, MCP tools, A2A agents) with its purpose, its goal, and what it saves developers.
 status: live
 ---
 
@@ -23,7 +23,29 @@ Everything below hangs off a single shared transport inside your process — the
 one place where every request enters and every response leaves. Each capability
 attaches there once, so you never wire it call by call.
 
-## Model access
+## Capability by surface
+
+DDK's capabilities apply to three surfaces an agent reaches through the gateway:
+**models**, **MCP tools** and **A2A agents**. Pick the row for what you want to
+do and the column for the surface. **n/a** means the capability does not apply to
+that surface today. Each linked page carries its own status badge.
+
+| Capability | Models | MCP tools | A2A agents |
+|---|---|---|---|
+| **Connect** | [Models](/frameworks) | [MCP tools](/tool-access) | [A2A agents](/a2a) |
+| **Discover** | [Models](/registry/discovery/models) | [MCP tools](/registry/discovery/mcp) | [A2A agents](/registry/discovery/a2a) |
+| **Pin** | n/a | [Pinning & lockfile](/registry/lockfile) | n/a |
+| **Publish** | n/a | [Scan & publish](/registry/publish#publishing-mcp-servers) | [Scan & publish](/registry/publish#publishing-agents) |
+| **Serve** | n/a | n/a | [Serve & expose](/registry/serve) |
+| **Gateway policies** | [Models](/governance/gateway-policies/models) | [MCP tools](/governance/gateway-policies/mcp) | [A2A agents](/governance/gateway-policies/a2a) |
+| **Typed refusals, handlers, approvals** | [Typed refusals](/errors) | [Typed refusals](/errors#json-rpc-refusal-matching), [step-up](/hitl/gateway-step-up#step-up-on-a-tool-call) | [Typed refusals](/errors#json-rpc-refusal-matching), [challenges](/hitl/gateway-step-up#a2a-authorization-code-challenges) |
+| **Observability** | [Spans](/telemetry) | [Spans](/telemetry) | [Outbound A2A spans](/telemetry#outbound-a2a-spans), [hops](/correlation#across-agent-hops) |
+| **Test offline** | [Simulator](/simulator) | [MCP faults](/simulator/mcp) | [A2A faults](/simulator/a2a) |
+
+The sections below describe each capability in turn. The first three cover the
+surfaces themselves, and the ones after them cut across all three.
+
+## Models
 
 <CardGrid columns={2}>
   <Card title="Native framework objects" href="/frameworks" icon="◆" badge="Live" badgeTone="live">
@@ -57,6 +79,47 @@ Every adapter offers the same governed connection three ways — a factory on a
 shared `Donkey` (`donkey.langgraph.chat_model(...)`), a module-level factory
 (`from donkey_kit.integrations.langgraph import chat_model`), or
 `connection_kwargs()` when you want to build the native object yourself.
+
+Model calls also carry the model policies: [Model gateway policies](/governance/gateway-policies/models)
+lists each one and what your code sees, and [Routing & fallback](/frameworks/routing)
+covers how the gateway picks the provider.
+
+## MCP tools
+
+<CardGrid columns={2}>
+  <Card title="Governed tool access" href="/tool-access" icon="⬡" badge="Live" badgeTone="live">
+    **Purpose:** discover governed MCP tools from the catalog and bind them as
+    native framework tools. **Advantage:** allow/deny filtering and approval
+    gates, and a `donkey.lock` that turns catalog drift into a typed error —
+    only governed tools reach your agent.
+  </Card>
+</CardGrid>
+
+The MCP policies the gateway enforces on tool calls are on
+[MCP gateway policies](/governance/gateway-policies/mcp).
+
+## A2A agents
+
+<CardGrid columns={2}>
+  <Card title="A2A agents" href="/a2a" icon="⇄" badge="Offline-verified" badgeTone="neutral">
+    **Purpose:** `donkey.serve()` makes your agent callable by other agents in
+    one line, on the official `a2a-sdk`; `donkey expose` puts it behind a
+    gateway instance with its policies; `donkey dev` puts a simulated gateway in
+    front of it on your laptop. **Advantage:** the agent card is generated from your code, and
+    inbound tasks are governed with the same correlation, spans and
+    refusals.
+  </Card>
+  <Card title="Outbound A2A" href="/a2a/call" badge="Offline-verified" badgeTone="neutral">
+    **Purpose:** `donkey.a2a.send()` and context-managed `stream()` delegate
+    using official SDK requests and responses. **Advantage:** registry-pinned
+    gateway routing, per-request credentials and local stream cleanup.
+    Provisional API; successful gateway send and SSE are not yet live-verified
+    by this implementation. Framework agent-as-tool binding remains planned.
+  </Card>
+</CardGrid>
+
+The A2A policies the gateway enforces are on
+[A2A gateway policies](/governance/gateway-policies/a2a).
 
 ## Governance
 
@@ -110,19 +173,24 @@ shared `Donkey` (`donkey.langgraph.chat_model(...)`), a module-level factory
     produce a span, streaming produces exactly one, and prompt content stays
     out by default. Zero-config OTLP export.
   </Card>
-  <Card title="Correlation & cost attribution" href="/telemetry" icon="⌗" badge="Live" badgeTone="live">
-    **Purpose:** `donkey.run(id=…, team=…, project=…)` binds one correlation
-    ID and validated cost tags to every call in a task. **Advantage:** your
-    log line, your span and the gateway's audit record join on the same ID.
+  <Card title="Correlation IDs" href="/correlation" icon="⌗" badge="Live" badgeTone="live">
+    **Purpose:** `donkey.run(id=…)` binds one correlation ID to every call in a
+    task. **Advantage:** your log line, your span and the gateway's audit record
+    join on the same ID.
   </Card>
-  <Card title="Gateway identity per call" href="/telemetry" icon="⌖" badge="Live" badgeTone="live">
+  <Card title="Cost attribution" href="/cost-attribution" icon="¤" badge="Live" badgeTone="live">
+    **Purpose:** `donkey.run(team=…, project=…)` binds validated cost tags to
+    every call in a task. **Advantage:** spend is attributed to the team, project
+    or environment that caused it, in the gateway's own records.
+  </Card>
+  <Card title="Gateway identity per call" href="/reference/last-call" icon="⌖" badge="Live" badgeTone="live">
     **Purpose:** `donkey.last_call` records which gateway served the call,
     how it was routed and what it used. **Advantage:** detect a model
     substitution — or make it raise — instead of discovering it in a bill.
   </Card>
 </CardGrid>
 
-## Developer tooling
+## Build, test & ship
 
 <CardGrid columns={2}>
   <Card title="Local simulator" href="/simulator" icon="▣" badge="Live" badgeTone="live">
@@ -142,31 +210,7 @@ shared `Donkey` (`donkey.langgraph.chat_model(...)`), a module-level factory
     credentials from wrong URL from model-not-allowed; one decorator gives a
     function a run scope, span and typed refusals.
   </Card>
-  <Card title="Use with your coding agent" href="/use-with-your-agent" icon="✦" badge="Live" badgeTone="live">
-    **Purpose:** the docs are published as `llms.txt` and per-page markdown.
-    **Advantage:** Cursor, Claude Code and other assistants write correct DDK
-    code from the source.
-  </Card>
-</CardGrid>
-
-## Registry & catalog
-
-<CardGrid columns={2}>
-  <Card title="Governed tool access" href="/tool-access" icon="⬡" badge="Live" badgeTone="live">
-    **Purpose:** discover governed MCP tools from the catalog and bind them as
-    native framework tools. **Advantage:** allow/deny filtering and approval
-    gates, and a `donkey.lock` that turns catalog drift into a typed error —
-    only governed tools reach your agent.
-  </Card>
-  <Card title="A2A agents" href="/a2a" icon="⇄" badge="Offline-verified" badgeTone="neutral">
-    **Purpose:** `donkey.serve()` makes your agent callable by other agents in
-    one line, on the official `a2a-sdk`; `donkey expose` puts it behind a
-    gateway instance with its policies; `donkey dev` puts a simulated gateway in
-    front of it on your laptop. **Advantage:** the agent card is generated from your code, and
-    inbound tasks are governed with the same correlation, spans and
-    refusals.
-  </Card>
-  <Card title="Scan & publish" href="/publishing" icon="⇧" badge="Live" badgeTone="live">
+  <Card title="Scan & publish" href="/registry/publish" icon="⇧" badge="Live" badgeTone="live">
     **Purpose:** `donkey scan` derives a model of your agents, tools and
     MCP servers from code; `donkey scaffold` adds the `.donkey-kit.toml`
     declarations they still need and says what each workflow is missing;
@@ -174,14 +218,18 @@ shared `Donkey` (`donkey.langgraph.chat_model(...)`), a module-level factory
     `donkey verify` checks the live servers and agents against what was
     published. **Advantage:** the catalog stays in sync from CI, not by hand.
   </Card>
-<Card title="Outbound A2A" href="/tool-access/a2a" badge="Offline-verified" badgeTone="neutral">
-    **Purpose:** `donkey.a2a.send()` and context-managed `stream()` delegate
-    using official SDK requests and responses. **Advantage:** registry-pinned
-    gateway routing, per-request credentials and local stream cleanup.
-    Provisional API; successful gateway send and SSE are not yet live-verified
-    by this implementation. Framework agent-as-tool binding remains planned.
-</Card>
+  <Card title="Use with your coding agent" href="/use-with-your-agent" icon="✦" badge="Live" badgeTone="live">
+    **Purpose:** the docs are published as `llms.txt` and per-page markdown.
+    **Advantage:** Cursor, Claude Code and other assistants write correct DDK
+    code from the source.
+  </Card>
 </CardGrid>
+
+## Gateway policies at a glance
+
+The policy families the gateway enforces on each surface are lined up on
+[Gateway policies](/governance/gateway-policies#policy-families-across-surfaces),
+with a link to the section that documents each one.
 
 ## What DDK leaves to the platform
 

@@ -845,12 +845,27 @@ _HOME = [{"name": "home", "path": "home"}]
     ("draft", "has_page"),
     [
         (json.loads(fixture("portal-draft.200.json")), True),
+        # Captured for #1487: a version with no page is PUBLISHED with a
+        # synthetic home page; an unpublished edit is NOT_PUBLISHED, before
+        # and after the page was first published.
+        (json.loads(fixture("portal-draft.no-page.200.json")), False),
+        (json.loads(fixture("portal-draft.unpublished-edit.200.json")), False),
+        (json.loads(fixture("portal-draft.published-then-edited.200.json")), False),
         ({"draftStatus": "PUBLISHED", "pages": []}, False),
         ({"draftStatus": "SOMETHING-ELSE", "pages": _HOME}, False),
         ({"pages": _HOME}, False),
         ([], False),
     ],
-    ids=["captured", "no-page", "other-status", "no-status", "not-an-object"],
+    ids=[
+        "captured",
+        "captured-no-page",
+        "captured-unpublished-edit",
+        "captured-published-then-edited",
+        "no-pages",
+        "other-status",
+        "no-status",
+        "not-an-object",
+    ],
 )
 async def test_only_the_captured_published_draft_counts_as_a_page(
     repo: Repo,

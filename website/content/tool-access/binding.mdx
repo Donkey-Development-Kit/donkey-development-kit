@@ -9,7 +9,7 @@ import { Callout } from 'nextra/components'
 
 For offline failure tests of newly bound LangGraph, LlamaIndex, Anthropic,
 Microsoft Agent Framework, OpenAI Agents SDK and Strands
-tools, see [MCP tool fault injection](/simulator#mcp-tool-fault-injection).
+tools, see [MCP tool fault injection](/simulator/mcp#mcp-tool-fault-injection).
 It requires an explicit offline backend and does not intercept existing bindings
 or bypass governance checks. Agent Framework simulation requires stable
 `agent-framework-core>=1.24.0` and `mcp>=2.3.0`; OpenAI Agents SDK simulation
@@ -33,7 +33,7 @@ and bounded-test guidance.
   were run against local MCP servers.
 </Callout>
 
-Once [discovery](/tool-access/discovery) hands you a `ToolSet`, binding turns
+Once [discovery](/registry/discovery/mcp) hands you a `ToolSet`, binding turns
 governed MCP servers into a framework's own tool objects — nothing wrapped,
 nothing re-implemented.
 
@@ -110,7 +110,7 @@ tools = await donkey.tools.discover(tags=["hr"], auth=BearerAuth(my_provider))
   once, then raises `AuthError`. A gateway step-up answer is the exception: it
   raises `GatewayApprovalPending` or `GatewayApprovalDenied` at once and keeps
   the credential. To wait for the user instead, see
-  [`wait_for_gateway_approval()`](/hitl#waiting-while-listing-mcp-tools).
+  [`wait_for_gateway_approval()`](/hitl/gateway-step-up#waiting-while-listing-mcp-tools).
 - Discovery reads the server URLs from the control plane at `base_url`, so the
   credential follows `base_url`'s rule. If `base_url` comes from the working
   directory's `.donkey-kit.toml` or `.donkey-kit.local.toml` and isn't a
@@ -286,7 +286,7 @@ WARNING donkey_kit.tools.session: langgraph() binds 34 tool descriptors, about 9
 ```
 
 The defaults follow the model vendors' published guidance on tool count and
-descriptor size; see [Tool-set size warnings](/reference/configuration#tool-set-size-warnings)
+descriptor size; see [Tool-set size warnings](/reference/configuration/attribution#tool-set-size-warnings)
 for the sources and how to change or turn off each threshold.
 
 <Callout type="info">
@@ -309,7 +309,7 @@ instance. The refusal happens before any connection opens, so:
   switch apply to every tool the agent can call.
 
 The error names each refused server (`.servers`) and each governance check it
-failed (`.reasons`, from [`explain()`](/tool-access/discovery)):
+failed (`.reasons`, from [`explain()`](/registry/discovery/mcp)):
 
 ```python
 from donkey_kit import UngovernedMcpServer
@@ -414,7 +414,7 @@ partial bytes. Status and headers remain available: an authentication status
 can still raise `AuthError`, while an unclassifiable listing failure raises
 `ToolInvocationError`. A partial body never becomes an approval response.
 For locked per-tool metadata guarantees and whole-server limitations, see
-[Pinning & lockfile](/tool-access/lockfile#check-against-the-lock).
+[Pinning & lockfile](/registry/lockfile#check-against-the-lock).
 
 ### Tools outside your access profile
 
@@ -462,7 +462,7 @@ tool that ran and failed returns a result with `isError: true`, never
 
 ### MCP policy refusals
 
-See [MCP gateway policies](/tool-access/gateway-policies) for the policy inventory,
+See [MCP gateway policies](/governance/gateway-policies/mcp) for the policy inventory,
 gateway-visible catalog changes and the limits of each captured behavior.
 
 Captured MCP PII Detector refusals on tool requests and responses raise
@@ -489,6 +489,6 @@ remain ambiguous, not typed policy refusals. Successful results and
 
 ## Related
 
-- [Discovery, search & filter](/tool-access/discovery) — produce the `ToolSet`.
-- [A2A agent tools](/tool-access/a2a) — bind a remote agent the same way.
+- [Discovery, search & filter](/registry/discovery/mcp) — produce the `ToolSet`.
+- [A2A agent tools](/a2a/call) — bind a remote agent the same way.
 - [Frameworks](/frameworks) — governed model access per framework.

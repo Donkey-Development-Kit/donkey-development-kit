@@ -49,6 +49,13 @@ typecheck-and-lint lock: the ruff-pre-commit `rev:` and the lint-imports hook's
 Every refresh rewrites those two from the lock it just compiled, so a ruff or
 import-linter release reaches the hooks in the same bump PR (#1206).
 
+A refresh must not move a pin backwards. When the resolver cannot take a new
+release (an upstream cap, #1858) it backtracks to older ones instead of failing,
+so a write run compares every compiled lock with the committed one first. On
+any downgrade it names the packages, writes nothing and exits 1, which fails
+`lock-refresh.yml` before it opens a PR (#1880). `--allow-downgrade <package>`
+(repeatable) lets a named package through when the downgrade is intended.
+
 `--check` recompiles every combo and diffs against the committed file. Because
 each combo is compiled on its own (never merged), a successful `--check` run
 also proves every committed file is still satisfiable for its own combo: an
@@ -316,6 +323,86 @@ def _compile_one(combo: Combo, python_version: str, out_file: Path) -> str:
     return header + compiled
 
 
+# `name==version` lines of a lock; comments and blanks are skipped.
+_LOCK_PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+)\s*$")
+# The PEP 440 shapes the locks hold. The refresh job installs only `uv`
+# (combo "lock"), so `packaging` is not importable there; this stays stdlib.
+_VERSION = re.compile(
+    r"^(?:(?P<epoch>\d+)!)?(?P<release>\d+(?:\.\d+)*)"
+    r"(?:(?P<pre>a|b|rc)(?P<pre_n>\d+))?"
+    r"(?:\.post(?P<post>\d+))?"
+    r"(?:\.dev(?P<dev>\d+))?(?:\+\S+)?$"
+)
+_PRE_RANK = {"a": 0, "b": 1, "rc": 2}
+
+
+def _version_key(version: str) -> tuple[object, ...] | None:
+    """Return a sortable key for ``version``, or None when it is not plain PEP 440."""
+    m = _VERSION.match(version)
+    if m is None:
+        return None
+    release = [int(part) for part in m["release"].split(".")]
+    while release and release[-1] == 0:
+        release.pop()  # 1.0 == 1.0.0
+    if m["pre"]:
+        pre = (_PRE_RANK[m["pre"]], int(m["pre_n"]))
+    else:
+        # A dev release with no pre tag sorts before every pre-release.
+        pre = (-1, 0) if m["dev"] else (3, 0)
+    post = int(m["post"]) if m["post"] else -1
+    dev = int(m["dev"]) if m["dev"] else float("inf")
+    return (int(m["epoch"] or 0), tuple(release), pre, post, dev)
+
+
+def _pins(lock_text: str) -> dict[str, str]:
+    """Map each normalised package name in ``lock_text`` to its pinned version."""
+    pins: dict[str, str] = {}
+    for line in lock_text.splitlines():
+        m = _LOCK_PIN.match(line.strip())
+        if m:
+            pins[re.sub(r"[-_.]+", "-", m[1]).lower()] = m[2]
+    return pins
+
+
+def find_downgrades(committed: str, compiled: str) -> list[tuple[str, str, str]]:
+    """Return ``(package, committed, compiled)`` for every pin ``compiled`` moves down.
+
+    A refresh is supposed to move pins forward. When the resolver cannot take
+    a new release (an upstream cap, #1858) it backtracks to older ones instead
+    of failing, and that resolution would otherwise be committed as a bump
+    (#1880). A pin that is new, removed or unparseable is not a downgrade.
+    """
+    old = _pins(committed)
+    downgrades = []
+    for name, new_version in sorted(_pins(compiled).items()):
+        old_version = old.get(name)
+        if old_version is None:
+            continue
+        old_key, new_key = _version_key(old_version), _version_key(new_version)
+        if old_key is not None and new_key is not None and new_key < old_key:
+            downgrades.append((name, old_version, new_version))
+    return downgrades
+
+
+_SHOWN_PER_LOCK = 6
+
+
+def _refusal_message(refused: dict[str, list[tuple[str, str, str]]]) -> str:
+    """One ``::error::`` line per lock: its first downgrades, then a count of the rest."""
+    lines = []
+    for name, downgrades in refused.items():
+        shown = ", ".join(f"{pkg} {old} -> {new}" for pkg, old, new in downgrades[:_SHOWN_PER_LOCK])
+        more = len(downgrades) - _SHOWN_PER_LOCK
+        suffix = f" and {more} more" if more > 0 else ""
+        lines.append(f"::error::{name} would downgrade {len(downgrades)} pin(s): {shown}{suffix}")
+    lines.append(
+        "Nothing was written. The resolver backtracked, usually on an upstream cap "
+        "(§8.4: no ceilings here). Wait for the upstream fix, or pass "
+        "--allow-downgrade <package> when a downgrade is intended."
+    )
+    return "\n".join(lines)
+
+
 class PreCommitSyncError(RuntimeError):
     """The lint lock or `.pre-commit-config.yaml` lacks a pin the sync rewrites."""
 
@@ -359,10 +446,18 @@ def main(argv: list[str]) -> int:
         action="store_true",
         help="exit 1 if refreshing would change any committed constraints/*.txt",
     )
+    parser.add_argument(
+        "--allow-downgrade",
+        action="append",
+        default=[],
+        metavar="PACKAGE",
+        help="let a refresh lower PACKAGE's pin (repeatable); any other downgrade fails it",
+    )
     args = parser.parse_args(argv)
+    allowed = {re.sub(r"[-_.]+", "-", name).lower() for name in args.allow_downgrade}
 
     _CONSTRAINTS_DIR.mkdir(exist_ok=True)
-    changed: list[str] = []
+    compiled: list[tuple[Path, str]] = []
     lint_lock_text = ""
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
@@ -375,18 +470,33 @@ def main(argv: list[str]) -> int:
                 content = _compile_one(combo, python_version, scratch)
                 if target == _LINT_LOCK:
                     lint_lock_text = content
-                if args.check:
-                    existing = target.read_text(encoding="utf-8") if target.is_file() else ""
-                    if existing != content:
-                        changed.append(target.name)
-                else:
-                    target.write_text(content, encoding="utf-8")
-                    pins = sum(
-                        1
-                        for line in content.splitlines()
-                        if line.strip() and not line.strip().startswith("#")
-                    )
-                    print(f"wrote {target.relative_to(_PYTHON_ROOT)} ({pins} pins)")
+                compiled.append((target, content))
+
+    # Decide before writing anything: a refused refresh leaves the tree as it was.
+    refused: dict[str, list[tuple[str, str, str]]] = {}
+    for target, content in compiled:
+        existing = target.read_text(encoding="utf-8") if target.is_file() else ""
+        found = [d for d in find_downgrades(existing, content) if d[0] not in allowed]
+        if found:
+            refused[target.name] = found
+    if refused and not args.check:
+        print(_refusal_message(refused))
+        return 1
+
+    changed: list[str] = []
+    for target, content in compiled:
+        if args.check:
+            existing = target.read_text(encoding="utf-8") if target.is_file() else ""
+            if existing != content:
+                changed.append(target.name)
+        else:
+            target.write_text(content, encoding="utf-8")
+            pins = sum(
+                1
+                for line in content.splitlines()
+                if line.strip() and not line.strip().startswith("#")
+            )
+            print(f"wrote {target.relative_to(_PYTHON_ROOT)} ({pins} pins)")
 
     # The hooks follow the lint lock just compiled (written, or only diffed under --check).
     config = _PRE_COMMIT.read_text(encoding="utf-8")

@@ -28,6 +28,8 @@ COST_TEAM_HEADER = "X-Anypoint-Cost-Team"
 COST_PROJECT_HEADER = "X-Anypoint-Cost-Project"
 COST_ENV_HEADER = "X-Anypoint-Cost-Env"
 COST_ENDUSER_HEADER = "X-Anypoint-Cost-Enduser-Id"
+# A custom dimension (#316): this prefix plus its title-cased name (``Cost-Center``).
+COST_DIMENSION_HEADER_PREFIX = "X-Anypoint-Cost-"
 
 # The run correlation id (the gateway echoes it back on the response under the
 # same name) and the SDK's own per-call id (docs/verified-apis.md §3).
@@ -72,6 +74,10 @@ TOKEN_LIMIT_HEADER = "x-token-limit"
 TOKEN_REMAINING_HEADER = "x-token-remaining"
 TOKEN_RESET_HEADER = "x-token-reset"
 RATELIMIT_HEADER = "x-llm-proxy-ratelimit"
+
+# Model wallet (docs/verified-apis.md §4, #301): the one response header a wallet adds. It names
+# the wallet that matched the caller and is present on a 200 and on the local exhaustion 429.
+WALLET_SELECTED_HEADER = "x-model-wallet-selected"
 
 # Request-rate-limit window (docs/verified-apis.md §4): the stock
 # ``rate-limiting`` policy's trio, sent only with ``exposeHeaders: true``. The

@@ -3,7 +3,10 @@
 <!-- toc -->
 **Contents**
 
-- [Approval and credential hardening](#approval-and-credential-hardening)
+- [0.3.0: the 0.2.0 CLI forms are removed, and a spent wallet is WalletExhausted](#030-the-020-cli-forms-are-removed-and-a-spent-wallet-is-walletexhausted)
+  - [1. The 0.2.0 donkey expose and donkey preflight forms are removed](#1-the-020-donkey-expose-and-donkey-preflight-forms-are-removed)
+  - [2. A spent model wallet raises WalletExhausted](#2-a-spent-model-wallet-raises-walletexhausted)
+- [0.2.2: approval and credential hardening](#022-approval-and-credential-hardening)
 - [0.2.1: CLI argument swap, an async lock() and narrower refusal types](#021-cli-argument-swap-an-async-lock-and-narrower-refusal-types)
   - [1. donkey expose and donkey preflight take the path, not the service](#1-donkey-expose-and-donkey-preflight-take-the-path-not-the-service)
   - [2. donkey.tools.lock() is async](#2-donkeytoolslock-is-async)
@@ -71,7 +74,53 @@
   - [17. donkey-kit[all] leaves out the seven connection_kwargs() frameworks](#17-donkey-kitall-leaves-out-the-seven-connection_kwargs-frameworks)
 <!-- tocstop -->
 
-## Approval and credential hardening
+## 0.3.0: the 0.2.0 CLI forms are removed, and a spent wallet is WalletExhausted
+
+Two changes since `0.2.3` can affect existing code. The first removes the CLI
+forms that 0.2.1 deprecated. The second changes which exception type one
+gateway refusal raises.
+
+### 1. The 0.2.0 `donkey expose` and `donkey preflight` forms are removed
+
+**Who:** scripts, CI jobs and runbooks that still call
+`donkey expose SERVICE --path PATH` or a bare `donkey preflight SERVICE`. 0.2.1
+to 0.2.3 accepted these with a deprecation warning (#1667); 0.3.0 removes them
+(#1890).
+
+**Symptom:** `--path` is now an unknown option, so the command exits `2` with
+`No such option: --path`. A bare service ID is read as a path again, so
+`donkey preflight my-svc` stops with `nothing to scan at my-svc` and a hint to
+pass `--service my-svc`.
+
+| | Command |
+|---|---|
+| 0.2.0 (removed) | `donkey preflight my-svc` or `donkey expose my-svc --path ./repo` |
+| 0.2.1 and later | `donkey preflight ./repo --service my-svc` or `donkey expose --service my-svc` |
+
+**Fix:** pass the path as the argument and the service as `--service`. If you
+followed the deprecation warning on 0.2.1 to 0.2.3, nothing changes.
+
+### 2. A spent model wallet raises `WalletExhausted`
+
+**Who:** code that checks `type(err) is TokenBudgetExceeded`, reads
+`err.policy`, or counts refusals by type name, on an LLM proxy `429`.
+`except TokenBudgetExceeded` and `donkey.on(TokenBudgetExceeded)` still catch it.
+
+**Symptom:** the model wallet's exhaustion `429` carries
+`x-model-wallet-selected` and `retry-after`, and no `x-token-*` headers. 0.2.3
+raised `TokenBudgetExceeded` for it. 0.3.0 raises `WalletExhausted`, a
+`TokenBudgetExceeded` subclass with `.wallet` and `.retry_after` (#1865). Its
+`.policy` is `model-wallet` rather than `token-rate-limit`. The run ledger counts it
+under `refusal_counts["WalletExhausted"]`, and the `donkey.policy.type` span
+attribute is `wallet_exhausted` rather than `token_budget`. A token-window `429`
+is unchanged and stays `TokenBudgetExceeded`.
+
+**Fix:** keep catching `TokenBudgetExceeded`, or catch `WalletExhausted` to
+handle a spent wallet on its own. A wallet stays spent until its window resets,
+so wait for `retry_after` or ask the wallet's owner to raise the limit. See
+[Errors](/errors).
+
+## 0.2.2: approval and credential hardening
 
 - Approval-gated tools now execute detached argument snapshots. Mutating the
   original arguments or nested `Approval.arguments` values cannot change the
@@ -161,13 +210,12 @@ the service ID moved to `--service`. A bare service ID is read as a path, so
 | 0.2.0 (old) | `donkey preflight my-svc` or `donkey expose my-svc --path ./repo` |
 | 0.2.1 (new) | `donkey preflight ./repo --service my-svc` or `donkey expose --service my-svc` |
 
-**Back-compat:** the old `SERVICE --path PATH` form still works. The hidden
-`--path` option is read, the first positional is taken as the service, and
-the command prints a deprecation warning on stderr. The bare `donkey preflight
-SERVICE` form, with no `--path`, is also deprecated: #1667 makes a single
-positional that is not an existing path and matches a declared service ID
-behave as `--service`, with the same warning. Both old forms are deprecated
-and are removed in 0.3.0.
+**Back-compat:** 0.2.1 kept two old forms working with a deprecation warning on
+stderr: `SERVICE --path PATH`, through the hidden `--path` option, and a bare
+`donkey preflight SERVICE`, where a single positional that is not an existing
+path and matches a declared service ID behaved as `--service` (#1667). Both
+were removed in 0.3.0 (#1890); see
+[the 0.3.0 section](#1-the-020-donkey-expose-and-donkey-preflight-forms-are-removed).
 
 **Fix:** pass the path as the argument and the service as `--service`. Only
 `--service` is needed when the project declares more than one service.
@@ -188,7 +236,7 @@ never-awaited coroutine and writes no lockfile.
 path = await donkey.tools.lock(tags=["inventory"])
 ```
 
-See [Pinning & lockfile](/tool-access/lockfile).
+See [Pinning & lockfile](/registry/lockfile).
 
 ### 3. Some refusals get a narrower type
 
@@ -1170,7 +1218,7 @@ refused), and it doesn't relax the credential rule in section 2.
 
 ### 2. A URL from the project's config files only gets credentials from those files
 
-Reference: [Which credentials a URL receives](website/content/reference/configuration.mdx#which-credentials-a-url-receives).
+Reference: [Which credentials a URL receives](website/content/reference/configuration/index.mdx#which-credentials-a-url-receives).
 
 **Who:** anyone with `llm_proxy_url` or a non-standard `base_url` in
 `./.donkey-kit.toml` or `./.donkey-kit.local.toml`, while a credential for that
@@ -1279,7 +1327,7 @@ pytest `filterwarnings = error` that warning fails the run; move the secret to
 
 ### 4. Each credential stays on its own plane
 
-Reference: [What the SDK sends where](website/content/reference/configuration.mdx#what-the-sdk-sends-where).
+Reference: [What the SDK sends where](website/content/reference/configuration/control-plane.mdx#what-the-sdk-sends-where).
 
 `Donkey` now keeps one HTTP client for the LLM proxy and one for the Anypoint
 platform. Model calls never request, send or refresh the connected-app token,
@@ -1288,7 +1336,7 @@ features that use the control plane (registry, tool discovery, publication,
 governance, provisioning) are still on the roadmap, so in this release the
 token endpoint is contacted only if your own code calls
 `AnypointConnectedApp.token()`. See
-[Which features use the control plane](website/content/reference/configuration.mdx#which-features-use-the-control-plane).
+[Which features use the control plane](website/content/reference/configuration/control-plane.mdx#which-features-use-the-control-plane).
 
 **4a. `Donkey(auth=…)` no longer reaches the LLM proxy.**
 
@@ -1400,7 +1448,7 @@ If you parse `donkey doctor --json`, expect the new entries named `llm endpoint`
 
 ### 7. Some configurable header names are refused
 
-Reference: [Header names you can't use](website/content/reference/configuration.mdx#header-names-you-cant-use).
+Reference: [Header names you can't use](website/content/reference/configuration/attribution.mdx#header-names-you-cant-use).
 
 **Who:** anyone who sets `correlation_header`, `call_id_header` or a
 `cost_*_header` key (in the environment, a file or code) to a name that:
@@ -1441,7 +1489,7 @@ working directory is fine), or set the values in the environment.
 
 ### 9. URL overrides passed to factories must use `https://`
 
-Reference: [Credentials go only to checked endpoints](website/content/reference/configuration.mdx#credentials-go-only-to-checked-endpoints).
+Reference: [Credentials go only to checked endpoints](website/content/reference/configuration/control-plane.mdx#credentials-go-only-to-checked-endpoints).
 
 **Who:** code that passes a URL to a factory: `base_url` to
 `donkey.llm.client()` or an adapter factory, `api_base` (LlamaIndex, ADK's
@@ -1524,7 +1572,7 @@ instead. Unpacking, lookups, equality and `json.dumps` are unchanged (and
 built from the kwargs print credentials in their own `repr()`: LangGraph's
 `ChatOpenAI` (`client_secret`), LlamaIndex's `OpenAILike` (`client_secret` and
 `api_key`) and CrewAI's `OpenAICompletion` (`api_key`). Details:
-[What printed output hides](website/content/reference/configuration.mdx#what-printed-output-hides).
+[What printed output hides](website/content/reference/configuration/index.mdx#what-printed-output-hides).
 
 ### 15. `typed_refusals()` no longer chains the LangChain error
 

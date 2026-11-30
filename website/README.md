@@ -77,7 +77,7 @@ by hand:
 
 - `content/reference/api.mdx`, the whole Python API page, from the public
   docstrings and signatures;
-- the `BEGIN GENERATED` regions in `content/reference/configuration.mdx`
+- the `BEGIN GENERATED` regions in `content/reference/configuration/index.mdx`
   (settings index), `content/cli.mdx` (command reference) and
   `content/frameworks/index.mdx` (adapter capabilities).
 
@@ -161,13 +161,15 @@ breaks a link.
 content/
   index.mdx, quickstart.mdx,
   feature-overview.mdx               Get started
-  frameworks/                         Model access — one page per framework
+  connect.mdx, supported-frameworks/,
+  frameworks/, tool-access/, a2a/     Connect (frameworks, models, MCP tools, A2A agents)
+  registry/                           Registry & catalog (discovery, lockfile, publish, serve)
+  governance/gateway-policies/        Gateway policies, one page per surface
   errors, budget, identity,
   hitl, policies                      Governance
   telemetry                           Observability
   simulator, testing, cli,
   use-with-your-agent                 Developer tooling
-  tool-access/, a2a, publishing       Registry & catalog
   scenarios/                          Scenarios
   examples/                           Examples (from donkey-development-kit-demos)
   roadmap.mdx                         Roadmap — rendered from data/roadmap.json

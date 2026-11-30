@@ -38,7 +38,11 @@ class FakeAnypoint:
     """The environment's gateways (by name; each but the captured one gets a
     made-up id), its instances (``id -> describe body``) and their policies
     (``id -> rows``), and the statuses a deployment reports, polled in turn
-    (the last repeats). ``refuse`` answers a call, by the name
+    (the last repeats). The instance list pages as the sandbox does: ``limit`` and
+    ``offset`` count assets (each holding its instances), ``total`` is the number
+    of assets, and a page holds at most ``page_cap`` of them (captured on the
+    sandbox in #1884 except the cap, which a user's 104-asset environment showed).
+    ``refuse`` answers a call, by the name
     :meth:`route` gives it, with a canned response instead. ``requests``
     records every call, Exchange's too."""
 
@@ -49,6 +53,7 @@ class FakeAnypoint:
     policies: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
     statuses: list[str] = field(default_factory=lambda: ["applying", "applied"])
     refuse: dict[str, httpx.Response] = field(default_factory=dict)
+    page_cap: int = 100
     requests: list[httpx.Request] = field(default_factory=list)
     _next_id: int = 21259411
     _polls: int = 0
@@ -166,20 +171,31 @@ class FakeAnypoint:
 
     # -- API Manager ----------------------------------------------------------
 
-    def _list(self, *_: Any) -> httpx.Response:
-        rows = [
-            {
-                "id": a["id"],
-                "instanceLabel": a["instanceLabel"],
-                "groupId": a["groupId"],
-                "assetId": a["assetId"],
-                "assetVersion": a["assetVersion"],
-                "endpointType": a["endpoint"]["type"],
-                "deployment": a["deployment"],
-            }
-            for a in self.apis.values()
-        ]
-        return httpx.Response(200, json={"total": len(rows), "assets": [{"apis": rows}]})
+    def _list(self, request: httpx.Request, *_: Any) -> httpx.Response:
+        assets: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for a in self.apis.values():
+            assets.setdefault((a["groupId"], a["assetId"]), []).append(
+                {
+                    "id": a["id"],
+                    "instanceLabel": a["instanceLabel"],
+                    "groupId": a["groupId"],
+                    "assetId": a["assetId"],
+                    "assetVersion": a["assetVersion"],
+                    "endpointType": a["endpoint"]["type"],
+                    "deployment": a["deployment"],
+                }
+            )
+        params = request.url.params
+        limit = min(int(params.get("limit", self.page_cap)), self.page_cap)
+        offset = int(params.get("offset", 0))
+        page = list(assets.items())[offset : offset + limit]
+        return httpx.Response(
+            200,
+            json={
+                "total": len(assets),
+                "assets": [{"groupId": g, "assetId": i, "apis": rows} for (g, i), rows in page],
+            },
+        )
 
     def _create(self, request: httpx.Request, _: Any, sent: dict[str, Any]) -> httpx.Response:
         label = sent["instanceLabel"]
