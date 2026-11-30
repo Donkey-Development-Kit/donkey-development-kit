@@ -4945,8 +4945,15 @@ exception context as raw, sensitive diagnostics, not safe logging fields.
 See [MCP PII metadata](https://docs.donkey-kit.dev/errors.md#mcp-pii-metadata).
 
 Log-and-mask was observed changing SSE text using a synthetic pattern; it is a
-transformed result, not `PIIDetected`. Elicitation decline remains unverified.
-DDK does not implement MCP elicitation recovery.
+transformed result, not `PIIDetected`.
+
+With the detector set to Reject on Email, a client reply of `accept` that
+carried a synthetic email was followed by a tool result saying the user
+declined, while a clean `accept` ran the tool and the same email ran it
+without the policy. The decline is visible only in that tool result: no
+JSON-RPC error and no policy marker, so there is nothing to type as
+`PIIDetected`. The policy implementation version was not read from the
+gateway. DDK does not implement MCP elicitation recovery.
 
 ## MCP Schema Validation and Tool Poisoning
 

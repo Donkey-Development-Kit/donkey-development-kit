@@ -1879,7 +1879,7 @@ The legacy tool-access built-in and HTTP auth/429/5xx/policy precedence remain;
 MCP PII wins over custom registrations. HTTP 403 remains terminal, and HTTP 200
 matching requires explicit `classify`/`jsonrpc_refusal`, not transport interception.
 `pii-response-sse.json` records an HTTP 403 **JSON** rejection: no PII SSE
-error event is captured. SSE errors and elicitation remain #1384/#1236.
+error event is captured. SSE errors remain #1384/#1618; the elicitation reply is its own row below.
 
 | Policy / surface | Status | Verified value | Date | Source |
 | --- | --- | --- | --- | --- |
@@ -1887,7 +1887,7 @@ error event is captured. SSE errors and elicitation remain #1384/#1236.
 | MCP PII Detector `1.0.1`, response Reject on SSE upstream | VERIFIED (LIVE) | **HTTP 403 application/json**, `-32603`, `phase=response`, masked findings; not an error event in HTTP 200 | 2026-11-02 | `pii-response-sse.json`; baseline upstream returned HTTP 200 SSE text `42` |
 | MCP PII Detector `1.0.1`, Log and mask on SSE | VERIFIED (LIVE) | HTTP 200 SSE, text `42` replaced by `**` using a synthetic custom pattern | 2026-11-02 | `pii-mask-sse.json` |
 | MCP PII Detector definition `1.0.1` / implementation `1.0.2`, response Reject on JSON-only upstream | VERIFIED (LIVE) | **HTTP 403 application/json**, JSON-RPC `-32603`, `data.policy=mcp-pii-detector`, `data.reason=policy_pii_detected`, `phase=response`, masked Email finding; `capture_contact(sample="synthetic")` has no PII input | 2026-11-05 | `pii-response-json.json`, `pii-response-json.provenance.json`; Anypoint sandbox, JSON-only Mule app `1.0.2` (runtime `4.13.0`), Omni Gateway `1.14.4`, MCP Support definition `1.1.3` / implementation `1.1.1`; capture-only, no live SDK/framework round-trip |
-| MCP PII Detector, elicitation decline | UNVERIFIED | — | — | — |
+| MCP PII Detector definition `1.0.1` (implementation version not read), elicitation reply | VERIFIED (LIVE) | With Email Reject, a client `accept` carrying a synthetic email was followed by a tool result `lookup_proxy was not run: the user declined the approval` (`isError: true`); a clean `accept` ran the tool; the same email ran it with no policy. A client `decline` gives the same declined result. Elicitation reached the client (the 1.0.1 and 1.0.2 runs failed before that). The rewrite is inferred from the tool result: **no JSON-RPC error, no policy marker**, nothing for `classify()` to type | 2026-11-30 | `elicitation-decline-{clean-accept,pii-accept,decline,pii-control}.json`, `elicitation-decline.provenance.json`; DDK / Sandbox, `ddk-langgraph-mcp` (`21261437`), `shared-omni-gateway` `1.15.0`, protocol `2025-06-18`, two identical runs; capture-only, no SDK/framework round-trip |
 | MCP Schema Validation `1.3.0`, invalid tool arguments | VERIFIED (LIVE) | **HTTP 200**, `-32602`; string `data` names the tool and echoes rejected values, with no structured policy discriminator | 2026-11-02 | `schema-invalid-args.json` |
 | MCP Schema Validation `1.3.0`, missing request id | VERIFIED (LIVE) | **HTTP 200**, `-32600`, `Invalid JSON-RPC Request`; response id `1` | 2026-11-02 | `schema-missing-id.json` |
 | MCP Schema Validation `1.3.0`, poisoning BlockResponse | VERIFIED (LIVE) | HTTP 200 SSE, `-32603`, `tools/list response blocked by tool poisoning detection`, `data.findings` with four `inputSchema` drift findings | 2026-11-02 | `poisoning-block-list.json`; descriptor drift, not a malicious-server claim |
@@ -1912,7 +1912,7 @@ numeric response id `3`. Read-only verification confirmed the exact original
 chain restored, no temporary policies, active instance, `APPLIED/RUNNING`
 deployment and successful direct/gateway JSON calls. The fixture remains
 test-only; packaged MCP captures and all SDK behavior are unchanged.
-#1384 remains open for elicitation; #1390 tracks detailed optimization.
+#1384 remains open for the PII Detector on a live SSE stream (#1618); #1390 tracks detailed optimization. The 2026-11-30 elicitation captures changed no guard and no SDK behavior.
 No verification guard is lifted by these rows.
 
 For #1389, `tests/unit/test_gateway_catalogs.py` replays the captured mapped and

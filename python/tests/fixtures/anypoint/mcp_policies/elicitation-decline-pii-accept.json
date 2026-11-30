@@ -1,0 +1,33 @@
+{
+  "scenario": "synthetic-email accept, policy attached",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "body": "{\"method\":\"tools/call\",\"params\":{\"name\":\"lookup_proxy\",\"arguments\":{\"name\":\"ddk-openai-model-routing\"}},\"jsonrpc\":\"2.0\",\"id\":1}"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream",
+          "server": "Anypoint Flex Gateway"
+        },
+        "body": "event: message\ndata: {\"method\":\"elicitation/create\",\"params\":{\"mode\":\"form\",\"message\":\"Approve lookup_proxy(name='ddk-openai-model-routing') (risk: catalog)?\",\"requestedSchema\":{\"type\":\"object\",\"properties\":{\"approved_by\":{\"type\":\"string\",\"title\":\"Approved by\",\"description\":\"Who approved the call\"}}}},\"jsonrpc\":\"2.0\",\"id\":0}\n\nevent: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"lookup_proxy was not run: the user declined the approval (approval id ce0c6da4cf474b39b83ac49ec228cd09). Don't call it again unless they ask.\"}],\"isError\":true}}\n\n"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "body": "{\"jsonrpc\":\"2.0\",\"id\":0,\"result\":{\"action\":\"accept\",\"content\":{\"approved_by\":\"capture@example.com\"}}}"
+      },
+      "response": {
+        "status": 202,
+        "headers": {
+          "content-type": "application/json",
+          "server": "Anypoint Flex Gateway"
+        },
+        "body": ""
+      }
+    }
+  ]
+}
