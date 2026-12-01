@@ -629,7 +629,8 @@ such as `donkey_kit.core.auth`, instead of the package.
   method, scheme, host and path only. They never include a header value,
   token, client secret, query string or request body, and an auth failure is
   logged by exception type, not message. A unit test pins this against every
-  credential the SDK sends: the bearer token, client id and client secret.
+  credential the SDK handles, including a user's token, and the same holds for
+  span attributes. See [Security](https://docs.donkey-kit.dev/security.md).
 
 If every `ChainedAuth` provider fails, the final `AuthError` names only the
 last exception type, not its message, and suppresses exception chaining.
