@@ -253,6 +253,7 @@ and its session drift apart.
 | `pip-audit(base)`, `pip-audit(all)` | resolve the base and `[all]` installs to exact pins, then audit them for known vulnerabilities |
 | `workflow-lint` | `actionlint` and `zizmor --format=github .github/ action/`, from the repository root (both on `PATH`) |
 | `dependency-review` | nothing locally: it skips. The job is GitHub's dependency-review action over the PR's dependency graph diff |
+| `action-self-test-scope` | nothing locally: it skips. The job decides on one ubuntu runner whether a PR touches what the action self-test covers; when it does not, that self-test is skipped |
 | `action-self-test` | nothing locally: it skips. The job dry-runs the scan-and-publish action (`uses: ./action`) on Linux, macOS and Windows; `test-3.11` covers `action/run.py` |
 
 Where a green local `nox` and a red CI run can still differ:
@@ -264,7 +265,7 @@ Where a green local `nox` and a red CI run can still differ:
   `new-dependencies` base-branch fetch, the benchmark's artifact upload and
   trend comparison (on `main` pushes), `workflow-lint`'s linter downloads, the
   `pip-audit` action that audits the session's pin list, and the whole
-  `dependency-review` and `action-self-test` jobs stay in the workflow.
+  `dependency-review`, `action-self-test-scope` and `action-self-test` jobs stay in the workflow.
 - **Other workflows.** `secret-scan`, the nightly matrix and the publish
   workflows are not sessions. `secret-scan` scans a PR's own commits and, on a
   push, the pushed branch's history. To scan your branch as a PR would, run

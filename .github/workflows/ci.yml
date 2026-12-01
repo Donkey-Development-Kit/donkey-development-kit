@@ -974,28 +974,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: pipx run --spec "nox==$NOX_VERSION" nox -f python/noxfile.py --no-venv --no-install -s workflow-lint
 
-  action-self-test:
-    # #219: runs the scan-and-publish action (action/) from this checkout, as a
-    # user's workflow would, against action/tests/fixture. A dry run, so it
-    # needs no credentials and runs on fork PRs too. A ci.yml job so ci-ok
-    # gates it (#1442), with docs-site's job-level path test: the job always
-    # starts and its steps no-op when the PR leaves the action, the SDK it
-    # installs and this file alone. Pushes to main/develop always run it.
-    # `uses: ./action` runs only on a runner, so the job calls no session
-    # (python/noxfile.py's action-self-test session skips, saying so);
-    # tests/unit/test_action.py covers run.py itself. `./action`, not GitHub's
-    # `$/action` self-repository form that zizmor suggests: the actionlint
-    # workflow-lint pins does not parse `$/` yet.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+  action-self-test-scope:
+    # #1930: decides whether the self-test below applies, on one ubuntu runner,
+    # so a PR that leaves the action alone never requests a macOS or Windows
+    # runner. A step-level test (docs-site's pattern) still made every cell
+    # wait for a runner first, and a macOS cell that never got one was
+    # cancelled at the timeout and failed ci-ok (#1924). Pushes to main/develop
+    # always run the self-test. The session of the same name only skips.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     defaults:
       run:
         working-directory: .
         shell: bash
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1015,14 +1008,41 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "No action/**, python/src/** or pyproject.toml changes; skipping the self-test."
           fi
+
+  action-self-test:
+    # #219: runs the scan-and-publish action (action/) from this checkout, as a
+    # user's workflow would, against action/tests/fixture. A dry run, so it
+    # needs no credentials and runs on fork PRs too. A ci.yml job so ci-ok
+    # gates it (#1442). The job is skipped, and requests no runner, when
+    # action-self-test-scope finds that the PR leaves the action, the SDK it
+    # installs and this file alone (#1930); a skipped job passes ci-ok.
+    # `uses: ./action` runs only on a runner, so the job calls no session
+    # (python/noxfile.py's action-self-test session skips, saying so);
+    # tests/unit/test_action.py covers run.py itself. `./action`, not GitHub's
+    # `$/action` self-repository form that zizmor suggests: the actionlint
+    # workflow-lint pins does not parse `$/` yet.
+    needs: action-self-test-scope
+    if: needs.action-self-test-scope.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: .
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: plan
-        if: steps.scope.outputs.run == 'true'
         uses: ./action # zizmor: ignore[self-repository]
         with:
           path: action/tests/fixture
           dry-run: "true"
       - name: check the outputs and the result
-        if: steps.scope.outputs.run == 'true'
         env:
           PUBLISHED: ${{ steps.plan.outputs.published }}
           RESULT: ${{ steps.plan.outputs.result }}
@@ -1032,14 +1052,12 @@ jobs:
       # A path with nothing to scan: the step fails, and the job goes on to
       # check that it did. Its error annotation is expected.
       - id: missing
-        if: steps.scope.outputs.run == 'true'
         uses: ./action # zizmor: ignore[self-repository]
         continue-on-error: true
         with:
           path: action/tests/no-such-directory
           dry-run: "true"
       - name: check that the missing path failed the step
-        if: steps.scope.outputs.run == 'true'
         env:
           OUTCOME: ${{ steps.missing.outcome }}
         run: test "$OUTCOME" = failure
@@ -1077,6 +1095,7 @@ jobs:
       - pip-audit
       - dependency-review
       - workflow-lint
+      - action-self-test-scope
       - action-self-test
     runs-on: ubuntu-latest
     timeout-minutes: 10

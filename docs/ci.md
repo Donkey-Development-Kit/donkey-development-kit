@@ -90,9 +90,13 @@ The jobs, grouped by what they protect:
   regenerates `llms.txt` and fails on any diff. `docs-site` builds the site
   and checks its internal links and anchors (#759). `action-self-test` dry-runs
   the scan-and-publish action from the checkout on Linux, macOS and Windows
-  (#219). Like `docs-site`, it has a job-level path test (convention 8): its
-  steps no-op on a PR that leaves `action/**`, `python/src/**`,
-  `python/pyproject.toml` and `ci.yml` alone (#1442).
+  (#219). Its scope is decided first, by `action-self-test-scope`, one step on
+  one ubuntu runner: when a PR leaves `action/**`, `python/src/**`,
+  `python/pyproject.toml` and `ci.yml` alone, `action-self-test` is skipped
+  whole, so no macOS or Windows runner is requested and `ci-ok` counts the
+  skip as a pass (#1930). A step-level test, as `docs-site` uses (convention
+  8), still made every cell wait for a runner, and a macOS cell that never got
+  one failed `ci-ok` (#1442). Pushes to `main` and `develop` always run it.
 - **Supply chain.** `pip-audit` audits a fresh resolve of the base install
   and of `.[all]` for known vulnerabilities, blocking (#757).
   `dependency-review` flags a PR that adds a vulnerable dependency or one
@@ -530,7 +534,8 @@ exceptions are named in that test and in the noxfile's docstring:
   graph diff it reads exists only on GitHub, so its job calls no session. The
   session of the same name only skips, saying so. `action-self-test` is the
   same: its point is running the composite action (`uses: ./action`), which
-  only a runner can do, so its session skips too (#1442).
+  only a runner can do, so its session skips too (#1442). So does
+  `action-self-test-scope`, which reads the PR's merge commit (#1930).
 - **The site's `npm ci`.** `docs-site` installs nothing through
   `CI_INSTALLS`: its session runs `npm ci` itself, under `--no-install` too,
   so the job keeps only its Node setup.
