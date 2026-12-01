@@ -8,5 +8,11 @@
   },
   "devDependencies": {
     "renovate": "44.247.1"
+  },
+  "overrides": {
+    "renovate": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.1"
+    }
   }
 }
