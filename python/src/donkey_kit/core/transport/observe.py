@@ -118,6 +118,7 @@ def _record_response(
     try:
         decision, policy_type = _span_decision(response, violation)
         policy_provider, policy_categories = _policy_detail(violation)
+        policy_owasp = violation.owasp if violation is not None else None
         usage = usage_from_response(response)
         matched_topic, routing_score = semantic_routing(response)
         cache_status, cache_score = semantic_cache(response)
@@ -148,6 +149,7 @@ def _record_response(
             reasoning_tokens=usage["reasoning_tokens"],
             decision=decision,
             policy_type=policy_type,
+            policy_owasp=policy_owasp,
             # Who blocked it and why, only for a provider-backed refusal (#1183).
             policy_provider=policy_provider,
             policy_categories=policy_categories,

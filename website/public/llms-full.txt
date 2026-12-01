@@ -5712,6 +5712,14 @@ call, as a stable slug: `azure-content-safety`, `bedrock-guardrails`,
 `donkey.policy.provider` and `donkey.policy.categories`
 ([Telemetry](https://docs.donkey-kit.dev/telemetry.md#opentelemetry-genai-spans)).
 
+Every `PolicyViolation` has `.owasp`: the category of the OWASP Top 10 for LLM
+Applications (2025) that the refusing policy addresses, such as `"LLM01"` on
+`PromptInjectionBlocked`, or `None` when no category fits. The span carries it
+as `donkey.policy.owasp`. [Security](https://docs.donkey-kit.dev/security.md#owasp-top-10-for-llm-applications)
+has the full mapping and the categories DDK does not address. A
+[custom policy](https://docs.donkey-kit.dev/custom-policies.md) class sets its own (`owasp = "LLM02"`), and
+defaults to `None`.
+
 A traceback also prints every chained exception, and a framework's own error
 usually repeats the gateway's text. So when the SDK maps a framework error to
 a typed one, as `donkey.run()` and
@@ -8105,6 +8113,7 @@ donkey.policy.decision      = allow | refuse
 donkey.policy.type          = pii_detected | token_budget | wallet_exhausted | request_rate_limit | injection | agent_killed | approval_denied | content_safety | …
 donkey.policy.provider      = google-model-armor  # who blocked it (provider-backed refusals only)
 donkey.policy.categories    = [rai_dangerous]     # why: the provider's flagged categories
+donkey.policy.owasp         = LLM01               # OWASP LLM Top 10 (2025) category, when one fits
 donkey.budget.remaining     = 18450
 donkey.correlation_id       = …
 donkey.correlation_id.source = adopted       # adopted | minted, inside donkey.run_from_headers() only
@@ -8137,6 +8146,12 @@ refusal, such as a PII block or a budget refusal. The categories are the
 provider's fixed filter names, not request content, so they are safe to export.
 Group refusals by `donkey.policy.provider` to compare how often each provider
 blocks you, and by `donkey.policy.categories` to see which categories trip most.
+
+`donkey.policy.owasp` is the [OWASP Top 10 for LLM Applications](https://docs.donkey-kit.dev/security.md#owasp-top-10-for-llm-applications)
+category of the policy that refused the call, such as `LLM01` for a prompt
+injection block or `LLM10` for a budget refusal. It is the same value as the
+exception's `.owasp`, and it is omitted on a refusal no category fits. Group
+refusals by it to report blocks by risk category instead of by policy.
 
 The three `donkey.usage.*` counts carry the cost-relevant detail tokens the
 semantic conventions have no pinned key for — cached / cache-write prompt tokens
@@ -18323,6 +18338,54 @@ new ones under a GPL or AGPL licence. New releases of our own dependencies wait
 a cooling-off period before we adopt them, because registry attacks are
 usually found within days. The package itself declares minimum versions only,
 so what you install is resolved by your own tooling and lock file.
+
+## OWASP Top 10 for LLM Applications
+
+Each [typed refusal](https://docs.donkey-kit.dev/errors.md) names the category of the
+[OWASP Top 10 for LLM Applications (2025)](https://genai.owasp.org/llm-top-10/)
+that its policy addresses. The category is on the exception's `.owasp` and on
+the refused call's span as `donkey.policy.owasp` (see
+[OpenTelemetry spans](https://docs.donkey-kit.dev/telemetry.md)), so a dashboard can count blocks by risk
+category.
+
+Every policy below runs in the gateway, not in DDK. DDK detects nothing itself:
+it types the refusal the gateway sends and labels it. A category means the
+policy behind the refusal is a control for that risk, not that the risk is
+fully covered.
+
+| Category | Typed refusal | Gateway policy |
+| --- | --- | --- |
+| LLM01 Prompt Injection | `PromptInjectionBlocked` | Injection protection, regex prompt guard |
+| LLM02 Sensitive Information Disclosure | `PIIDetected` | PII detection |
+| LLM05 Improper Output Handling | `ContentSafetyBlocked` | Content safety: Azure Content Safety, Bedrock Guardrails, Google Model Armor, CrowdStrike AIDR |
+| LLM06 Excessive Agency | `AgentKilled`, `GatewayApprovalDenied`, `ToolNotInProfile` | Agent kill switch, CIBA step-up approval, MCP tool access control |
+| LLM10 Unbounded Consumption | `TokenBudgetExceeded`, `WalletExhausted`, `RequestRateLimitExceeded` | Token rate limit, model wallet, request rate limit |
+
+Content safety screens prompts and responses for harmful content, which no
+single OWASP category names. It sits under LLM05 because it checks model output
+before your code receives it. It does not escape output for HTML, SQL or a
+shell, which LLM05 also covers; that stays your code's job.
+
+`.owasp` is `None`, and the span attribute is omitted, when no category fits:
+
+- **A refusal DDK does not recognise.** It falls through to a generic
+  `PolicyViolation`, and so does the gateway's content-moderation refusal, which
+  carries no discriminator.
+- **A [custom policy](https://docs.donkey-kit.dev/custom-policies.md).** DDK cannot know what your policy
+  enforces. Set `owasp = "LLM02"`, or another category, on your class to label
+  it.
+- **An error that is not a refusal**, such as an auth failure or an upstream
+  error.
+
+The other five categories have no refusal to label:
+
+| Category | Why there is no refusal |
+| --- | --- |
+| LLM03 Supply Chain | No gateway policy refuses on it. The [tool lockfile](https://docs.donkey-kit.dev/registry/lockfile.md) and the release checks on this page narrow what is installed and bound, but neither is a refusal. |
+| LLM04 Data and Model Poisoning | Concerns training and fine-tuning data, which DDK never handles. |
+| LLM07 System Prompt Leakage | No gateway policy DDK types detects it. |
+| LLM08 Vector and Embedding Weaknesses | DDK has no retrieval or embedding layer. |
+| LLM09 Misinformation | No gateway policy DDK types judges accuracy, and DDK ships no evaluation framework. |
 
 ## Reporting a vulnerability
 

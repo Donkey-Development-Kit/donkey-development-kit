@@ -55,6 +55,7 @@ __all__ = [
     "DONKEY_COST_TEAM",
     "DONKEY_POLICY_CATEGORIES",
     "DONKEY_POLICY_DECISION",
+    "DONKEY_POLICY_OWASP",
     "DONKEY_POLICY_PROVIDER",
     "DONKEY_POLICY_TYPE",
     "DONKEY_ROUTING_FALLBACK",
@@ -152,6 +153,8 @@ DONKEY_POLICY_TYPE = "donkey.policy.type"
 # Generic: every provider-backed refusal reuses them (#313, #1177); emitted only when known.
 DONKEY_POLICY_PROVIDER = "donkey.policy.provider"
 DONKEY_POLICY_CATEGORIES = "donkey.policy.categories"
+# The OWASP Top 10 for LLM Applications (2025) category of a refusal (#318); omitted when none fits.
+DONKEY_POLICY_OWASP = "donkey.policy.owasp"
 DONKEY_BUDGET_REMAINING = "donkey.budget.remaining"
 # Cost-attribution dimensions (docs/verified-apis.md §3, BG §1.7, #196). One
 # donkey.cost.* attribute per fixed dimension; ``enduser.id`` keeps its dotted
@@ -429,6 +432,7 @@ def build_genai_attributes(
     reasoning_tokens: int | None = None,
     decision: str | None = None,
     policy_type: str | None = None,
+    policy_owasp: str | None = None,
     policy_provider: str | None = None,
     policy_categories: list[str] | None = None,
     budget_remaining: int | None = None,
@@ -494,6 +498,8 @@ def build_genai_attributes(
         attrs[DONKEY_POLICY_DECISION] = decision
     if policy_type is not None:
         attrs[DONKEY_POLICY_TYPE] = policy_type
+    if policy_owasp is not None:
+        attrs[DONKEY_POLICY_OWASP] = policy_owasp
     if policy_provider is not None:
         attrs[DONKEY_POLICY_PROVIDER] = policy_provider
     if policy_categories is not None:
