@@ -11,7 +11,9 @@ For the commands to run before opening a PR, see the
 [pre-PR gate in `CONTRIBUTING.md`](../CONTRIBUTING.md#the-pre-pr-gate). For how
 a release reaches PyPI, see [`releasing.md`](releasing.md). For the dependency
 policy behind the locks and the nightly run, see
-[ADR 0007](adr/0007-dependency-policy.md).
+[ADR 0007](adr/0007-dependency-policy.md). For how new releases are aged
+before we take them and which bot PRs merge themselves, see
+[`dependency-updates.md`](dependency-updates.md).
 
 <!-- toc -->
 **Contents**
@@ -145,6 +147,13 @@ nothing and exits non-zero, so the run opens no PR and files the
 `lock-refresh-failure` issue instead. The committed lock stays as it was until the
 upstream cap lifts. For a downgrade you want, such as a yanked release, run the
 script by hand with `--allow-downgrade <package>` (repeatable).
+
+**Target (#1902): the refresh waits.** `compile_constraints.py` will pass a
+rolling 7-day cutoff to `uv pip compile`, so a release younger than a week
+cannot enter the lock, and `--allow-newer <package>` will lift it for one
+package, for a security fix. The nightly stays fresh. A maintainer still merges
+this PR: it can carry a major. See
+[`dependency-updates.md`](dependency-updates.md).
 
 **One-time setup.** A PR opened with the default `github.token` doesn't start
 `pull_request` workflows, so its CI never runs on its own. A maintainer with
@@ -554,6 +563,12 @@ into a `run:` body. In place:
   (#763, [ADR 0011](adr/0011-nightly-lock-refresh-pr.md)), and the floors in
   `pyproject.toml` are never raised on a schedule (`§8.4`). Security updates
   are on for every ecosystem.
+- **Target (#1903):** Renovate replaces those version updates for actions and
+  `website/` npm, with a 7, 14 and 30 day wait for patch, minor and major, and
+  it merges patch, minor and digest PRs once `ci-ok` passes
+  ([ADR 0027](adr/0027-dependency-cooldown-and-bot-automerge.md),
+  [`dependency-updates.md`](dependency-updates.md)). Majors and the lock-refresh
+  PR stay with a maintainer.
 - `.github/CODEOWNERS` covers `.github/`, `python/pyproject.toml`,
   `python/scripts/`, `python/src/donkey_kit/core/` and `python/tests/fixtures/`.
   The owners' review is required once the branch rules turn on

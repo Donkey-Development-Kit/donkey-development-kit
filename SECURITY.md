@@ -8,6 +8,7 @@
   - [What is in scope](#what-is-in-scope)
 - [What to expect](#what-to-expect)
 - [Disclosure process](#disclosure-process)
+- [How we adopt new dependency releases](#how-we-adopt-new-dependency-releases)
 <!-- tocstop -->
 
 ## Supported versions
@@ -74,3 +75,15 @@ targets:
 We ask that you keep the details private until the advisory is published, or
 until 90 days after the report if no fix has shipped by then, whichever comes
 first. If you need a different timeline, say so in the report.
+
+## How we adopt new dependency releases
+
+New releases of our own dependencies (GitHub Actions, the docs site's npm
+packages, the Python lock and the agent frameworks) wait before we take them:
+7 days for a patch, 14 for a minor and 30 for a major, because registry
+attacks are usually found and pulled within days. A fix for a vulnerability we
+are exposed to skips the wait. A bot merges only patch and minor updates that
+pass CI, and a maintainer reviews every major. The details are in
+[`docs/dependency-updates.md`](docs/dependency-updates.md). This is about what
+we adopt, not about what versions `donkey-kit` lets you install: the package
+declares minimum versions only.

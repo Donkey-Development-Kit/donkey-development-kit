@@ -363,6 +363,14 @@ Never rebase-merge into `develop`, never squash or fast-forward `develop` into
 [`docs/releasing.md` → Hotfix releases](docs/releasing.md#hotfix-releases). **(fork)** You can't run this step — a maintainer
 squash-merges your PR and closes the linked issue with the merge SHA.
 
+**Dependency bot PRs are the one exception to merging by hand.** Once
+[ADR 0027](docs/adr/0027-dependency-cooldown-and-bot-automerge.md) is in effect
+(#1903), a Renovate PR for GitHub Actions or `website/` npm that is a patch,
+minor or digest update merges itself, by squash, after its wait and a green
+`ci-ok`. A major update and the `bot/lock-refresh` PR are merged by a
+maintainer. The rules and the overrides are in
+[`docs/dependency-updates.md`](docs/dependency-updates.md).
+
 After a PR merges, **close the linked issue explicitly** with the merge SHA —
 don't rely on GitHub auto-close, which can silently miss. Closing the issue is
 what advances its milestone's completed count, which is how release readiness is
