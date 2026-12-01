@@ -386,8 +386,15 @@ flowchart TD
 
 ## The public API surface semver governs
 
-The package follows semantic versioning (PEP 440 spelling). The versioned public
-contract — the surface a **major** bump is reserved for breaking — is:
+The package follows semantic versioning (PEP 440 spelling). The stable tier of
+the public API is the contract, and the full tier list is in
+[`api-stability.md`](api-stability.md). In short, a stable name changes only in a
+minor release, after one earlier minor release shipped it as a shim that emits a
+`DeprecationWarning` ([ADR 0006](adr/0006-api-tiers-and-deprecation.md)). A patch
+release never breaks a stable name. From `1.0`, a break waits for a major
+release.
+
+The stable tier includes:
 
 - The **exception taxonomy**: `DonkeyError` and its subclasses (`PolicyViolation`
   and descendants, `AuthError`, `TokenBudgetExceeded`, `UpstreamModelError`,
@@ -398,11 +405,18 @@ contract — the surface a **major** bump is reserved for breaking — is:
   `GEN_AI_SEMCONV_VERSION`; changing that pin is a deliberate, called-out change,
   not a transitive-dependency surprise).
 - The public objects reachable from `donkey_kit` top level (`Donkey`,
-  `DonkeyConfig`, the `donkey.*` accessors) and each adapter's
-  `connection_kwargs()` shape.
+  `DonkeyConfig`, the `donkey.*` accessors) and each adapter's module-level
+  `__all__`.
+- The **`donkey` CLI commands and flags**, the **`simulate()` and `donkey mock`**
+  simulator entry points, the **conformance pytest options**, and the
+  **`KNOWN_LIMITATIONS` schema**.
 
-Internal modules (`core/_verify.py`, transport internals, the simulator, the
-conformance harness) are **not** part of the contract.
+The shape of each adapter's `connection_kwargs()` dict is **provisional**: it may
+change in a minor release with a migration note. So are `donkey_kit.core.*` and
+the module surface of `donkey_kit.simulator` and `donkey_kit.conformance`.
+
+Internal names (any name that starts with `_`) and modules that are not listed
+above are **not** part of the contract.
 
 There is intentionally **no `CHANGELOG.md`**. The **GitHub Release is the
 changelog** (`[project.urls].Changelog` points at the Releases feed); release

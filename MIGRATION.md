@@ -1,5 +1,9 @@
 # Migration guide
 
+This guide lists every change that breaks existing code, newest release first.
+Each section names the code affected and the fix. Which names are stable, and
+when they may change, is in [API stability](docs/api-stability.md).
+
 <!-- toc -->
 **Contents**
 
