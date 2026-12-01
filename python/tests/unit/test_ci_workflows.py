@@ -203,6 +203,25 @@ def test_ai_review_key_is_an_environment_secret_only() -> None:
         assert ("ANTHROPIC_API_KEY" in text) == (name == "ai-review"), name
 
 
+def test_evaluate_installs_unaged_releases_with_no_secret_or_write_token() -> None:
+    # ADR 0027: `evaluate` installs a release the lock does not take yet, which
+    # may be a poisoned upload nobody has caught. It must hold nothing to steal.
+    workflow = _workflow("framework-release-watch.yml")
+    evaluate = workflow["jobs"]["evaluate"]
+    assert workflow["permissions"] == {"contents": "read"}  # the job inherits exactly this
+    assert "permissions" not in evaluate
+    assert "environment" not in evaluate  # an environment is how a job gets secrets
+    text = yaml.safe_dump(evaluate)
+    assert "secrets." not in text
+    assert "github.token" not in text
+    assert "GH_TOKEN" not in text
+    checkouts = [
+        s for s in evaluate["steps"] if str(s.get("uses", "")).startswith("actions/checkout")
+    ]
+    assert checkouts
+    assert all(s["with"]["persist-credentials"] is False for s in checkouts)
+
+
 def test_framework_release_watch_matches_the_script_paths_it_runs() -> None:
     triggers = _workflow("framework-release-watch.yml")[True]
     assert set(triggers["pull_request"]["paths"]) == {
