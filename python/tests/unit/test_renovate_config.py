@@ -228,3 +228,11 @@ def test_dependabot_only_routes_security_updates_to_develop() -> None:
         # zizmor's dependabot-cooldown audit needs a cooldown on every ecosystem,
         # even with the version updates off. It is the 7-day wait all the same.
         assert update["cooldown"] == {"default-days": 7}, key
+
+
+def test_the_repository_sets_no_npm_cooldown_so_a_security_fix_is_not_held() -> None:
+    # ADR 0028: a repository .npmrc with min-release-age makes Renovate drop its
+    # --before flag (losing the vulnerabilityAlerts exemption) and makes npm
+    # refuse a security fix younger than the cooldown. The wait lives in
+    # renovate.json5; a contributor applies --min-release-age per command.
+    assert not (_REPO / "website" / ".npmrc").exists()
