@@ -7,6 +7,9 @@
 - **Amended by:** [ADR 0027](0027-dependency-cooldown-and-bot-automerge.md)
   (2026-12-01, #1902): the refresh no longer carries a release younger than 7
   days. `--allow-newer <package>` lifts that for a security fix.
+- **Amended by:** [ADR 0029](0029-lock-refresh-patch-only-automerge.md)
+  (2026-12-01, #1925): a GitHub App opens the refresh PR and arms auto-merge
+  when every changed pin is a patch bump.
 
 ## Context
 
@@ -83,3 +86,9 @@
   optional extras is a type-checking setting, not dependency policy.
   `tests/unit/test_house_style_config.py` keeps every extra the typecheck job
   doesn't install in that override.
+
+## Amendment (2026-12-01, ADR 0029, #1925)
+
+The refresh PR can be opened by a GitHub App instead of a personal token, and
+when every changed pin is a patch bump the workflow arms squash auto-merge on
+`ci-ok`. A refresh with anything larger is merged by a maintainer, as before.

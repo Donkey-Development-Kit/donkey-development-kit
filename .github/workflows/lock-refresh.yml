@@ -15,13 +15,22 @@
 # bumps one pin at a time, while every constraints file must stay one
 # `uv pip compile` resolution of its combo (see compile_constraints.py).
 #
-# Token: `secrets.LOCK_REFRESH_TOKEN` when the repository has one (a token
-# with contents and pull-requests write on this repo), else `github.token`.
-# A PR opened with `github.token` does not trigger `pull_request` workflows,
-# so with the fallback a maintainer closes and reopens the PR to run CI. The
-# fallback also needs the repository setting that lets GitHub Actions create
-# pull requests; without it the PR step fails and the `alert` job files the
-# tracking issue. See docs/ci.md, "lock-refresh.yml".
+# Token, first that exists: an installation token of the lock bot GitHub App
+# (repository variable `LOCK_BOT_CLIENT_ID`, secret `LOCK_BOT_PRIVATE_KEY`),
+# else `secrets.LOCK_REFRESH_TOKEN` (a token with contents and pull-requests
+# write on this repo), else `github.token`. A PR opened with `github.token`
+# does not trigger `pull_request` workflows, so with that fallback a
+# maintainer closes and reopens the PR to run CI. The fallback also needs the
+# repository setting that lets GitHub Actions create pull requests; without it
+# the PR step fails and the `alert` job files the tracking issue. See
+# docs/ci.md, "lock-refresh.yml".
+#
+# Auto-merge (#1925, ADR 0029): only with the app token, and only when
+# scripts/classify_lock_refresh.py finds that every changed pin is a patch
+# bump, the job arms squash auto-merge pinned to the commit it pushed, so
+# `ci-ok` stays the gate. Every run disarms first and re-arms only if the new
+# commit still qualifies. A personal token never arms it: the merge would read
+# as that person's.
 #
 # `bot/lock-refresh` belongs to this workflow: it is rebuilt from `develop`
 # on every run, so commits pushed to it by hand are overwritten.
@@ -72,6 +81,17 @@ jobs:
     env:
       BRANCH: bot/lock-refresh
     steps:
+      # The lock bot's identity (ADR 0029). Skipped until a maintainer
+      # configures the app; the steps below then fall back as the header says.
+      - name: Mint the lock bot token
+        id: app-token
+        if: vars.LOCK_BOT_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.LOCK_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.LOCK_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: develop
@@ -101,9 +121,10 @@ jobs:
       - name: Regenerate the site's llms outputs
         working-directory: website
         run: node scripts/generate-llms.mjs
-      - name: Commit, push and open or update the lock-refresh PR
+      - name: Commit, push, open or update the lock-refresh PR, and arm auto-merge
         env:
-          GH_TOKEN: ${{ secrets.LOCK_REFRESH_TOKEN || github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.LOCK_REFRESH_TOKEN || github.token }}
+          AUTO_MERGE: ${{ steps.app-token.outputs.token != '' }}
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -118,22 +139,53 @@ jobs:
           # Only a moved lock opens a PR; the regenerated docs ride along with it,
           # and so do the pre-commit hook pins compile_constraints.py moved to
           # the new lint lock (tests/unit/test_noxfile.py holds them equal, #1206).
+          # tests/unit/test_classify_lock_refresh.py holds this list equal to the
+          # files the classifier lets ride along.
           git add constraints README.md ../README.md ../ARCHITECTURE.md ../docs ../website/content ../website/public ../.pre-commit-config.yaml
           git commit -q -m "chore(deps): refresh the PR CI lock" \
             -m "Recompiled by lock-refresh.yml after a green nightly: ${RUN_URL}"
+          head=$(git rev-parse HEAD)
+          # Exit 1 is "not eligible", a normal outcome; 2 is a git error.
+          set +e
+          verdict=$(python scripts/classify_lock_refresh.py --base HEAD~1 --head HEAD)
+          status=$?
+          set -e
+          if [ "$status" -gt 1 ]; then
+            echo "::error::classify_lock_refresh.py failed (exit $status)"
+            exit "$status"
+          fi
+          printf '%s\n' "$verdict"
+          # Disarm before the force-push, so an earlier approval never carries
+          # over to a commit this run has not classified.
+          existing=$(gh pr list --repo "$REPO" --head "$BRANCH" --base develop --state open \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr merge "$existing" --repo "$REPO" --disable-auto 2>/dev/null || true
+          fi
           # The checkout persisted no credentials, so authenticate the push with
           # the token from env: (never interpolated into this script).
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "$BRANCH"
           body="Recompiled \`python/constraints/\` with \`python scripts/compile_constraints.py\` after a green nightly (#763, ADR 0011): ${RUN_URL}. The docs that restate the lock (\`python scripts/generate_docs.py\`, #1068) and the site's llms outputs are regenerated with it.
 
-          Merge when CI is green. A red run here is an upstream change the lock cannot take yet: fix the code or wait, never add a ceiling (§8.4). If CI did not start, close and reopen this PR (docs/ci.md, \`lock-refresh.yml\`)."
-          existing=$(gh pr list --repo "$REPO" --head "$BRANCH" --base develop --state open \
-            --json number --jq '.[0].number // empty')
+          ${verdict}
+
+          A red run here is an upstream change the lock cannot take yet: fix the code or wait, never add a ceiling (§8.4). If CI did not start, close and reopen this PR (docs/ci.md, \`lock-refresh.yml\`)."
           if [ -n "$existing" ]; then
             gh pr edit "$existing" --repo "$REPO" --body "$body"
+            pr="$existing"
           else
             gh pr create --repo "$REPO" --base develop --head "$BRANCH" \
               --title "chore(deps): refresh the PR CI lock" --body "$body"
+            pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --base develop --state open \
+              --json number --jq '.[0].number')
+          fi
+          if [ "$status" -eq 0 ] && [ "$AUTO_MERGE" = "true" ]; then
+            gh pr merge "$pr" --repo "$REPO" --auto --squash --match-head-commit "$head"
+            echo "::notice::Auto-merge armed on #${pr} for ${head}: every changed pin is a patch bump."
+          elif [ "$status" -eq 0 ]; then
+            echo "::notice::#${pr} qualifies for auto-merge, but the lock bot app is not configured (ADR 0029)."
+          else
+            echo "::notice::#${pr} is not eligible for auto-merge; a maintainer merges it."
           fi
 
   alert:

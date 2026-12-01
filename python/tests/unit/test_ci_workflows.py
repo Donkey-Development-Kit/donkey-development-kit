@@ -109,6 +109,41 @@ def test_lock_refresh_write_scopes_stay_on_their_own_jobs() -> None:
     assert set(jobs) == {"refresh", "alert"}
 
 
+def _lock_refresh_steps() -> list[dict[str, Any]]:
+    steps = _workflow("lock-refresh.yml")["jobs"]["refresh"]["steps"]
+    assert isinstance(steps, list)
+    return steps
+
+
+def test_lock_refresh_mints_the_app_token_only_when_the_app_is_configured() -> None:
+    # ADR 0029: the bot identity is a GitHub App, scoped to what the job writes.
+    (token,) = [s for s in _lock_refresh_steps() if s.get("id") == "app-token"]
+    assert token["uses"].startswith("actions/create-github-app-token@")
+    assert token["if"] == "vars.LOCK_BOT_CLIENT_ID != ''"
+    assert token["with"] == {
+        "client-id": "${{ vars.LOCK_BOT_CLIENT_ID }}",
+        "private-key": "${{ secrets.LOCK_BOT_PRIVATE_KEY }}",
+        "permission-contents": "write",
+        "permission-pull-requests": "write",
+    }
+
+
+def test_lock_refresh_arms_auto_merge_only_with_the_app_and_an_eligible_diff() -> None:
+    (step,) = [s for s in _lock_refresh_steps() if "gh pr merge" in s.get("run", "")]
+    env, script = step["env"], step["run"]
+    assert env["GH_TOKEN"].startswith("${{ steps.app-token.outputs.token ||")
+    # A personal LOCK_REFRESH_TOKEN never arms a merge: only the app token does.
+    assert env["AUTO_MERGE"] == "${{ steps.app-token.outputs.token != '' }}"
+    assert "python scripts/classify_lock_refresh.py --base HEAD~1 --head HEAD" in script
+    disarm = script.index("--disable-auto")
+    push = script.index("git push --force")
+    arm = script.index("--auto --squash --match-head-commit")
+    assert disarm < push < arm, "disarm before the push, arm only after it"
+    assert '[ "$status" -eq 0 ] && [ "$AUTO_MERGE" = "true" ]' in script
+    # The classifier's own failure fails the job, so the alert job fires.
+    assert '[ "$status" -gt 1 ]' in script
+
+
 def test_framework_release_watch_alert_is_the_only_job_that_writes_issues() -> None:
     # #1066: `alert` closes stale issues even when nothing is new, so it runs
     # always(), and it is the one job with a write scope. `ai-review` (#1067)

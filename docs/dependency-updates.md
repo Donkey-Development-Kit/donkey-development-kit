@@ -36,7 +36,7 @@ a release works, not that it is safe.
 | Patch, or an Actions digest | 7 days | yes |
 | Minor | 14 days | yes |
 | Major | 30 days | no: a maintainer reviews it |
-| Python lock (one resolve, so one cutoff) | 7 days | no: a maintainer merges the refresh PR |
+| Python lock (one resolve, so one cutoff) | 7 days | only when every changed pin is a patch bump ([ADR 0029](adr/0029-lock-refresh-patch-only-automerge.md)); otherwise a maintainer merges the refresh PR |
 | Framework release (one of the eight extras) | 7 days before it can enter the lock | no: it enters through the lock-refresh PR |
 
 A bot merges only when `ci-ok` passes, only by squash, and only into
@@ -51,6 +51,7 @@ A bot merges only when `ci-ok` passes, only by squash, and only into
 | GitHub Actions and `website/` npm | 7, 14 and 30 days by update type, bot merge of patch and minor | `.github/renovate.json5` | In place |
 | `website/` npm install | none in the repository; a contributor passes `--min-release-age=7` per command | [ADR 0028](adr/0028-no-repo-npm-cooldown.md) | Decided |
 | Python lock | 7-day cutoff | `--exclude-newer` in `python/scripts/compile_constraints.py` | In place |
+| Python lock | bot merge of a patch-only refresh | `python/scripts/classify_lock_refresh.py` and the lock bot GitHub App in `lock-refresh.yml` | Target: in place once a maintainer configures the app (#1925) |
 | Framework releases | "cooling down" until 7 days old, kept out of the lock | `python/scripts/check_framework_releases.py` | In place |
 | Nightly canary and the fresh-resolve jobs | none, on purpose | [ADR 0007](adr/0007-dependency-policy.md) rule 4 | In place |
 
@@ -81,10 +82,20 @@ A bot PR merges itself when all of these hold:
    not require up-to-date branches, so the Renovate config rebases the PR onto
    `develop` before it merges.
 4. It does not touch `python/`. Renovate ignores that path. The Python lock
-   moves only through `lock-refresh.yml`, and a maintainer merges that PR.
+   moves only through `lock-refresh.yml`.
 
-Anything else waits for a person: a red PR, a major, the lock-refresh PR, a
-PR whose release has no publish date.
+The lock-refresh PR merges itself on the same `ci-ok` gate, by squash into
+`develop`, only when the lock bot GitHub App opened it and
+`python/scripts/classify_lock_refresh.py` approved its commit
+([ADR 0029](adr/0029-lock-refresh-patch-only-automerge.md)). The classifier
+approves only when every changed pin is a patch bump (`X.Y.Z` to `X.Y.Z+n`).
+It refuses a minor, any `0.x` minor, `0.0.x`, a calendar or two-part version,
+a pre-release, an added or removed package, and any change to the release
+toolchain lock. The PR body lists its reasons. Most refreshes carry at least
+one of these, so most still wait for a maintainer.
+
+Anything else waits for a person: a red PR, a major, a lock refresh the
+classifier refuses, a PR whose release has no publish date.
 
 The PR gate is `ci-ok`, so the checks that make an automatic merge safe are the
 ones that already run on every PR: the test and type jobs, `pip-audit`,
@@ -160,5 +171,5 @@ looks wrong, check in this order:
   most often needs a code change, and the one nobody reads line by line.
 - The policy follows Bologna's [Wait a week before you
   update](https://www.michelebologna.net/2026/wait-a-week-before-you-update/),
-  with one deliberate difference: a bot here never merges a major, and never
-  merges the lock.
+  with one deliberate difference: a bot here never merges a major, and merges
+  the lock only when every pin in it moved by a patch.
