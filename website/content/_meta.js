@@ -45,6 +45,7 @@ export default {
   telemetry: 'OpenTelemetry spans',
   correlation: 'Correlation IDs',
   'cost-attribution': 'Cost attribution',
+  'audit-evidence': 'Audit evidence',
   '-- build-test-ship': {
     type: 'separator',
     title: 'Build, test & ship',
