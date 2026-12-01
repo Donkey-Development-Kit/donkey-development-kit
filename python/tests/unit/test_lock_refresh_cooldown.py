@@ -135,7 +135,7 @@ def test_a_pin_pypi_cannot_date_is_not_held(project: dict[str, Any] | None) -> N
     assert cc.held_back([("httpx", "0.29.0", "0.28.1")], _CUTOFF, lambda _n: project) == {}
 
 
-def test_the_earliest_upload_dates_a_release() -> None:
+def test_the_last_upload_dates_a_release() -> None:
     project = {
         "releases": {
             "1.0": [
@@ -144,7 +144,30 @@ def test_the_earliest_upload_dates_a_release() -> None:
             ]
         }
     }
-    assert cc._uploaded_at(project, "1.0") == datetime(2026, 12, 3, 10, tzinfo=timezone.utc)
+    assert cc._uploaded_at(project, "1.0") == datetime(2026, 12, 4, 10, tzinfo=timezone.utc)
+
+
+def test_a_release_uploaded_over_seconds_is_held_whole() -> None:
+    # Shaped like regex 2026.11.24 (#1928): its files went up over about three
+    # minutes. Held at the first upload, uv drops the later files and backtracks
+    # to the previous release; held at the last, every file is admitted.
+    first = datetime(2026, 12, 2, 3, 25, 23, tzinfo=timezone.utc)
+    last = datetime(2026, 12, 2, 3, 28, 0, tzinfo=timezone.utc)
+    project = {
+        "releases": {
+            "0.29.0": [
+                {"upload_time_iso_8601": first.strftime("%Y-%m-%dT%H:%M:%S.%fZ")},
+                {"upload_time_iso_8601": "2026-12-02T03:25:26.513027Z"},
+                {"upload_time_iso_8601": last.strftime("%Y-%m-%dT%H:%M:%S.%fZ")},
+            ]
+        }
+    }
+    held = cc.held_back([("httpx", "0.29.0", "0.28.1")], _CUTOFF, {"httpx": project}.get)
+    assert held == {"httpx": last + timedelta(seconds=1)}
+    assert all(
+        datetime.fromisoformat(f["upload_time_iso_8601"].replace("Z", "+00:00")) < held["httpx"]
+        for f in project["releases"]["0.29.0"]
+    )
 
 
 # --- main ------------------------------------------------------------------------

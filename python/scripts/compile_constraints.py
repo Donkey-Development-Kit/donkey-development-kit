@@ -425,12 +425,17 @@ def find_downgrades(committed: str, compiled: str) -> list[tuple[str, str, str]]
 
 
 def _uploaded_at(project: Mapping[str, Any], version: str) -> datetime | None:
-    """When ``version`` was first uploaded to PyPI, or ``None`` if it lists no file."""
+    """When the last file of ``version`` was uploaded to PyPI, or ``None`` if it lists none.
+
+    A release's wheels and sdist go up over several seconds, and uv admits a
+    file only once its own upload is before the cutoff (#1928). The release is
+    complete at its last file, so that is the time that keeps the whole release.
+    """
     times = [
         datetime.fromisoformat(f["upload_time_iso_8601"].replace("Z", "+00:00"))
         for f in project.get("releases", {}).get(version, [])
     ]
-    return min(times) if times else None
+    return max(times) if times else None
 
 
 def held_back(
