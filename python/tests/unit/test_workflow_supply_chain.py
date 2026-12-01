@@ -5,13 +5,14 @@ compromised or re-tagged action would run with whatever the job holds: the PyPI
 publishing identity in the publish jobs, Pages write in the docs deploy. These
 checks keep the hardening from eroding one workflow edit at a time:
 
-- every ``uses:`` is a full commit SHA with a ``# vX.Y.Z`` comment (Dependabot
-  moves both);
+- every ``uses:`` is a full commit SHA with a ``# vX.Y.Z`` comment (Renovate
+  moves both, #1903);
 - no checkout leaves the job token in ``.git/config``;
 - ``id-token: write`` and ``pages: write`` are granted per job, only to the
   jobs that publish;
-- Dependabot, CODEOWNERS and the binary-image attributes exist and cover what
-  the issue asked for.
+- CODEOWNERS and the binary-image attributes exist and cover what the issue
+  asked for. The update bots' config (Renovate, and Dependabot's security
+  routing) is held to the policy by tests/unit/test_renovate_config.py.
 
 ``workflow-lint`` in ci.yml runs actionlint and zizmor over the same files; this
 suite is the offline, framework-free half that the base-only job also runs.
@@ -118,28 +119,6 @@ def test_docs_build_job_cannot_publish() -> None:
     assert jobs["build"]["permissions"] == {"contents": "read"}
     assert jobs["deploy"]["permissions"]["pages"] == "write"
     assert jobs["deploy"]["permissions"]["id-token"] == "write"
-
-
-def test_dependabot_covers_actions_npm_and_pip() -> None:
-    config = _load(_GITHUB / "dependabot.yml")
-    updates = {
-        (u["package-ecosystem"], u.get("directory") or tuple(u["directories"])): u
-        for u in config["updates"]
-    }
-    assert set(updates) == {
-        ("github-actions", ("/", "/action")),  # the workflows and the action (#219)
-        ("npm", "/website"),
-        ("pip", "/python"),
-    }
-    for (ecosystem, _), update in updates.items():
-        assert update["target-branch"] == "develop", ecosystem
-        assert update["schedule"]["interval"] == "weekly", ecosystem
-    for key in (("github-actions", ("/", "/action")), ("npm", "/website")):
-        assert updates[key].get("groups"), f"{key[0]} updates are not grouped"
-    # python/pyproject.toml holds floors, never ceilings (§8.4): a scheduled bump
-    # there would raise a floor. Version updates belong to the dev/release lock
-    # (#763), so pointed at /python they stay off.
-    assert updates[("pip", "/python")]["open-pull-requests-limit"] == 0
 
 
 def _codeowner_rules() -> dict[str, list[str]]:

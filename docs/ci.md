@@ -148,10 +148,10 @@ nothing and exits non-zero, so the run opens no PR and files the
 upstream cap lifts. For a downgrade you want, such as a yanked release, run the
 script by hand with `--allow-downgrade <package>` (repeatable).
 
-**Target (#1902): the refresh waits.** `compile_constraints.py` will pass a
-rolling 7-day cutoff to `uv pip compile`, so a release younger than a week
-cannot enter the lock, and `--allow-newer <package>` will lift it for one
-package, for a security fix. The nightly stays fresh. A maintainer still merges
+**The refresh waits (#1902).** `compile_constraints.py` passes a rolling 7-day
+cutoff to `uv pip compile`, so a release younger than a week cannot enter the
+lock, and `--allow-newer <package>` lifts it for one package, for a security
+fix. The nightly stays fresh. A maintainer still merges
 this PR: it can carry a major. See
 [`dependency-updates.md`](dependency-updates.md).
 
@@ -557,18 +557,20 @@ into a `run:` body. In place:
 
 - Every `uses:` is pinned to a full commit SHA with a `# vX.Y.Z` comment, and
   every checkout sets `persist-credentials: false`.
-- `.github/dependabot.yml` sends weekly, grouped version updates for actions
-  and for `website/` npm, all targeting `develop`, with a 7-day cooldown on new
-  releases. pip version updates stay off: `lock-refresh.yml` moves the lock
-  (#763, [ADR 0011](adr/0011-nightly-lock-refresh-pr.md)), and the floors in
-  `pyproject.toml` are never raised on a schedule (`§8.4`). Security updates
-  are on for every ecosystem.
-- **Target (#1903):** Renovate replaces those version updates for actions and
-  `website/` npm, with a 7, 14 and 30 day wait for patch, minor and major, and
-  it merges patch, minor and digest PRs once `ci-ok` passes
+- `.github/dependabot.yml` no longer opens version updates
+  (`open-pull-requests-limit: 0`). It keeps Dependabot security updates routed to
+  `develop` for every ecosystem. Renovate (`.github/renovate.json5`, #1903)
+  opens the version updates for GitHub Actions and `website/` npm, with a 7, 14
+  and 30 day wait for patch and digest, minor and major. It merges patch, minor
+  and digest PRs once `ci-ok` passes
   ([ADR 0027](adr/0027-dependency-cooldown-and-bot-automerge.md),
   [`dependency-updates.md`](dependency-updates.md)). Majors and the lock-refresh
-  PR stay with a maintainer.
+  PR stay with a maintainer. pip version updates stay off: `lock-refresh.yml`
+  moves the lock (#763, [ADR 0011](adr/0011-nightly-lock-refresh-pr.md)), and the
+  floors in `pyproject.toml` are never raised on a schedule (`§8.4`).
+- `ci.yml`'s `renovate-config` job runs Renovate's own validator on
+  `.github/renovate.json5` (#1903). It runs when the config, its validator, the
+  noxfile or `ci.yml` changes, and `ci-ok` requires it.
 - `.github/CODEOWNERS` covers `.github/`, `python/pyproject.toml`,
   `python/scripts/`, `python/src/donkey_kit/core/` and `python/tests/fixtures/`.
   The owners' review is required once the branch rules turn on

@@ -17,8 +17,9 @@ Each session that installs something builds its own virtualenv and installs
 exactly what its CI job installs (``CI_INSTALLS`` below, with the job's
 ``-c constraints/...`` lock), so a session's result is the job's result. The
 ones that install nothing (new-dependencies, commit-identities,
-docs-llms-drift, docs-site, workflow-lint) run git, npm, node, stdlib-only
-scripts and the workflow linters on the current interpreter and PATH instead;
+docs-llms-drift, docs-site, renovate-config, workflow-lint) run git, npm, node,
+stdlib-only scripts and the workflow linters on the current interpreter and
+PATH instead;
 docs-site's ``npm ci`` is one of its checks, in CI too. A Python that is not
 on your machine is skipped, not failed, unless you pass
 ``--error-on-missing-interpreters``.
@@ -153,6 +154,7 @@ CI_INSTALLS: dict[str, str | None] = {
     ),
     "docs-llms-drift": None,
     "docs-site": None,
+    "renovate-config": None,
     "pip-audit": "python -m pip install --upgrade pip",
     "dependency-review": None,
     "workflow-lint": None,
@@ -644,6 +646,37 @@ def docs_site(session: nox.Session) -> None:
         "run",
         "check:links",
         env={"DOCS_BASE_PATH": _DOCS_BASE_PATH, **_NO_GITHUB_TOKEN},
+        external=True,
+    )
+
+
+# The directory that pins the Renovate release whose validator checks the config.
+# Outside .github/: zizmor audits every file under .github/, and the validator's
+# node_modules carries other projects' workflow files.
+_RENOVATE_VALIDATOR_DIR = _PYTHON_DIR.parent / "tools" / "renovate-validator"
+
+
+@nox.session(name="renovate-config", venv_backend="none")
+def renovate_config(session: nox.Session) -> None:
+    """``.github/renovate.json5`` is a valid Renovate config (#1903, ADR 0027).
+
+    Installs the Renovate release pinned in ``tools/renovate-validator``
+    from its lockfile (``npm ci --ignore-scripts``: integrity-checked, and no
+    install script runs), then runs ``renovate-config-validator --strict
+    --no-global`` over the config. The validator checks the shape of the file,
+    not what it means: tests/unit/test_renovate_config.py asserts the policy.
+    ``--ignore-scripts`` skips RE2's native build, so the validator warns that
+    it falls back to JavaScript regular expressions; the result is the same.
+    """
+    session.chdir(_RENOVATE_VALIDATOR_DIR)
+    session.run("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", external=True)
+    session.run(
+        "npx",
+        "--no-install",
+        "renovate-config-validator",
+        "--strict",
+        "--no-global",
+        "../../.github/renovate.json5",
         external=True,
     )
 

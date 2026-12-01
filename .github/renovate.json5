@@ -1,0 +1,162 @@
+// Renovate: version updates for GitHub Actions and website/ npm (#1903,
+// ADR 0027, docs/dependency-updates.md).
+//
+// The policy this file carries:
+//   * no update is proposed before it has aged: 7 days (patch, digest), 14
+//     (minor), 30 (major);
+//   * a security fix skips the wait;
+//   * a bot merges only patch, minor and digest PRs, into develop, as a squash,
+//     once the required `ci-ok` check passes. A major is never merged by a bot.
+//
+// Renovate never touches python/: the Python lock is compile_constraints.py's
+// (ADR 0007, ADR 0011), and the pip entry in dependabot.yml only routes
+// security updates to develop.
+//
+// tests/unit/test_renovate_config.py asserts the policy above, line by line,
+// because the validator in CI (renovate-config) checks the shape of this file
+// and not what it means. Keep this file readable as plain JSON once the
+// full-line comments are dropped: the test depends on it.
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+
+  // config:recommended carries the dependency dashboard and the sane defaults.
+  // pinGitHubActionDigestsToSemver pins every `uses:` to a full SHA and keeps
+  // the `# vX.Y.Z` comment that tests/unit/test_workflow_supply_chain.py asks for.
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigestsToSemver"],
+
+  // Only these two package managers run. Everything else, python/ included, is
+  // out of reach by construction; ignorePaths is the second lock on the door.
+  "enabledManagers": ["github-actions", "npm"],
+  "ignorePaths": ["python/**"],
+
+  // develop is the integration branch. main moves only by promotion.
+  "baseBranchPatterns": ["develop"],
+
+  "timezone": "UTC",
+  "labels": ["dependencies"],
+
+  // The develop ruleset does not require branches to be up to date, so a green
+  // PR could merge stale against develop. Rebase onto the base branch first.
+  "rebaseWhen": "behind-base-branch",
+  "prConcurrentLimit": 5,
+
+  // A PR that is not old enough yet is not created at all, rather than created
+  // with a pending status. Without this, a group would open the day its newest
+  // member appears.
+  "internalChecksFilter": "strict",
+
+  // Native auto-merge: GitHub merges once the required checks (ci-ok) pass, so
+  // no workflow acts on bot PRs and the ruleset stays the only control.
+  "platformAutomerge": true,
+  "automergeStrategy": "squash",
+  "automergeType": "pr",
+
+  // Conventional prefixes, set by hand so the semantic-commit detection cannot
+  // double them. The squash subject is the PR title.
+  "semanticCommits": "disabled",
+  "commitMessageTopic": "{{depName}}",
+
+  // Weekly, like the Dependabot setup this replaces. Security fixes ignore the
+  // schedule (vulnerabilityAlerts below).
+  "schedule": ["before 6am on Monday"],
+
+  "packageRules": [
+    // Waits and auto-merge by update type. Patch and minor and digest merge
+    // themselves; a major never does.
+    {
+      "matchUpdateTypes": ["patch", "digest", "pin", "pinDigest"],
+      "minimumReleaseAge": "7 days",
+      "automerge": true
+    },
+    {
+      "matchUpdateTypes": ["minor"],
+      "minimumReleaseAge": "14 days",
+      "automerge": true
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "minimumReleaseAge": "30 days",
+      "automerge": false
+    },
+
+    // The github-actions manager also reads the `python-version` and
+    // `node-version` inputs of setup-python and setup-node as dependencies, and
+    // would bump the CI matrix (python 3.11 to 3.15, node 24 to 26) as a
+    // "minor" that merges itself. Those versions are the support policy
+    // (pyproject.toml, engines.node, ADR 0007), a maintainer's decision, so
+    // Renovate leaves them alone. Found by a dry run, not by the validator.
+    {
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["uses-with"],
+      "matchPackageNames": ["actions/node-versions", "actions/python-versions"],
+      "enabled": false
+    },
+
+    // GitHub Actions: one PR for the non-major updates, a PR per major.
+    {
+      "matchManagers": ["github-actions"],
+      "commitMessagePrefix": "ci(deps):",
+      "groupName": "github-actions",
+      "matchUpdateTypes": ["patch", "minor", "digest", "pin", "pinDigest"]
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "commitMessagePrefix": "ci(deps):",
+      "matchUpdateTypes": ["major"]
+    },
+
+    // website/ npm: minor and patch grouped, a major on its own, since it
+    // usually needs code changes alongside the bump (Next.js, Nextra, React).
+    {
+      "matchManagers": ["npm"],
+      "commitMessagePrefix": "chore(deps):",
+      "groupName": "website-npm",
+      "matchUpdateTypes": ["patch", "minor"]
+    },
+    {
+      "matchManagers": ["npm"],
+      "commitMessagePrefix": "chore(deps):",
+      "matchUpdateTypes": ["major"]
+    },
+
+    // #1088: two upgrades the site cannot take yet (carried over from the
+    // Dependabot config).
+    //   * @types/node: the typings must match the oldest Node the site runs on
+    //     (engines.node, and node-version in ci.yml and docs.yml), not the
+    //     newest Node release. Bump the major by hand when that floor moves.
+    //   * typescript 7 (the native port) has no ts.sys, which twoslash (Nextra's
+    //     Shiki highlighting) reads files through, so `next build` fails. Lift
+    //     this once twoslash supports TypeScript 7.
+    {
+      "matchPackageNames": ["@types/node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    },
+
+    // katex is pinned by an `overrides` entry (#1094, Dependabot alert #49). The
+    // pin is a maintainer decision, so a minor or major bump is not proposed
+    // automatically. Patch releases still come through.
+    {
+      "matchPackageNames": ["katex"],
+      "matchUpdateTypes": ["minor", "major"],
+      "enabled": false
+    }
+  ],
+
+  // A security fix skips the wait and the schedule. No `automerge` here on
+  // purpose: whether it merges follows its update type, so a security major is
+  // reviewed like any other major (ADR 0027 rule 3). timestamp-optional keeps a
+  // fix with no release date from being held back for the want of one.
+  "vulnerabilityAlerts": {
+    "labels": ["dependencies"],
+    "minimumReleaseAge": "1 minute",
+    "minimumReleaseAgeBehaviour": "timestamp-optional",
+    "schedule": [],
+    "groupName": null
+  },
+  "osvVulnerabilityAlerts": true
+}

@@ -1,6 +1,6 @@
 # ADR 0027: Dependencies age before adoption, and a bot merges the patch and minor PRs that pass `ci-ok`
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-01, with #1903)
 - **Date:** 2026-12-01
 - **Issue:** #1901 (part of #1900). The code that makes it true is #1902 (the
   Python lock and the framework-release watch) and #1903 (Renovate and

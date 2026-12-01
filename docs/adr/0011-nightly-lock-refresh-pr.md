@@ -4,6 +4,9 @@
 - **Date:** 2026-10-10
 - **Issue:** #763 (part of #711). Amends [ADR 0007](0007-dependency-policy.md)
   rule 3's refresh clause.
+- **Amended by:** [ADR 0027](0027-dependency-cooldown-and-bot-automerge.md)
+  (2026-12-01, #1902): the refresh no longer carries a release younger than 7
+  days. `--allow-newer <package>` lifts that for a security fix.
 
 ## Context
 
