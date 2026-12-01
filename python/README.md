@@ -49,7 +49,9 @@ access — from your own agent framework, in your own IDE, without adopting Mule
 > and pull requests on a **best-effort basis, with no SLA**. Because it ships
 > under a distinct, org-scoped name, only the descriptive form ("an SDK for
 > MuleSoft Agent Fabric") appears in prose — the package does not represent itself
-> as a first-party, official-status SDK.
+> as a first-party, official-status SDK. What the maintainers aim for, how
+> releases are paced and what to put in a report are on the
+> [support and maintenance page](https://docs.donkey-kit.dev/community/support).
 >
 > Licensed under [Apache-2.0](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/LICENSE). See
 > the [unsupported boundary](https://docs.donkey-kit.dev/reference/unsupported-boundary) for exactly

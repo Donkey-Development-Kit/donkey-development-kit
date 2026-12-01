@@ -1,0 +1,48 @@
+name: New framework adapter
+description: Propose supporting an agent framework the SDK does not cover yet.
+labels: ["enhancement", "area:adapters"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An adapter is held to a **conformance bar** before it counts as supported:
+        it passes every scenario in the shared conformance suite, or each exception
+        is a documented, asserted exemption with a falsifiable reason. There is no
+        silent skip. The full bar and checklist are in
+        [CONTRIBUTING.md](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/CONTRIBUTING.md#proposing-a-new-adapter-the-conformance-bar).
+        Open this issue **before** you write the adapter, so the seam is agreed first.
+  - type: input
+    id: framework
+    attributes:
+      label: Framework, and its lowest version you would support
+      placeholder: "Example Agents 2.1"
+    validations:
+      required: true
+  - type: textarea
+    id: seam
+    attributes:
+      label: How the framework makes its model calls
+      description: >-
+        Can you hand it an `httpx` client, or does it build its own? Does it have
+        its own retries? Is it async-only? This decides whether the adapter can
+        share the SDK's transport or needs a recorded exemption.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Who needs it
+      description: Your use case, and how many others you expect to share it.
+    validations:
+      required: true
+  - type: checkboxes
+    id: bar
+    attributes:
+      label: The conformance bar
+      options:
+        - label: I have read the conformance bar and the adapter checklist in CONTRIBUTING.md.
+          required: true
+        - label: I will open the pull request, or I understand a maintainer may not have capacity to build it.
+          required: true
+        - label: I understand a new adapter starts as conformance-tested only. Live-verified needs a run against a real gateway.
+          required: true

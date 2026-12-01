@@ -1,0 +1,18 @@
+# Issue chooser (#241). Blank issues are off so every report arrives with the
+# SDK version, extras and correlation ID the maintainers need to triage it.
+# A vulnerability never goes in a public issue: the first link is the private
+# route (SECURITY.md).
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Donkey-Development-Kit/donkey-development-kit/security/advisories/new
+    about: Private reporting only. Do not open a public issue for a vulnerability.
+  - name: Ask a question or share an idea
+    url: https://github.com/Donkey-Development-Kit/donkey-development-kit/discussions
+    about: Usage questions and open-ended ideas belong in Discussions, not the issue tracker.
+  - name: Read the support and maintenance model
+    url: https://docs.donkey-kit.dev/community/support
+    about: What the maintainers commit to, what they do not, and how releases are paced.
+  - name: Troubleshooting guide
+    url: https://docs.donkey-kit.dev/troubleshooting
+    about: "Run `donkey doctor` first. It tells apart failures that look the same."

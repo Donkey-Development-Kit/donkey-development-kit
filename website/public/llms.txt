@@ -171,3 +171,4 @@
 
 - [Team](https://docs.donkey-kit.dev/community/team.md): The people behind the Donkey Development Kit — its creators and contributors.
 - [Contribute](https://docs.donkey-kit.dev/community/contribute.md): How to contribute to DDK — issues, docs, examples and code — from filing an issue to a merged pull request.
+- [Support and maintenance](https://docs.donkey-kit.dev/community/support.md): What the DDK maintainers commit to, what they don't, how releases are paced, and what to include in a report so it is triaged quickly.

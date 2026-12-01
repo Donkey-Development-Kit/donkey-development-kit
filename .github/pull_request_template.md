@@ -8,6 +8,15 @@ Phase N). CONTRIBUTING.md §1, "The PR", has the full rules. -->
 
 -
 
+## Reproduced with
+
+<!-- A bug fix only; delete this section otherwise. It is what the bug-report
+form asks for, so the fix can be tied back to a report. -->
+
+- SDK version:
+- Extras and framework versions:
+- Correlation ID (the run id, or the `correlation_id` on the typed refusal):
+
 ## Test plan
 
 <!-- Run from python/. CONTRIBUTING.md §1, "The pre-PR gate", lists the

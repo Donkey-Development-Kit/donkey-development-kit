@@ -17,7 +17,7 @@ release of the **latest minor line**; older lines get no backports.
 
 | Version | Supported |
 | --- | --- |
-| 0.1.x (latest release) | Yes |
+| 0.3.x (latest release) | Yes |
 | Anything older, and `.devN` / `rcN` pre-releases once the final is out | No |
 
 ## Reporting a vulnerability
@@ -53,8 +53,9 @@ that project, unless the SDK's adapter is what makes them exploitable.
 
 ## What to expect
 
-The maintainers handle reports on a best-effort basis, without an SLA. As
-targets:
+The maintainers handle reports on a best-effort basis, without an SLA (the
+[support and maintenance page](https://docs.donkey-kit.dev/community/support) has
+the wider model). As targets:
 
 - an acknowledgement within **5 business days**;
 - a first assessment (accepted, needs more information, or declined, with the

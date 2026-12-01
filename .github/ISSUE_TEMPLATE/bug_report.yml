@@ -1,0 +1,84 @@
+name: Bug report
+description: Something in the SDK does not behave as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        DDK is an independent, community-maintained SDK with no SLA. See the
+        [support model](https://docs.donkey-kit.dev/community/support) for what
+        to expect. **A vulnerability does not belong here.** Report it privately
+        through the [Security tab](https://github.com/Donkey-Development-Kit/donkey-development-kit/security/advisories/new).
+
+        Remove credentials, tokens and tenant identifiers from everything you paste.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you file
+      options:
+        - label: I searched open and closed issues and found no duplicate.
+          required: true
+        - label: This is not a security vulnerability.
+          required: true
+        - label: I ran `donkey doctor` (or the problem is not about reaching the gateway).
+          required: false
+  - type: input
+    id: version
+    attributes:
+      label: SDK version
+      description: "Output of `donkey --version` (needs the `cli` extra) or `python -c \"import donkey_kit; print(donkey_kit.__version__)\"`."
+      placeholder: "0.3.0"
+    validations:
+      required: true
+  - type: input
+    id: extras
+    attributes:
+      label: Extras and framework versions
+      description: "The install line you used and the version of the agent framework involved, for example `pip install \"donkey-kit[llm,langgraph]\"` with `langgraph 1.0.2`. `pip list` shows the versions."
+      placeholder: 'donkey-kit[llm,langgraph], langgraph 1.0.2'
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Python and operating system
+      placeholder: "CPython 3.12, macOS 15"
+    validations:
+      required: true
+  - type: input
+    id: correlation-id
+    attributes:
+      label: Correlation ID
+      description: >-
+        The run id of a call that shows the problem. It is the id you passed to
+        `donkey.run(id=...)`, the `correlation_id` on a typed refusal, or the
+        `x-correlation-id` response header. It lets a maintainer join your report
+        to the gateway's own record. Leave blank only if no call reached the gateway.
+      placeholder: "ticket-4821"
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, including the full traceback or typed refusal.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: A minimal script. If it can run against the local simulator (`donkey mock`), say so.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: "`donkey --json doctor` output"
+      description: Optional, and only for gateway or auth problems. Remove secrets first.
+      render: json
