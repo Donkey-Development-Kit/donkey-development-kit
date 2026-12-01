@@ -97,5 +97,5 @@ async def test_list_models_live_reports_the_verified_404_absence() -> None:
 
 @pytest.mark.asyncio
 async def test_list_models_offline_has_no_source_of_truth_yet() -> None:
-    with pytest.raises(ConfigError, match="no offline source of truth"):
+    with pytest.raises(ConfigError, match="no offline source of models"):
         await _client().list_models(live=False)

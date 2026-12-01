@@ -93,7 +93,7 @@ def validate_service_id(value: object, *, what: str = "server") -> str:
         raise ValueError(
             f"{what} must be a lowercase kebab-case service ID such as 'sku-manager', "
             f"not {value!r}. It names the service permanently, so it is set by you and "
-            "never inferred (#503)."
+            "never inferred."
         )
     return value
 
@@ -126,7 +126,7 @@ def register_tool(
     if doc is None or not doc.strip():
         raise ValueError(
             f"@donkey.tool requires a docstring on {getattr(func, '__qualname__', func)!r}: "
-            "an undescribed tool is useless to a model and to the registry (#200). "
+            "an undescribed tool is useless to a model and to the registry. "
             "Add a short description of what the tool does."
         )
     spec = ToolSpec(
@@ -195,7 +195,8 @@ def register_agent(func: _F, *, name: str, skills: tuple[str, ...] = ()) -> _F:
     if doc is None or not doc.strip():
         raise ValueError(
             f"@donkey.agent requires a docstring on {getattr(func, '__qualname__', func)!r}: "
-            "it is the agent's description in the registry and on its A2A card (#217)."
+            "it is the agent's description in the registry and on its A2A card. "
+            "Add a short description of what the agent does."
         )
     spec = AgentSpec(
         name=name,

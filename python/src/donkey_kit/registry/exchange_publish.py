@@ -53,6 +53,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from ..core.errors import DonkeyError, RegistryError
+from ..core.excerpt import excerpt
 from . import _scopes
 from .exchange_page import Changes, PageSource, documentation_page, tool_changes
 from .publish_plan import _SEMVER, PlannedAsset, PublishPlan
@@ -751,7 +752,7 @@ class _Exchange:
             # gets here: the version is published, its endpoint is not (#23).
             raise RegistryError(
                 f"Exchange refused registering the endpoint of {group}:{asset_id}:{version}: "
-                f"HTTP 404 {response.text[:300]}",
+                f"HTTP 404 {excerpt(response.text)}",
                 remediation=(
                     f"Registering an endpoint needs the scope '{_scopes.EXCHANGE_PUBLISH}'; "
                     "a connected app with only edit:exchange gets this 404. Grant it, then "
@@ -821,7 +822,8 @@ class _Exchange:
             if all((e.get("extensions") or {}).get("status") == 404 for e in errors):
                 return None
             raise RegistryError(
-                "Exchange GraphQL query failed: " + "; ".join(str(e.get("message")) for e in errors)
+                "Exchange GraphQL query failed: "
+                + excerpt("; ".join(str(e.get("message")) for e in errors))
             )
         asset = (body.get("data") or {}).get("asset")
         return asset if isinstance(asset, dict) else None
@@ -860,7 +862,7 @@ def _check(
     naming ``scope``; ``None`` is for a call that sends no control-plane credential."""
     if response.is_success:
         return
-    message = f"Exchange refused {action}: HTTP {response.status_code} {response.text[:300]}"
+    message = f"Exchange refused {action}: HTTP {response.status_code} {excerpt(response.text)}"
     if scope is not None and response.status_code in (401, 403):
         raise _scopes.missing_scope(response, message, scope=scope, org_id=None)
     raise RegistryError(

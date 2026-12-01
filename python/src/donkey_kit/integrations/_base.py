@@ -78,7 +78,10 @@ class Adapter(ABC):
         elif not hasattr(cls, "factories") and not _still_abstract(cls):
             # A concrete adapter with no capabilities would fail later, at
             # donkey.last_call or capabilities(), far from the mistake.
-            raise TypeError(f"{cls.__name__} must declare factories (ADR 0004)")
+            raise TypeError(
+                f"{cls.__name__} must declare factories: a mapping of each factory name "
+                "to its AdapterCapabilities."
+            )
 
     @classmethod
     def capabilities(cls, factory: str | None = None) -> AdapterCapabilities:

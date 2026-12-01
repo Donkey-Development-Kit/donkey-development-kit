@@ -24,6 +24,7 @@ from ..core.cache import TTLCache
 from ..core.config import DonkeyConfig
 from ..core.endpoints import require_secure_url
 from ..core.errors import AuthError, ConfigError, RegistryError
+from ..core.excerpt import excerpt
 from ..core.transport import DonkeyAsyncClient
 from . import _scopes
 from .criteria import Check, GovernanceCriteria, GovernanceReport, evaluate
@@ -126,17 +127,18 @@ class ExchangeRegistry:
         if domain is not None:
             raise _verify.blocked(
                 "search(domain=): Exchange's assets query has no domain filter, and "
-                "where a domain lives on an asset is unconfirmed (docs/verified-apis.md §7)."
+                "where a domain lives on an asset is unconfirmed. Filter with tags= instead."
             )
         if governed or environment is not None:
             raise _verify.blocked(
                 "search(governed=, environment=): the governed-state join over API "
-                "Manager instances is not built (docs/verified-apis.md §6); see warm()."
+                "Manager instances is not built. Call donkey.tools.discover(), which reads "
+                "each asset's governed state."
             )
         if asset_types and "a2a-agent" in asset_types:
             raise _verify.blocked(
                 "search(asset_types=['a2a-agent']): Exchange has no a2a-agent type; an "
-                "A2A agent publishes as 'agent' (docs/verified-apis.md §7)."
+                "A2A agent publishes as 'agent'. Pass asset_types=['agent']."
             )
         glob = query.lower() if query and _GLOB.search(query) else None
         search: dict[str, Any] = {"organizationIds": [cfg.org_id]}
@@ -222,7 +224,7 @@ class ExchangeRegistry:
         if not response.is_success:
             message = (
                 f"Anypoint refused the read of {what}: HTTP {response.status_code} "
-                f"{response.text[:300]}"
+                f"{excerpt(response.text)}"
             )
             if response.status_code in (401, 403):
                 raise _scopes.missing_scope(response, message, scope=scope, org_id=self._cfg.org_id)
@@ -240,7 +242,7 @@ class ExchangeRegistry:
         if not response.is_success:
             message = (
                 f"Exchange refused the asset search: HTTP {response.status_code} "
-                f"{response.text[:300]}"
+                f"{excerpt(response.text)}"
             )
             if response.status_code in (401, 403):
                 raise _scopes.missing_scope(
@@ -251,7 +253,8 @@ class ExchangeRegistry:
         errors = body.get("errors") or ()
         if errors:
             raise RegistryError(
-                "Exchange asset search failed: " + "; ".join(str(e.get("message")) for e in errors)
+                "Exchange asset search failed: "
+                + excerpt("; ".join(str(e.get("message")) for e in errors))
             )
         assets = (body.get("data") or {}).get("assets") or ()
         return [a for a in assets if isinstance(a, dict)]
@@ -711,8 +714,7 @@ class ExchangeRegistry:
 
         raise _verify.blocked(
             "ExchangeRegistry.warm(): the environment-wide governed-state index is "
-            "not built; donkey.tools.warm() pre-fills discovery instead "
-            "(docs/verified-apis.md §6)."
+            "not built. Call donkey.tools.warm(), which pre-fills discovery instead."
         )
 
     def refresh(self) -> None:

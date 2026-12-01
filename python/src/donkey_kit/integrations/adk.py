@@ -251,7 +251,7 @@ class ADKAdapter(Adapter):
             raise _verify.blocked(
                 "google.adk.models.Gemini lacks "
                 + ", ".join(missing)
-                + " (docs/verified-apis.md §8). donkey.adk.gemini() needs "
+                + ". donkey.adk.gemini() needs "
                 "google-adk>=2.4, the first release with Gemini.client_kwargs; on "
                 "older versions ADK drops the governed client without an error. "
                 "Upgrade with: pip install -U 'donkey-kit[adk]'"

@@ -204,7 +204,7 @@ if not TYPE_CHECKING:
 
             _warnings.warn(
                 f"donkey_kit.{name} is deprecated; import it from donkey_kit.experimental "
-                "(its surface is still blocked on verification, #730).",
+                "(its surface is still blocked on verification).",
                 DeprecationWarning,
                 stacklevel=2,
             )

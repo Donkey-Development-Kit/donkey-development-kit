@@ -633,7 +633,7 @@ class ToolSet:
                             "Pass a current access token issued for the MCP instance: "
                             "its audience must name the instance, so exchange the "
                             "user's login token at your identity provider first "
-                            "(RFC 8693; docs/verified-apis.md §13)."
+                            "(OAuth 2.0 token exchange, RFC 8693)."
                         ),
                     ) from exc
                 if attempt == 2:
@@ -1162,7 +1162,8 @@ def _require_replay_versions(binding: str, packages: Mapping[str, tuple[int, int
                 f"Offline {binding} MCP injection requires stable {requirements}; "
                 f"found {package}=={installed}.",
                 remediation=(
-                    "Upgrade the test environment; production binding requirements are unchanged."
+                    f"Install {requirements} in the test environment. Production bindings "
+                    "do not need it."
                 ),
             )
 
@@ -1218,7 +1219,7 @@ def _wrong_user(tool: str, server: str, bound_for: Requester) -> AuthError:
         remediation=(
             "Bind the ToolSet where the agent runs: inside the donkey.as_user() block, once "
             "per user or request, to act for that user, or outside any block to act as "
-            "the service. A binding sends the identity it was bound for (BG §2.4)."
+            "the service. A binding sends the identity it was bound for."
         ),
     )
 

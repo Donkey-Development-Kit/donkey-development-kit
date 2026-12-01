@@ -46,6 +46,7 @@ from ._refusal_body import (
 )
 from ._refusal_body import retry_after as read_retry_after
 from ._response import RequestLike, ResponseLike
+from .excerpt import excerpt
 from .lastcall import request_id as read_request_id
 
 if TYPE_CHECKING:
@@ -135,7 +136,7 @@ class DonkeyError(Exception):
         if not resolved.strip():
             raise ValueError(
                 f"{type(self).__name__} requires a non-empty remediation naming the "
-                "caller's next step (BG §1.2, #182)."
+                "caller's next step."
             )
         self.remediation = resolved
         self.correlation_id = correlation_id
@@ -179,12 +180,12 @@ class AuthError(DonkeyError):
         "DONKEY_LLM_PROXY_CLIENT_ID / DONKEY_LLM_PROXY_CLIENT_SECRET are the "
         "consumer client_id/secret pair for this LLM-proxy instance — not an "
         "Anypoint control-plane credential and not a bearer token — and that the "
-        "consumer is authorized on the instance in API Manager (docs/verified-apis.md §2)."
+        "consumer has an approved contract with the instance in API Manager."
     )
     connected_app_remediation: str = (
         "Check the configured Anypoint control-plane auth provider. For a connected app, "
         "verify ANYPOINT_CLIENT_ID / ANYPOINT_CLIENT_SECRET and that the app has the scopes "
-        "the operation needs (docs/scopes.md, https://docs.donkey-kit.dev/reference/scopes)."
+        "the operation needs (https://docs.donkey-kit.dev/reference/scopes)."
     )
     provider_chain_remediation: str = (
         "Every configured Anypoint control-plane auth provider failed. Inspect the last "
@@ -212,13 +213,10 @@ class PolicyViolation(DonkeyError):
     #: This base value is the generic-refusal fall-through (the shape ``classify``
     #: cannot pin more precisely); every concrete subclass overrides it.
     remediation: str = (
-        "A gateway policy refused this request. This is terminal and was NOT retried. PII (403), "
-        "agent kill switch (403, error code agent_killed), request-rate-limit (429 with "
-        "x-ratelimit-* headers), token-budget (429), prompt-injection (the x-injection-protection "
-        "header or the regex prompt guard's matched_patterns) and content-safety (Azure Content "
-        "Safety, Amazon Bedrock Guardrails, Google Model Armor; CrowdStrike AIDR from its policy "
-        "source) rejections have their own types; only federated-guardrail verdicts and otherwise-"
-        "unrecognised shapes fall through to here. Inspect .response for the raw body."
+        "A gateway policy refused this request; it is terminal and was not retried. Read the "
+        "refusal on .response to see which policy fired and change what it objected to. If the "
+        "refusal looks wrong, ask the proxy owner to review that policy in API Manager, quoting "
+        ".correlation_id and .request_id."
     )
 
     def __init__(self, message: str, *, policy: str | None = None, **kw: Any) -> None:
@@ -786,10 +784,10 @@ _REGEX_PROMPT_GUARD_REMEDIATION = (
     "API Manager."
 )
 _UNCONFIRMED_REFUSAL_REMEDIATION = (
-    "This refusal matched no documented rejection shape, so its contract is "
-    "unconfirmed (#184). It is terminal and was NOT retried. Please file an "
-    "issue on the donkey-development-kit repo with the response status, headers "
-    "and body (all carried on this exception's .response) so the shape can be typed."
+    "This refusal matched no documented rejection shape; it is terminal and was not retried. "
+    "Read the status, headers and body on .response to see which policy refused it. Then "
+    "report the shape so it can be typed (https://docs.donkey-kit.dev/community/support), "
+    "with any prompt text and credentials removed from what you paste."
 )
 
 
@@ -816,8 +814,9 @@ def _match_agent_killed(s: _Shape) -> DonkeyError | None:
     the auth and generic-4xx rules: a killed agent is neither."""
     if s.error_obj is None or s.error_obj.get("code") != "agent_killed":
         return None
-    message = str_or_none(s.error_obj.get("message"))
-    return AgentKilled(message or f"Agent blocked by an active kill switch ({s.status}).", **s.kw)
+    text = str_or_none(s.error_obj.get("message"))
+    default = f"Agent blocked by an active kill switch ({s.status})."
+    return AgentKilled(excerpt(text) if text else default, **s.kw)
 
 
 def _match_content_safety(s: _Shape) -> DonkeyError | None:
@@ -875,8 +874,8 @@ def _match_auth(s: _Shape) -> DonkeyError | None:
         return None
     return AuthError(
         f"Authentication/authorization failed ({s.status}). Check the consumer "
-        "client_id/client_secret pair and its API Manager authorization "
-        "for this LLM-proxy instance (see docs/verified-apis.md §2).",
+        "client_id/client_secret pair and its contract with this LLM-proxy "
+        "instance in API Manager.",
         **s.kw,
     )
 
@@ -920,7 +919,7 @@ def _match_upstream_request(s: _Shape) -> DonkeyError | None:
         return None
     return UpstreamRequestError(
         f"The upstream model provider rejected the request ({s.status}): "
-        f"{s.error_obj.get('message') or 'see .response'}",
+        f"{excerpt(s.error_obj.get('message') or 'see .response')}",
         # OpenAI sends a string ``code`` (``model_not_found``); Gemini a numeric
         # one (400). Carry both, stringified (#548).
         code=code_str(s.error_obj.get("code")),
@@ -940,7 +939,7 @@ def _match_model_not_routable(s: _Shape) -> DonkeyError | None:
     if unroutable is None:
         return None
     return ModelNotRoutable(
-        f"The gateway could not route the requested model ({s.status}): {flat_error}",
+        f"The gateway could not route the requested model ({s.status}): {excerpt(flat_error)}",
         model=unroutable.group("model"),
         provider=unroutable.group("provider"),
         remediation=unroutable_remediation(unroutable),

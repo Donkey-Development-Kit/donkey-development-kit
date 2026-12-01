@@ -145,7 +145,10 @@ async def _cleanup(closers: Sequence[Callable[[], Awaitable[None]]]) -> None:
             raise failure
         raise ToolInvocationError(
             "The A2A call could not close its local resources.",
-            remediation="Check the local transport lifecycle and retry with a healthy connection.",
+            remediation=(
+                "Make the call again on a fresh client. If you pass your own transport, "
+                "build it inside the event loop that uses it and do not close it mid-call."
+            ),
         ) from None
 
 
@@ -182,7 +185,10 @@ def _protocol_errors(responses: list[httpx.Response]) -> Iterator[None]:
         context = classify(response) if response is not None else None
         raise ToolInvocationError(
             "The A2A agent returned an invalid response or a protocol error.",
-            remediation="Check the agent's A2A protocol and request types; inspect server logs.",
+            remediation=(
+                "Check that the agent serves the A2A protocol version and message types "
+                "this client sends, then read the agent's server logs for the failure."
+            ),
             response=response,
             correlation_id=context.correlation_id if context is not None else None,
             call_id=context.call_id if context is not None else None,

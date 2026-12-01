@@ -62,7 +62,7 @@ if not TYPE_CHECKING:
             raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
         _warnings.warn(
             f"donkey_kit.experimental.{name} is deprecated; import it from donkey_kit "
-            "(its surface is verified, #1425).",
+            "(its surface is verified).",
             DeprecationWarning,
             stacklevel=2,
         )

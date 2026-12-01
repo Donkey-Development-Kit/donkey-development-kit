@@ -37,6 +37,9 @@ Targets:
   ``adapter-contract`` leg tests from its lock in ``python/constraints/``, and
   the open ``docs/verified-apis.md`` §8.1 rows that name it. An unknown §8.1
   status, a requirement with no ``>=`` floor, or a missing lock or pin fails.
+* ``website/content/errors.mdx`` — the Next-step cell of every cookbook row,
+  from that exception's ``.remediation`` and its ``*_remediation`` variants
+  (#235). Every public ``DonkeyError`` needs a row; the other cells are prose.
 
 A region sits between two marker comments, ``BEGIN GENERATED: <name>`` and
 ``END GENERATED: <name>``; everything between them is replaced.
@@ -1565,6 +1568,76 @@ def _pypi_readme() -> str:
     return pypi_readme((REPO / "README.md").read_text(encoding="utf-8"))
 
 
+# --- errors cookbook (#235) ----------------------------------------------------
+
+ERRORS_PAGE = REPO / "website" / "content" / "errors.mdx"
+_COOKBOOK_HEADER = "| Exception | Discriminator | Retryable? | Next step (`.remediation`) |"
+_COOKBOOK_ROW = re.compile(r"^\| `(\w+)`")
+
+
+def public_exceptions() -> dict[str, type]:
+    """Every ``DonkeyError`` a caller can import: ``donkey_kit``'s and
+    ``donkey_kit.experimental``'s ``__all__``, by name."""
+    import donkey_kit
+    import donkey_kit.experimental
+    from donkey_kit.core.errors import DonkeyError
+
+    found: dict[str, type] = {}
+    for module in (donkey_kit, donkey_kit.experimental):
+        for name in module.__all__:
+            obj = getattr(module, name)
+            if isinstance(obj, type) and issubclass(obj, DonkeyError):
+                found[name] = obj
+    return found
+
+
+def next_step(cls: type) -> str:
+    """``cls``'s ``.remediation``, then each ``<variant>_remediation`` it defines,
+    labelled, as one MDX-safe table cell."""
+    parts = [str(cls.remediation)]
+    for attr, value in vars(cls).items():
+        if attr.endswith("_remediation") and isinstance(value, str):
+            label = attr.removesuffix("_remediation").replace("_", " ").capitalize()
+            parts.append(f"**{label}:** {value}")
+    return _cell(_escape_mdx(" ".join(" ".join(parts).split())))
+
+
+def errors_cookbook() -> str:
+    """``errors.mdx`` with each cookbook row's Next-step cell written from the
+    exception's ``.remediation``, so the page and the code say one thing.
+
+    Raises:
+        GenerationError: The table is missing, a row names no public exception
+            or names one twice, or a public exception has no row.
+    """
+    where = _rel(ERRORS_PAGE)
+    lines = ERRORS_PAGE.read_text(encoding="utf-8").splitlines(keepends=True)
+    heads = [i for i, line in enumerate(lines) if line.rstrip("\n") == _COOKBOOK_HEADER]
+    if len(heads) != 1:
+        raise GenerationError(f"{where}: expected one cookbook table header {_COOKBOOK_HEADER!r}")
+    classes = public_exceptions()
+    seen: set[str] = set()
+    i = heads[0] + 2
+    while i < len(lines) and lines[i].startswith("| "):
+        match = _COOKBOOK_ROW.match(lines[i])
+        name = match.group(1) if match else None
+        if name is None or name not in classes:
+            raise GenerationError(f"{where}: cookbook row {i + 1} names no public exception")
+        if name in seen:
+            raise GenerationError(f"{where}: two cookbook rows for {name}")
+        seen.add(name)
+        cells = [c.strip() for c in re.split(r"(?<!\\)\|", lines[i].strip())[1:-1]]
+        if len(cells) != 4:
+            raise GenerationError(f"{where}: cookbook row for {name} needs 4 cells")
+        cells[3] = next_step(classes[name])
+        lines[i] = "| " + " | ".join(cells) + " |\n"
+        i += 1
+    missing = sorted(set(classes) - seen)
+    if missing:
+        raise GenerationError(f"{where}: add a cookbook row for {', '.join(missing)}")
+    return "".join(lines)
+
+
 _README = REPO / "README.md"
 _ARCHITECTURE = REPO / "ARCHITECTURE.md"
 
@@ -1652,6 +1725,7 @@ TARGETS: tuple[Target, ...] = (
     ),
     Target("framework-support", FRAMEWORK_SUPPORT, None, framework_support_md),
     Target("framework-compatibility", COMPATIBILITY_PAGE, None, compatibility_page),
+    Target("errors-cookbook", ERRORS_PAGE, None, errors_cookbook),
 )
 
 

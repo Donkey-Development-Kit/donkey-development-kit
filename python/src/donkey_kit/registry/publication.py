@@ -155,22 +155,17 @@ class Publication:
         """Render the Exchange entry as it would appear (BG §2.5). Blocked until
         descriptor derivation + Exchange render shape are verified (BG §2.5)."""
         raise _verify.blocked(
-            "descriptor derivation (BG §2.5) + Exchange entry render (BG §2.5). The "
-            "description-quality report (check_description_quality) is implemented "
-            "and should run here (BG §2.5)."
+            "Publication.preview(): descriptor derivation and the Exchange entry render "
+            "are not verified. check_description_quality() runs today."
         )
 
     # ---- verb: export (laptop) --------------------------------------------
     def export(self, path: str | Path | None = None) -> str:
         """Compile to a CI-publishable artifact (blocked: the format is unresolved)."""
         raise _verify.blocked(
-            "Publication.export() would emit a donkey.yaml fragment, but the SDK no longer "
-            "defines that spec format: it went with the refused provisioning control plane "
-            "(#730). The export mapping remains "
-            "unresolved: docs/verified-apis.md §5 confirms an Agent Network Maven-project + CLI "
-            "flow but not whether export() wraps that toolchain or emits its project layout "
-            "(the Verification milestone). This surface does not add a provisioning control "
-            "plane competing with API Manager or Terraform."
+            "Publication.export(): the CI artifact format is unresolved, so there is nothing "
+            "to export yet. Run `donkey publish` from CI to publish scanned MCP servers, "
+            "and manage gateway configuration in API Manager or Terraform."
         )
 
     # ---- verb: verify (runtime, READ-ONLY) --------------------------------
@@ -227,7 +222,7 @@ class Publication:
         else:
             raise _verify.blocked(
                 f"Publication.verify() for a {self.asset_type.value!r} asset: only MCP "
-                "servers and A2A agents are verified (BG §2.5, docs/verified-apis.md §7)."
+                "servers and A2A agents are verified."
             )
         if differences and raise_on_drift:
             raise PublicationDrift(
@@ -372,8 +367,6 @@ async def publish_if_changed(publication: Publication, donkey: object) -> str:
     publish mechanism and digest storage are verified, and ``donkey publish``
     uses them for scanned MCP servers (#218)."""
     raise _verify.blocked(
-        "descriptor derivation for a Publication (BG §2.5). The Exchange publish and "
-        "digest read-back are verified (docs/verified-apis.md §7); `donkey publish` "
-        "publishes scanned MCP servers through donkey_kit.registry.exchange_publish. "
-        "Never delete/overwrite; deprecate via metadata (BG §2.5)."
+        "descriptor derivation for a Publication. Run `donkey publish`, which publishes "
+        "scanned MCP servers to Exchange today."
     )

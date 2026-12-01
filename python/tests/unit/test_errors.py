@@ -366,7 +366,9 @@ def test_a_policy_source_shape_states_its_evidence() -> None:
     assert "CrowdStrike AIDR" in ContentSafetyBlocked.remediation
     assert "policy source, not a live capture" in ContentSafetyBlocked.remediation
     assert "not captured live" in (ContentSafetyBlocked.__doc__ or "")
-    assert "CrowdStrike AIDR from its policy source" in PolicyViolation.remediation
+    # The evidence sentence lives on the class that types the shape. PolicyViolation is
+    # the generic fall-through and names no vendor (#235), so it must not claim one.
+    assert "CrowdStrike AIDR" not in PolicyViolation.remediation
     assert "identified specifically" not in PolicyViolation.remediation
 
 
@@ -479,10 +481,11 @@ def test_unrecognised_403_falls_through_to_honest_policy_violation() -> None:
     assert not isinstance(err, AuthError)
     assert err.policy == "unknown"
     assert "shape unconfirmed" in str(err)
-    # The remediation must tell the operator this is unconfirmed and to file it.
-    assert err.remediation
-    assert "unconfirmed" in err.remediation
-    assert "issue" in err.remediation.lower()
+    # The remediation says the shape is untyped, where to report it, and to
+    # strip prompt text and credentials from what is pasted.
+    assert "matched no documented rejection shape" in err.remediation
+    assert "docs.donkey-kit.dev/community/support" in err.remediation
+    assert "credentials removed" in err.remediation
 
 
 def test_unrecognised_403_names_the_observed_policy_headers() -> None:

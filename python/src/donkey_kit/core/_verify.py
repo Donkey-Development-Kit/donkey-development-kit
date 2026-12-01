@@ -65,7 +65,6 @@ class Unverified:
 
     key: str
     placeholder: str
-    doc_ref: str
 
     def get(self) -> str:
         if self.key not in _warned:
@@ -73,13 +72,16 @@ class Unverified:
             warnings.warn(
                 f"Using UNVERIFIED placeholder for {self.key!r} "
                 f"({self.placeholder!r}). This has NOT been confirmed against a "
-                f"real Anypoint sandbox — see {self.doc_ref}. Override it via "
-                f"config/env, or verify it and flip the row in "
-                f"docs/verified-apis.md.",
+                f"real Anypoint sandbox. If your gateway expects another value, "
+                f"override it via config or the environment.",
                 UnverifiedValueWarning,
                 stacklevel=2,
             )
         return self.placeholder
+
+
+#: The docs page listing the surfaces that are not available yet.
+UNSUPPORTED_DOC = "https://docs.donkey-kit.dev/reference/unsupported-boundary"
 
 
 def blocked(what: str) -> NotImplementedError:
@@ -89,7 +91,10 @@ def blocked(what: str) -> NotImplementedError:
     Exchange entry render behind ``Publication.preview()``, BG §2.5).
     """
 
-    return NotImplementedError(f"blocked on verification: {what}")
+    return NotImplementedError(
+        f"blocked on verification: {what} This surface is not available in this release; "
+        f"see {UNSUPPORTED_DOC}."
+    )
 
 
 # --- Attribution headers (docs/verified-apis.md §3, the single most important unknown) ---
@@ -97,12 +102,10 @@ def blocked(what: str) -> NotImplementedError:
 ATTRIBUTION_APP_HEADER = Unverified(
     key="attribution.application_header",
     placeholder=_wire.ATTRIBUTION_APP_HEADER_PLACEHOLDER,
-    doc_ref="docs/verified-apis.md §3",
 )
 ATTRIBUTION_BUSINESS_GROUP_HEADER = Unverified(
     key="attribution.business_group_header",
     placeholder=_wire.ATTRIBUTION_BUSINESS_GROUP_HEADER_PLACEHOLDER,
-    doc_ref="docs/verified-apis.md §3",
 )
 
 # --- Cost-attribution tag headers (docs/verified-apis.md §3, #196) ---

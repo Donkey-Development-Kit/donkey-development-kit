@@ -21,8 +21,8 @@ __all__ = ["status"]
 def _exit_blocked(what: str) -> None:
     typer.secho(f"blocked on verification: {what}", fg="yellow", err=True)
     typer.secho(
-        "See docs/verified-apis.md — this command is scaffolded but not wired until the underlying "
-        "platform API is confirmed against a sandbox (verification discipline).",
+        "This command is scaffolded but not wired until the underlying platform API is "
+        "confirmed against a sandbox. See https://docs.donkey-kit.dev/reference/unsupported-boundary.",
         err=True,
     )
     raise typer.Exit(3)
@@ -32,6 +32,6 @@ def _exit_blocked(what: str) -> None:
 def status() -> None:
     """Render published / reachable / governed per asset (BG §2.5)."""
     _exit_blocked(
-        "a per-asset 'reachable' check (BG §2.5). The Exchange and API Manager reads "
+        "a per-asset 'reachable' check. The Exchange and API Manager reads "
         "behind 'published' and 'governed' are verified, and `donkey verify` makes them today"
     )
