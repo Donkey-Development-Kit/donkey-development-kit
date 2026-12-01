@@ -185,8 +185,9 @@ class RefusalHandlers:
             raise TypeError(f"on() takes a PolicyViolation subclass, not {refusal!r}")
         if issubclass(refusal, AgentKilled):
             raise TypeError(
-                "AgentKilled is terminal and cannot be handled (BG §2.6): an "
-                "administrator blocked this agent, and no retry can succeed."
+                "AgentKilled is terminal and cannot be handled: an administrator "
+                "blocked this agent, and no retry can succeed. Let it propagate, or "
+                "catch it around the run to stop the agent cleanly."
             )
         return OnRefusal(self, refusal)
 

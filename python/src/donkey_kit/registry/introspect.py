@@ -138,8 +138,8 @@ def _resolve(entrypoint: str) -> object:
         raise TypeError(
             f"{entrypoint!r} is a {_type_name(target)} that takes arguments, not a framework "
             "tool or a zero-argument factory. Descriptor derivation reads the schema a "
-            "framework already computed and never re-derives one from a plain function "
-            "(BG §2.5): name a tool, an MCP server, a list of tools, or a factory for one."
+            "framework already computed and never re-derives one from a plain function: "
+            "name a tool, an MCP server, a list of tools, or a factory for one."
         )
     return target()
 
@@ -175,11 +175,12 @@ def _unsupported(obj: object) -> Exception:
     if isinstance(obj, dict) or not _framework_package(obj):
         return TypeError(
             f"{_type_name(obj)} is not a framework tool. Descriptor derivation reads the schema "
-            "a framework already computed and never re-derives one from a plain function (BG §2.5)."
+            "a framework already computed and never re-derives one from a plain function. "
+            "Wrap it in the framework's tool decorator, or name the framework tool instead."
         )
     return _verify.blocked(
-        f"descriptor-derivation attributes for {_type_name(obj)} (docs/verified-apis.md §10). "
-        "Read the already-computed schema; never re-derive it (BG §2.5)."
+        f"descriptor-derivation attributes for {_type_name(obj)}: the SDK does not yet know "
+        "where this framework keeps the schema it computed."
     )
 
 
@@ -225,8 +226,7 @@ def _adk(tool: Any) -> _Tool:
     declaration = tool._get_declaration()  # noqa: SLF001
     if declaration is None or declaration.parameters_json_schema is None:
         raise _verify.blocked(
-            f"an ADK {_type_name(tool)} declaration without parameters_json_schema "
-            "(docs/verified-apis.md §10)."
+            f"an ADK {_type_name(tool)} declaration without parameters_json_schema."
         )
     return _tool(declaration.name, declaration.description, declaration.parameters_json_schema)
 

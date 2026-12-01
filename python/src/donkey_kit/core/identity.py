@@ -170,7 +170,7 @@ class UserScope:
                 "as the service identity instead.",
                 remediation=(
                     "Pass the signed-in user's current token. There is no "
-                    "setting that runs the block as the service instead (BG §2.4)."
+                    "setting that runs the block as the service instead."
                 ),
             )
         header = user_token_header(cfg)
@@ -269,7 +269,7 @@ def check_requester(requester: Requester, *, what: str) -> None:
         remediation=(
             "Resume the call outside any donkey.as_user() block: DDK runs it as its "
             "requester, with the requester's user token and attribution. Inside "
-            "as_user(), only the requester's own token may resume it (BG §2.4)."
+            "as_user(), only the requester's own token may resume it."
         ),
     )
 

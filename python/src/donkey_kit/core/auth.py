@@ -217,16 +217,15 @@ class AnypointConnectedApp(AuthProvider):
             raise AuthError(
                 "Anypoint token request rejected. Verify the connected-app "
                 "client_id/secret and that the app has the scopes the operation "
-                "needs (see docs/scopes.md).",
+                "needs (https://docs.donkey-kit.dev/reference/scopes).",
                 remediation=AuthError.connected_app_remediation,
                 response=resp,
             )
         if resp.status_code >= 400:
             raise AuthError(
                 f"Anypoint token endpoint returned {resp.status_code} for "
-                f"{self._token_path!r}. Check that the control-plane host is reachable, "
-                "that any token_path override is correct, and that connected-app "
-                "requirements are met (see docs/verified-apis.md §1 and §12.1).",
+                f"{self._token_path!r}. Check that the control-plane host is reachable "
+                "and that any token_path override is correct.",
                 remediation=AuthError.connected_app_remediation,
                 response=resp,
             )
@@ -243,17 +242,17 @@ class AnypointConnectedApp(AuthProvider):
             raise AuthError(
                 f"Anypoint token endpoint returned a malformed token response "
                 f"({type(exc).__name__}). The expected response is a JSON object "
-                "with a string access_token and a numeric expires_in (see "
-                "docs/verified-apis.md §1 and §12.1); capture the unexpected "
-                "response as a fixture (BG §1.5).",
+                "with a string access_token and a numeric expires_in. Check that "
+                "ANYPOINT_BASE_URL names the Anypoint control plane and that no proxy "
+                "between rewrites the response.",
                 remediation=AuthError.connected_app_remediation,
                 response=resp,
             ) from None
         if not token:
             raise AuthError(
                 "Token endpoint returned no access_token. The expected response shape "
-                "includes access_token and expires_in (see docs/verified-apis.md §1 and "
-                "§12.1); capture the unexpected response as a fixture (BG §1.5).",
+                "includes access_token and expires_in. Check that ANYPOINT_BASE_URL names "
+                "the Anypoint control plane and that no proxy between rewrites the response.",
                 remediation=AuthError.connected_app_remediation,
                 response=resp,
             )

@@ -29,6 +29,7 @@ from ..core.approvals import Approvals, NativePause
 from ..core.cache import TTLCache
 from ..core.config import DonkeyConfig
 from ..core.errors import AuthError, RegistryError
+from ..core.excerpt import excerpt
 from ..core.identity import user_token_header
 from ..registry.criteria import Check, GovernanceCriteria, GovernanceReport
 from ..registry.exchange import ExchangeRegistry
@@ -373,19 +374,19 @@ class Discovery:
             async with _card_client(self._cfg.timeout_s) as http:
                 response = await http.get(url, headers=headers)
         except httpx.HTTPError as exc:
-            detail = f"{type(exc).__name__}: {exc}"
+            detail = excerpt(f"{type(exc).__name__}: {exc}", 200)
             raise RegistryError(
                 f"Reading the live card of {asset.coordinates} failed ({detail})."
             ) from exc
         if response.status_code in (401, 403):
             raise AuthError(
                 f"The gateway refused the credential when reading the card of "
-                f"{asset.coordinates} (HTTP {response.status_code} {response.text[:200]})."
+                f"{asset.coordinates} (HTTP {response.status_code} {excerpt(response.text, 200)})."
             )
         if not response.is_success:
             raise RegistryError(
                 f"Reading the live card of {asset.coordinates} failed: HTTP "
-                f"{response.status_code} {response.text[:200]}"
+                f"{response.status_code} {excerpt(response.text, 200)}"
             )
         try:
             card = response.json()

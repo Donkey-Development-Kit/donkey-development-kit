@@ -51,7 +51,7 @@ def test_status_is_honestly_blocked() -> None:
 
     assert result.exit_code == 3
     assert "blocked on verification:" in result.output
-    assert "See docs/verified-apis.md" in result.output
+    assert "docs.donkey-kit.dev/reference/unsupported-boundary" in result.output
 
 
 @pytest.mark.parametrize("command", ["plan", "apply", "drift", "lint", "generate", "validate"])

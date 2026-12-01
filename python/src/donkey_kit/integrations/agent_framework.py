@@ -149,11 +149,11 @@ class AgentFrameworkAdapter(Adapter):
                 if isinstance(exc, ModuleNotFoundError):
                     raise
                 raise _verify.blocked(
-                    f"agent_framework.openai.{cls_name} import "
-                    "(docs/verified-apis.md §8). The class path is confirmed offline "
+                    f"agent_framework.openai.{cls_name} import. The class path is confirmed "
                     "against agent-framework 1.19.0; an ImportError here means the "
-                    "installed version has renamed the class again. Confirm the class "
-                    "path against your installed version."
+                    "installed version has renamed the class again. Install "
+                    "agent-framework 1.19.0, or report the rename "
+                    "(https://docs.donkey-kit.dev/community/support)."
                 ) from exc
 
         conn = self.connection_kwargs()
@@ -173,11 +173,11 @@ class AgentFrameworkAdapter(Adapter):
             # was renamed upstream. Surface it as a verification refusal, not a raw
             # TypeError leaking out of the SDK (§0.3, BG §1.8).
             raise _verify.blocked(
-                f"agent_framework.openai.{cls_name} constructor signature "
-                "(docs/verified-apis.md §8). Verified against agent-framework 1.19.0 "
-                "(model=, base_url=, api_key=, default_headers=); a TypeError here "
-                "means the installed version renamed a kwarg. Confirm the signature "
-                "against your installed version and update the adapter."
+                f"agent_framework.openai.{cls_name} constructor signature. Verified "
+                "against agent-framework 1.19.0 (model=, base_url=, api_key=, "
+                "default_headers=); a TypeError here means the installed version renamed "
+                "a kwarg. Install agent-framework 1.19.0, or report the rename "
+                "(https://docs.donkey-kit.dev/community/support)."
             ) from exc
 
     def policy_middleware(self) -> Callable[..., Any]:
@@ -216,10 +216,10 @@ class AgentFrameworkAdapter(Adapter):
                 if isinstance(exc, ModuleNotFoundError):
                     raise
                 raise _verify.blocked(
-                    "agent_framework.chat_middleware import (docs/verified-apis.md §8). "
-                    "The decorator is confirmed offline against agent-framework 1.19.0; an "
-                    "ImportError here means the installed version has renamed it. Confirm "
-                    "the name against your installed version."
+                    "agent_framework.chat_middleware import. The decorator is confirmed "
+                    "against agent-framework 1.19.0; an ImportError here means the "
+                    "installed version has renamed it. Install agent-framework 1.19.0, or "
+                    "report the rename (https://docs.donkey-kit.dev/community/support)."
                 ) from exc
 
         async def donkey_policy_middleware(
