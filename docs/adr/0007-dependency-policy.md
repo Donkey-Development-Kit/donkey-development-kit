@@ -5,7 +5,9 @@
 - **Issue:** #731 (part of #707). The lowest-direct floor job is #769; locking
   PR CI was #948 (see Consequences).
 - **Amended by:** [ADR 0011](0011-nightly-lock-refresh-pr.md) (2026-10-10,
-  #763), a nightly job now opens the lock-refresh PR.
+  #763), a nightly job now opens the lock-refresh PR; and
+  [ADR 0027](0027-dependency-cooldown-and-bot-automerge.md) (2026-12-01, #1902),
+  the refresh waits 7 days before a release can enter the lock.
 
 ## Context
 

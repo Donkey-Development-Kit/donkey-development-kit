@@ -820,6 +820,51 @@ jobs:
           # For prebuild's data/roadmap.json refresh (GitHub API).
           GITHUB_TOKEN: ${{ github.token }}
 
+  renovate-config:
+    # #1903, ADR 0027 rule 7: the Renovate config is valid. Renovate does not
+    # fail when its config is wrong, it stops opening PRs, so a PR that breaks
+    # the file fails here. The validator is the release pinned and locked in
+    # tools/renovate-validator, installed with scripts off. The shape check
+    # is this job; what the config means is tests/unit/test_renovate_config.py.
+    # Job-level path filter, like docs-site: a workflow-level `paths:` would
+    # skip the required `ci-ok` aggregate, so the job always starts and its
+    # steps no-op when the PR leaves the config alone. On pushes to main and
+    # develop it always runs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Two commits, so HEAD^1 (the base tip of a PR merge commit) exists.
+          fetch-depth: 2
+      - name: does this change touch the Renovate config?
+        id: scope
+        working-directory: .
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only HEAD^1 HEAD | grep -qE '^(\.github/renovate\.json5$|tools/renovate-validator/|python/noxfile\.py$|\.github/workflows/ci\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No Renovate config changes; skipping the validator."
+          fi
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.scope.outputs.run == 'true'
+        with:
+          # The pinned Renovate needs Node 24.11 or later. No `cache: npm`, as in
+          # docs-site (#1005).
+          node-version: 24
+      - name: npm ci, renovate-config-validator --strict (nox -s renovate-config)
+        if: steps.scope.outputs.run == 'true'
+        working-directory: .
+        run: pipx run --spec "nox==$NOX_VERSION" nox -f python/noxfile.py --no-venv --no-install -s renovate-config
+
   pip-audit:
     # #757: known vulnerabilities in what a consumer installs today, blocking.
     # The install is resolved fresh (no -c): the question is what
@@ -1028,6 +1073,7 @@ jobs:
       - openai-agents-demo
       - docs-llms-drift
       - docs-site
+      - renovate-config
       - pip-audit
       - dependency-review
       - workflow-lint

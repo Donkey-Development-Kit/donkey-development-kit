@@ -48,10 +48,10 @@ A bot merges only when `ci-ok` passes, only by squash, and only into
 | --- | --- | --- | --- |
 | GitHub Actions | 7-day wait for every update | `cooldown: default-days: 7` in `.github/dependabot.yml` | In place |
 | `website/` npm | 7-day wait for every update | `cooldown: default-days: 7` in `.github/dependabot.yml` | In place |
-| GitHub Actions and `website/` npm | 7, 14 and 30 days by update type, bot merge of patch and minor | `.github/renovate.json5` | Target (#1903) |
-| `website/` npm install | 7 days on every `npm install` and `npm ci` | `min-release-age` in `website/.npmrc` | Target (#1903) |
-| Python lock | 7-day cutoff | `--exclude-newer` in `python/scripts/compile_constraints.py` | Target (#1902) |
-| Framework releases | "cooling down" until 7 days old, kept out of the lock | `python/scripts/check_framework_releases.py` | Target (#1902) |
+| GitHub Actions and `website/` npm | 7, 14 and 30 days by update type, bot merge of patch and minor | `.github/renovate.json5` | In place |
+| `website/` npm install | 7 days on every `npm install` and `npm ci` | `min-release-age` in `website/.npmrc` | In place |
+| Python lock | 7-day cutoff | `--exclude-newer` in `python/scripts/compile_constraints.py` | In place |
+| Framework releases | "cooling down" until 7 days old, kept out of the lock | `python/scripts/check_framework_releases.py` | In place |
 | Nightly canary and the fresh-resolve jobs | none, on purpose | [ADR 0007](adr/0007-dependency-policy.md) rule 4 | In place |
 
 The canary stays fresh because its job is to find a breaking release early. It
@@ -64,9 +64,10 @@ The wait must not delay a fix for a vulnerability we are exposed to.
 - **Python.** `pip-audit` is blocking in `ci.yml`. When it names a fix, refresh
   the one package past the cutoff by hand: from `python/`, run
   `python scripts/compile_constraints.py --allow-newer <package>` (#1902).
-- **Actions and npm.** Dependabot security updates are on for every ecosystem
-  and ignore the cooldown. #1903 decides whether Renovate raises them too, to
-  avoid two PRs for one advisory, and records the answer in ADR 0027.
+- **Actions and npm.** Renovate's vulnerability alerts open the fix with no
+  wait and outside the weekly schedule, and Dependabot security updates stay on
+  for every ecosystem, both into `develop`. If both open a PR for one advisory,
+  close the duplicate (ADR 0027).
 - A security fix that is a major update is reviewed, not merged by a bot.
 
 ## What a bot merges, and what stops it
