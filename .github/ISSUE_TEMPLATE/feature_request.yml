@@ -1,0 +1,53 @@
+name: Feature request
+description: Propose a change or an addition to the SDK.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        DDK is community-maintained. A request is triaged on a best-effort basis
+        (see the [support model](https://docs.donkey-kit.dev/community/support)),
+        and a pull request is the fastest route. A new **framework adapter** has
+        its own form, which states the conformance bar.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you file
+      options:
+        - label: I searched open and closed issues, and the [roadmap](https://docs.donkey-kit.dev/roadmap), and found no duplicate.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do and what stops you today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: The API, command or behavior you would like. Name the module or page if you know it.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and workarounds
+  - type: input
+    id: version
+    attributes:
+      label: SDK version and extras you use today
+      placeholder: "0.3.0, donkey-kit[llm,langgraph]"
+    validations:
+      required: true
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Could you send the pull request?
+      options:
+        - "Yes"
+        - "Yes, with guidance"
+        - "No"
+    validations:
+      required: true

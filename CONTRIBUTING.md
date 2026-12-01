@@ -30,6 +30,12 @@ noted. There is no Makefile: the task runner is nox (`python/noxfile.py`, see
 > **Found a vulnerability?** Don't open an issue or a PR for it. Report it
 > privately as described in [`SECURITY.md`](SECURITY.md).
 
+> **What you are contributing to.** DDK is an independent, community-maintained
+> project, not a Salesforce or MuleSoft product, with no SLA. The
+> [support and maintenance page](https://docs.donkey-kit.dev/community/support) states what the
+> maintainers aim for (reply and triage times, release cadence, which versions
+> get fixes) and what they don't cover.
+
 ---
 
 <!-- toc -->
@@ -48,6 +54,7 @@ noted. There is no Makefile: the task runner is nox (`python/noxfile.py`, see
   - [tests/unit/ — the framework-free gate](#testsunit--the-framework-free-gate)
   - [tests/typecheck/ — downstream static contracts](#teststypecheck--downstream-static-contracts)
   - [The conformance kit — "never a silent skip"](#the-conformance-kit--never-a-silent-skip)
+  - [Proposing a new adapter: the conformance bar](#proposing-a-new-adapter-the-conformance-bar)
   - [Adding a framework adapter: the integration checklist](#adding-a-framework-adapter-the-integration-checklist)
   - [Fixture-driven tests — captures, not conveniences](#fixture-driven-tests--captures-not-conveniences)
   - [local_gateway and sandbox — infra-gated, clean-skip by default](#local_gateway-and-sandbox--infra-gated-clean-skip-by-default)
@@ -128,6 +135,16 @@ unanchored, so there is no "too small for an issue" exception. Plan content
 lives in the issue (edit the body or comment) — not in committed `plans/*.md`
 scratch files. CI rejects any tracked file under a `plans/` directory in
 `docs/` (`scripts/check_doc_links.py`).
+
+**File it with the form.** `.github/ISSUE_TEMPLATE/` has a form each for a bug
+report, a feature request and a new framework adapter. The bug report asks for
+the SDK version, the extras and framework versions, and a correlation ID (the
+run id from `donkey.run(id=...)`, or the `correlation_id` on a typed refusal),
+because a maintainer can join that id to the gateway's own record and
+reproduce without a round trip. A pull request that fixes a bug repeats the
+three in its **Reproduced with** section. Blank issues are off, and a
+vulnerability goes through [`SECURITY.md`](SECURITY.md), never an issue.
+Maintainers who file with `gh issue create` use the same sections.
 
 ### Branch model
 
@@ -440,6 +457,35 @@ frameworks or it doesn't belong there. A scenario is added together with the
 tests that run it: `SCENARIO_BODIES` in the same file maps each name to its
 tests, and CI fails on a name with no body or a README exemption row that the
 code does not assert (#749).
+
+### Proposing a new adapter: the conformance bar
+
+Open an issue with the **New framework adapter** form before writing code. The
+maintainers decide there whether the framework's model-call seam can share the
+SDK's transport. A pull request without that agreement tends to be rebuilt.
+
+An adapter is **supported** only when it clears all of this:
+
+- **Every conformance scenario passes**, or the scenario is an asserted
+  `KNOWN_LIMITATIONS` exemption with a specific, falsifiable reason. "Not
+  supported yet" is not a reason, and a silent skip is never allowed (see
+  [the conformance kit](#the-conformance-kit--never-a-silent-skip)).
+- **The adapter contract suite runs against the real framework in CI**, in the
+  `adapter-contract` matrix: governed headers and the correlation id, one send
+  on a 429 or 403, a typed refusal, streamed and sync calls, and the curated
+  missing-framework error.
+- **It has a verified floor.** The extra pins `>=` the lowest version someone
+  ran, with a row in `docs/verified-apis.md` §8, and never an upper bound.
+- **It ships with its artifacts**: the three call forms, a docs page, an
+  `examples/<fw>/main.py` that passes the conformance kit, and a README row
+  for each exemption.
+- **It is lazy and layered.** The framework is never imported at module level,
+  and `lint-imports` passes.
+
+A new adapter is published as **conformance-tested**. **Live-verified** is a
+separate claim that needs a run against a real gateway, so it is added only
+when a maintainer has done that run. The checklist below turns each item into
+the files and tests that CI checks.
 
 ### Adding a framework adapter: the integration checklist
 

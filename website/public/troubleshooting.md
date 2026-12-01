@@ -140,4 +140,6 @@ and [Auth providers](https://docs.donkey-kit.dev/reference/configuration/auth.md
 
   Still stuck? Run `donkey --json doctor`, remove any secrets from the output,
   and include it in an issue on
-  [GitHub](https://github.com/Donkey-Development-Kit/donkey-development-kit/issues).
+  [GitHub](https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/new/choose).
+  The [support page](https://docs.donkey-kit.dev/community/support.md) lists what a report should carry and
+  what to expect back.

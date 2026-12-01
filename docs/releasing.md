@@ -143,6 +143,11 @@ issue's milestone, else the open milestone titled for the new version, else it
 asks), and sets that milestone on the issue too if the issue has none. A tag whose version disagrees with `__version__` at that commit
 fails the publish before any upload (see [Release gates](#release-gates)).
 
+A bump to a new **minor** line also updates the supported row in
+[`SECURITY.md`](../SECURITY.md#supported-versions) (`0.3.x` becomes `0.4.x`) in the
+same PR. Only the latest minor line gets fixes, and that table is where users
+check it.
+
 ## How a release reaches PyPI
 
 Publishing uses **PyPI Trusted Publishing (OpenID Connect)** on both indexes —

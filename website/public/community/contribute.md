@@ -29,7 +29,9 @@ in the repository.
 
 No change lands without a GitHub issue — the issue is the plan. Each issue
 carries exactly one milestone, which is the release it targets (see the
-[Roadmap](https://docs.donkey-kit.dev/roadmap.md)).
+[Roadmap](https://docs.donkey-kit.dev/roadmap.md)). The issue forms ask for your SDK version, extras and a
+correlation ID; [Support and maintenance](https://docs.donkey-kit.dev/community/support.md) says why and what
+reply to expect.
 
 ### Cut a branch from `develop`
 
