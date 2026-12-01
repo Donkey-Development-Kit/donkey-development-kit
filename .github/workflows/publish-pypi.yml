@@ -105,6 +105,8 @@ jobs:
             exit 1
           fi
           echo "Requires-Dist carries only >= floors."
+      - name: the built wheel has no install-time hooks (#233)
+        run: python scripts/check_wheel_install_hooks.py dist/*.whl --project .
       - name: the built wheel installs and imports in a clean virtualenv (#767)
         run: python scripts/smoke_test_wheel.py dist/*.whl
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

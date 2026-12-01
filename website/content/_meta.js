@@ -65,6 +65,7 @@ export default {
     title: 'Reference & project',
   },
   reference: 'Reference',
+  security: 'Security',
   'release-notes': 'Release notes',
   roadmap: 'Roadmap',
   community: 'Community',

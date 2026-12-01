@@ -8710,7 +8710,8 @@ such as `donkey_kit.core.auth`, instead of the package.
   method, scheme, host and path only. They never include a header value,
   token, client secret, query string or request body, and an auth failure is
   logged by exception type, not message. A unit test pins this against every
-  credential the SDK sends: the bearer token, client id and client secret.
+  credential the SDK handles, including a user's token, and the same holds for
+  span attributes. See [Security](https://docs.donkey-kit.dev/security.md).
 
 If every `ChainedAuth` provider fails, the final `AuthError` names only the
 last exception type, not its message, and suppresses exception chaining.
@@ -18218,6 +18219,124 @@ carries both, except the one below, which needs more room than a row.
 The SDK doesn't invent endpoints: every call it makes is against a classified,
 known API, or it doesn't happen at all. See the
 [verification ledger](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/docs/verified-apis.md).
+
+---
+
+Source: https://docs.donkey-kit.dev/security.md
+
+# Security
+
+This page says what DDK does with the credentials you give it, what you can
+check yourself, and what it does not cover. To report a vulnerability, see
+[Reporting a vulnerability](#reporting-a-vulnerability).
+
+## Credentials DDK handles
+
+| Credential | Where it comes from | What DDK does with it |
+| --- | --- | --- |
+| Connected-app client secret | `DonkeyConfig` or the environment | Exchanged for a short-lived access token; the secret is sent to the token endpoint only |
+| Connected-app access token | The token endpoint | Held in memory and refreshed on a `401`; sent to the control plane only |
+| Gateway client secret and key | `DonkeyConfig` or the environment | Sent to the gateway you configured, as headers |
+| User token | `donkey.as_user(token=...)` | Sent to the gateway in place of the service identity for the calls inside the block (see [Identity](https://docs.donkey-kit.dev/identity.md)) |
+
+Credentials are only sent to the origin you configured for them. A request to
+another origin is refused before it leaves.
+
+## Where a credential never appears
+
+DDK keeps every credential in the table out of three places, including the
+user token, whether it is an access token or an ID token:
+
+- **Log records.** A request is logged by method, scheme, host and path. A
+  header value, token, client secret, query string or body is never logged,
+  and an auth failure is logged by exception type, not message. See
+  [Debug logging](https://docs.donkey-kit.dev/telemetry.md#debug-logging).
+- **Span attributes.** The `donkey.*` and `gen_ai.*` attributes on a span
+  describe the call, the policy decision, the budget and the cost tags. None
+  carries a credential. See [OpenTelemetry spans](https://docs.donkey-kit.dev/telemetry.md).
+- **The text of a typed error.** The message and remediation of an
+  [error DDK raises](https://docs.donkey-kit.dev/errors.md) quote the gateway's response through a redaction
+  step. It masks bearer and basic tokens, JWTs, `key=value` secrets, common
+  vendor API keys and email addresses, and caps the length. The unredacted
+  response stays on the exception's `.response`, for you to inspect.
+
+Configuration objects and the header mappings DDK returns render `***` in
+place of a credential when printed, so a stray `print` or a traceback with
+locals does not show one.
+
+  **What this does not cover.** An exception raised by a framework or provider
+  SDK, such as the OpenAI SDK's `PermissionDeniedError`, prints the gateway's
+  response body as it received it. If a gateway echoes a token in an error
+  body, that SDK's exception shows it. Catch the exception and use the typed
+  error DDK builds from `exc.response` when you log or report failures. DDK
+  also cannot redact what your own code logs.
+
+### Check it yourself
+
+The claim above is a test, not a promise. One run drives model calls as the
+service and as users, with a retried `503`, a `401` that echoes an ID token
+back and a policy refusal. It then looks for every credential in every log
+record, every finished span and every typed error, and fails if one is there.
+The credentials really are on the wire in that run, so an absence means
+something. A second pair of tests plants a credential on each surface to show
+the check can fail.
+
+The test is `tests/unit/test_credentials_never_observable.py` in the
+[repository](https://github.com/Donkey-Development-Kit/donkey-development-kit).
+
+## What installing DDK runs
+
+Installing `donkey-kit` runs no code of ours. The wheel holds only the
+`donkey_kit` package and its metadata: no `.pth` file, which Python would run at
+every interpreter start, no install-time script, and no file outside the
+package. The source tree has no `setup.py` and no build hook. Every release
+build checks the wheel for these before it is uploaded.
+
+## Verify a release
+
+Each release on PyPI carries a [PEP 740](https://peps.python.org/pep-0740/)
+attestation. It is signed with the OIDC identity of the publishing workflow
+through PyPI Trusted Publishing, so it ties the file to this repository
+without a stored publishing secret.
+
+To check a file you downloaded, use `pypi-attestations`:
+
+```bash
+pip install pypi-attestations
+pypi-attestations verify pypi \
+  --repository https://github.com/Donkey-Development-Kit/donkey-development-kit \
+  pypi:donkey_kit-0.3.0-py3-none-any.whl
+```
+
+It prints `OK: donkey_kit-0.3.0-py3-none-any.whl` when the attestation is
+valid and was produced from that repository. Replace the filename with the one
+you installed. The same attestation is visible as the file's provenance on its
+PyPI page. This was run against the published 0.3.0 wheel.
+
+An attestation shows where a file was built, not that the code is free of
+defects.
+
+## Dependencies
+
+A CI check reviews every pull request that changes a dependency and rejects
+new ones under a GPL or AGPL licence. New releases of our own dependencies wait
+a cooling-off period before we adopt them, because registry attacks are
+usually found within days. The package itself declares minimum versions only,
+so what you install is resolved by your own tooling and lock file.
+
+## Reporting a vulnerability
+
+Do not open a public issue for a vulnerability. Report it privately through
+GitHub's [private vulnerability reporting](https://github.com/Donkey-Development-Kit/donkey-development-kit/security/advisories/new).
+The [security policy](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/SECURITY.md)
+lists the supported versions, what is in scope, the response targets and the
+disclosure process. DDK is community-maintained, so those targets are best
+effort (see [Support and maintenance](https://docs.donkey-kit.dev/community/support.md)).
+
+## What has not been done
+
+No independent security review of DDK has been completed yet, and DDK holds no
+security certification. The checks on this page are the project's own.
 
 ---
 

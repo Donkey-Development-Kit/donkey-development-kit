@@ -311,6 +311,8 @@ def base_only(session: nox.Session) -> None:
         wheel = str(wheels[0])
         # #821: the wheel ships fixtures; none may carry a tenant identifier.
         session.run("python", "scripts/scrub_fixtures.py", "--check", wheel)
+        # #233: nothing of ours runs, or lands outside the package, at install time.
+        session.run("python", "scripts/check_wheel_install_hooks.py", wheel, "--project", ".")
         session.run("python", "-m", "venv", venv_dir)
         bindir = Path(venv_dir) / ("Scripts" if os.name == "nt" else "bin")
         session.run(str(bindir / "pip"), "install", wheel, external=True)
