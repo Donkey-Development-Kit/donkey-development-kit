@@ -259,28 +259,28 @@ async def test_no_credential_reaches_a_log_a_span_or_an_error(
     assert _leaks(_raised(errors)) == [], "a credential reached an error's text"
 
 
-@pytest.mark.parametrize(
-    ("surface", "plant"),
-    [
-        ("log", lambda: logging.getLogger("donkey_kit.core.auth").warning("t=%s", _USER_ID_TOKEN)),
-        ("span", lambda: telemetry_span_with(_USER_ACCESS_TOKEN)),
-    ],
-)
+def _plant_in_log(value: str) -> None:
+    logging.getLogger("donkey_kit.core.auth").warning("seen %s", value)
+
+
+def _plant_in_span(value: str) -> None:
+    tracer = telemetry._tracer()
+    assert tracer is not None
+    with tracer.start_as_current_span("donkey.test") as span:
+        span.set_attribute("credential", value)
+        span.add_event("seen", {"credential": value})
+
+
+@pytest.mark.parametrize(("surface", "plant"), [("log", _plant_in_log), ("span", _plant_in_span)])
 def test_the_sweep_catches_a_planted_credential(
     surface: str,
-    plant: Callable[[], None],
+    plant: Callable[[str], None],
     spans: InMemorySpanExporter,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A control: the same checks fail when a credential is put on the surface."""
+    planted = next(iter(_SECRETS.values()))
     with caplog.at_level(logging.DEBUG, logger="donkey_kit"):
-        plant()
+        plant(planted)
     observed = _logged(caplog) if surface == "log" else _spanned(spans)
-    assert _leaks(observed) != []
-
-
-def telemetry_span_with(value: str) -> None:
-    tracer = telemetry._tracer()
-    with tracer.start_as_current_span("donkey.test") as span:
-        span.set_attribute("credential", value)
-        span.add_event("seen", {"credential": value})
+    assert _leaks(observed) == [next(iter(_SECRETS))]
