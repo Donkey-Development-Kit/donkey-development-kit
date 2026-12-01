@@ -94,6 +94,7 @@ def _run_refresh(
     monkeypatch.setattr(cc, "_CONSTRAINTS_DIR", constraints)
     monkeypatch.setattr(cc, "_PRE_COMMIT", config)
     monkeypatch.setattr(cc, "_compile_one", lambda *_: compiled)
+    monkeypatch.setattr(cc, "fetch_project", lambda _name: None)  # no PyPI: nothing is held
     monkeypatch.setattr(cc, "sync_pre_commit_pins", lambda config_text, _lint: config_text)
     return cc.main(list(argv)), target.read_text(encoding="utf-8")
 

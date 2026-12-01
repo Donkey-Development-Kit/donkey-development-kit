@@ -56,7 +56,17 @@ any downgrade it names the packages, writes nothing and exits 1, which fails
 `lock-refresh.yml` before it opens a PR (#1880). `--allow-downgrade <package>`
 (repeatable) lets a named package through when the downgrade is intended.
 
-`--check` recompiles every combo and diffs against the committed file. Because
+A refresh also waits (ADR 0027, #1902): `uv pip compile` gets a rolling 7-day
+`--exclude-newer` cutoff, so a release enters the lock only once it is a week
+old. The nightly canary resolves fresh on purpose and is not affected. A pin the
+lock already holds is never lowered to meet the cutoff: when the cutoff alone
+would move a committed pin backwards (a pin taken before this rule, or by
+`--allow-newer`), the refresh keeps that pin and takes nothing newer of that
+package. `--allow-newer <package>` (repeatable) lifts the cutoff for one
+package, to take a security fix early: read its release notes first.
+
+`--check` recompiles every combo and diffs against the committed file. The
+cutoff moves with the clock, so a `--check` result is only good for the day. Because
 each combo is compiled on its own (never merged), a successful `--check` run
 also proves every committed file is still satisfiable for its own combo: an
 unsatisfiable combo makes `uv pip compile` fail outright (a hard error, not a
@@ -70,8 +80,13 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
+
+from check_new_dependencies import Fetch, canonicalize, fetch_project
 
 _PYTHON_ROOT = Path(__file__).resolve().parents[1]
 _CONSTRAINTS_DIR = _PYTHON_ROOT / "constraints"
@@ -85,6 +100,8 @@ _RUFF_REV = re.compile(
 )
 #: The lint-imports hook's pinned dependency.
 _IMPORT_LINTER_DEP = re.compile(r"(?<![\w-])(import-linter==)[^\s,\]]+")
+#: A release must be this old before a refresh may take it (ADR 0027 rule 5).
+COOLDOWN_DAYS = 7
 
 
 @dataclass(frozen=True)
@@ -273,9 +290,26 @@ _COMBOS: tuple[Combo, ...] = (
 )
 
 
-def _compile_one(combo: Combo, python_version: str, out_file: Path) -> str:
+def _rfc3339(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def cooldown_cutoff(now: datetime, days: int = COOLDOWN_DAYS) -> datetime:
+    """The newest upload time a refresh run at ``now`` may take."""
+    return (now - timedelta(days=days)).replace(microsecond=0)
+
+
+def _compile_one(
+    combo: Combo,
+    python_version: str,
+    out_file: Path,
+    cutoff: datetime | None = None,
+    newer: Mapping[str, datetime] | None = None,
+) -> str:
     """Compile exactly ``combo``'s install line for ``python_version``, write ``out_file``.
 
+    ``cutoff`` excludes every release uploaded after it (``--exclude-newer``);
+    ``newer`` maps a package to its own, later cutoff (``--exclude-newer-package``).
     Returns the rendered content (header + the compiled pins), so the caller
     can either write it or diff it against what's committed.
     """
@@ -304,6 +338,12 @@ def _compile_one(combo: Combo, python_version: str, out_file: Path) -> str:
     for group in combo.groups:
         # Without a SRC_FILE, uv reads the group from ./pyproject.toml (cwd below).
         cmd.extend(["--group", group])
+    if cutoff is not None:
+        cmd.extend(["--exclude-newer", _rfc3339(cutoff)])
+    for package, until in sorted((newer or {}).items()):
+        cmd.extend(["--exclude-newer-package", f"{package}={_rfc3339(until)}"])
+    # uv takes an existing output file as preferences, which would bias a recompile.
+    out_file.unlink(missing_ok=True)
     try:
         subprocess.run(cmd, check=True, cwd=_PYTHON_ROOT, capture_output=True, text=True)
     except subprocess.CalledProcessError as exc:
@@ -384,6 +424,36 @@ def find_downgrades(committed: str, compiled: str) -> list[tuple[str, str, str]]
     return downgrades
 
 
+def _uploaded_at(project: Mapping[str, Any], version: str) -> datetime | None:
+    """When ``version`` was first uploaded to PyPI, or ``None`` if it lists no file."""
+    times = [
+        datetime.fromisoformat(f["upload_time_iso_8601"].replace("Z", "+00:00"))
+        for f in project.get("releases", {}).get(version, [])
+    ]
+    return min(times) if times else None
+
+
+def held_back(
+    downgrades: list[tuple[str, str, str]], cutoff: datetime, fetch: Fetch
+) -> dict[str, datetime]:
+    """The pins the cutoff alone would lower, each with the time that keeps it.
+
+    A committed pin uploaded after ``cutoff`` was taken before the cooldown
+    existed, or early with ``--allow-newer``. Lowering it would be a downgrade
+    the refresh refuses (#1880), every night until the pin ages. The time is
+    one second past the pin's upload, so uv accepts that release and nothing
+    newer of the package. A downgrade of a pin older than ``cutoff`` is the
+    resolver backtracking, not the cooldown, and is not held.
+    """
+    held: dict[str, datetime] = {}
+    for package, committed, _compiled in downgrades:
+        project = fetch(package)
+        uploaded = _uploaded_at(project, committed) if project else None
+        if uploaded is not None and uploaded >= cutoff:
+            held[package] = uploaded + timedelta(seconds=1)
+    return held
+
+
 _SHOWN_PER_LOCK = 6
 
 
@@ -439,7 +509,7 @@ def sync_pre_commit_pins(config_text: str, lint_lock_text: str) -> str:
     return synced
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str], *, now: datetime | None = None, fetch: Fetch | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--check",
@@ -453,8 +523,20 @@ def main(argv: list[str]) -> int:
         metavar="PACKAGE",
         help="let a refresh lower PACKAGE's pin (repeatable); any other downgrade fails it",
     )
+    parser.add_argument(
+        "--allow-newer",
+        action="append",
+        default=[],
+        metavar="PACKAGE",
+        help=f"take PACKAGE's newest release even if it is under {COOLDOWN_DAYS} days old "
+        "(repeatable); for a security fix, after reading the release notes",
+    )
     args = parser.parse_args(argv)
     allowed = {re.sub(r"[-_.]+", "-", name).lower() for name in args.allow_downgrade}
+    now = now or datetime.now(timezone.utc)
+    fetch = fetch or fetch_project
+    cutoff = cooldown_cutoff(now)
+    newer = {canonicalize(name): now for name in args.allow_newer}
 
     _CONSTRAINTS_DIR.mkdir(exist_ok=True)
     compiled: list[tuple[Path, str]] = []
@@ -467,7 +549,19 @@ def main(argv: list[str]) -> int:
                 # Always compile to a scratch file, never straight to the
                 # committed path — a --check run must not mutate it.
                 scratch = tmp_dir / combo.file_name(python_version)
-                content = _compile_one(combo, python_version, scratch)
+                content = _compile_one(combo, python_version, scratch, cutoff, newer)
+                existing = target.read_text(encoding="utf-8") if target.is_file() else ""
+                downgrades = [d for d in find_downgrades(existing, content) if d[0] not in allowed]
+                if held := held_back(downgrades, cutoff, fetch):
+                    for package in sorted(held):
+                        print(
+                            f"::notice::{target.name}: keeping {package} "
+                            f"{_pins(existing)[package]}, released after the "
+                            f"{COOLDOWN_DAYS}-day cutoff; nothing newer of it is taken"
+                        )
+                    content = _compile_one(
+                        combo, python_version, scratch, cutoff, {**held, **newer}
+                    )
                 if target == _LINT_LOCK:
                     lint_lock_text = content
                 compiled.append((target, content))

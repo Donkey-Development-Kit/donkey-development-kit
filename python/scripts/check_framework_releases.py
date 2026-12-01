@@ -13,6 +13,10 @@ which ``tests/unit/test_check_framework_releases.py`` holds equal to
 ``ADAPTERS``) times that extra's direct requirements in ``pyproject.toml``.
 Pre-releases, dev releases and fully yanked releases are never "latest".
 
+A release is evaluated the day it appears, since that is early warning, but the
+lock does not take it until it is 7 days old (ADR 0027, ``compile_constraints.py``).
+Until then its issue says "cooling down" and names the time it becomes eligible.
+
     python scripts/check_framework_releases.py [--json] [--package NAME]
         # releases ahead of the lock: a table, or the workflow's matrix as JSON
     python scripts/check_framework_releases.py --json --package NAME \\
@@ -44,6 +48,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta, timezone
 from importlib import metadata
 from pathlib import Path
 from typing import Any
@@ -60,6 +65,10 @@ _PYTHON_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PYPROJECT = _PYTHON_ROOT / "pyproject.toml"
 DEFAULT_CONSTRAINTS = _PYTHON_ROOT / "constraints"
 _LOCK_PYTHON = "3.12"
+#: A release is "cooling down" until it is this old; the lock refresh takes it then
+#: (ADR 0027). Kept equal to compile_constraints.COOLDOWN_DAYS by a unit test, so
+#: this script does not import the refresh tool.
+COOLDOWN_DAYS = 7
 _LOCK = re.compile(rf"^adapter-contract-(?P<extra>.+)-py{re.escape(_LOCK_PYTHON)}\.txt$")
 _PIN = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<version>\S+?)\s*(?:#.*)?$")
 # PEP 440's public version grammar, case-insensitive, with its optional separators.
@@ -136,6 +145,7 @@ class Release:
     version: str
     released_at: str  # date of the earliest upload, YYYY-MM-DD
     release_notes_url: str
+    uploaded_at: str = ""  # time of the earliest upload, ISO 8601
 
 
 def latest_release(project: Mapping[str, Any]) -> Release | None:
@@ -166,7 +176,7 @@ def release_of(project: Mapping[str, Any], version: str) -> Release | None:
 def _release(project: Mapping[str, Any], version: str, files: list[Mapping[str, Any]]) -> Release:
     uploaded = min(f["upload_time_iso_8601"] for f in files)
     name = project.get("info", {}).get("name", "")
-    return Release(version, uploaded[:10], release_notes_url(project, name, version))
+    return Release(version, uploaded[:10], release_notes_url(project, name, version), uploaded)
 
 
 def release_notes_url(project: Mapping[str, Any], name: str, version: str) -> str:
@@ -260,7 +270,18 @@ def watched(pyproject: Mapping[str, Any], constraints: Path) -> list[Watch]:
     return found
 
 
-def _entry(watch: Watch, project: Mapping[str, Any], release: Release) -> dict[str, str]:
+def cooldown(release: Release, now: datetime) -> tuple[bool, str]:
+    """Whether ``release`` is still younger than the lock's cutoff at ``now``, and
+    the UTC time from which the lock refresh may take it (ADR 0027)."""
+    uploaded = datetime.fromisoformat(release.uploaded_at.replace("Z", "+00:00"))
+    eligible = (uploaded + timedelta(days=COOLDOWN_DAYS)).astimezone(timezone.utc)
+    return now < eligible, eligible.strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _entry(
+    watch: Watch, project: Mapping[str, Any], release: Release, now: datetime
+) -> dict[str, str]:
+    cooling_down, eligible_at = cooldown(release, now)
     return {
         **asdict(watch),
         "latest": release.version,
@@ -268,6 +289,8 @@ def _entry(watch: Watch, project: Mapping[str, Any], release: Release) -> dict[s
         "released_at": release.released_at,
         "release_notes_url": release.release_notes_url,
         "compare_url": compare_url(project, watch.locked, release.version),
+        "cooling_down": "true" if cooling_down else "false",
+        "eligible_at": eligible_at,
     }
 
 
@@ -278,9 +301,13 @@ def _project_of(watch: Watch, fetch: Fetch) -> Mapping[str, Any]:
     return project
 
 
-def find_releases(watches: Iterable[Watch], fetch: Fetch) -> list[dict[str, str]]:
+def find_releases(
+    watches: Iterable[Watch], fetch: Fetch, now: datetime | None = None
+) -> list[dict[str, str]]:
     """One matrix entry per watched package whose newest stable release is ahead
-    of its pin."""
+    of its pin. A release under 7 days old is listed too, marked ``cooling_down``:
+    it is evaluated at once, but the lock does not take it yet."""
+    now = now or datetime.now(timezone.utc)
     entries: list[dict[str, str]] = []
     for watch in watches:
         project = _project_of(watch, fetch)
@@ -289,17 +316,22 @@ def find_releases(watches: Iterable[Watch], fetch: Fetch) -> list[dict[str, str]
         locked = Version.parse(watch.locked)
         if latest is None or newest is None or locked is None or newest <= locked:
             continue
-        entries.append(_entry(watch, project, latest))
+        entries.append(_entry(watch, project, latest, now))
     return entries
 
 
 def replay_releases(
-    watches: Iterable[Watch], fetch: Fetch, locked: str, latest: str
+    watches: Iterable[Watch],
+    fetch: Fetch,
+    locked: str,
+    latest: str,
+    now: datetime | None = None,
 ) -> list[dict[str, str]]:
     """The matrix entries for one past release, as if the lock pinned ``locked``.
 
     A manual run uses it to rerun the watch on a release with a known outcome,
     e.g. the breaks §8.1 records (#1067)."""
+    now = now or datetime.now(timezone.utc)
     old, new = Version.parse(locked), Version.parse(latest)
     if old is None or new is None or new <= old:
         raise ValueError(f"--replay needs two versions, older..newer, got {locked}..{latest}")
@@ -310,7 +342,7 @@ def replay_releases(
         if release is None:
             raise LookupError(f"{watch.package} {latest}: no live release on PyPI")
         replayed = Watch(watch.framework, watch.extra, watch.package, locked)
-        entries.append(_entry(replayed, project, release))
+        entries.append(_entry(replayed, project, release, now))
     return entries
 
 
@@ -393,6 +425,17 @@ def render_results(result: Mapping[str, Any], run_url: str) -> str:
     return "\n".join(lines)
 
 
+def _cooldown_rows(release: Mapping[str, str]) -> list[str]:
+    """The issue table's Cooldown row; none for a release recorded before the rule."""
+    if "cooling_down" not in release:
+        return []
+    if release["cooling_down"] == "true":
+        text = f"cooling down: the lock refresh takes it from {release['eligible_at']}"
+    else:
+        text = f"aged: older than {COOLDOWN_DAYS} days, so the lock refresh may take it"
+    return [f"| Cooldown | {text} |"]
+
+
 def _next_action(result: Mapping[str, Any]) -> str:
     release = result["release"]
     if not _green(result):
@@ -406,14 +449,25 @@ def _next_action(result: Mapping[str, Any]) -> str:
         if result["mode"] != "locked"
         else ""
     )
-    return (
-        f"**Safe to bump.**{co_bump} The nightly lock-refresh PR (`lock-refresh.yml`) "
-        "may already carry it. Otherwise, from `python/`:\n\n"
-        "1. `python scripts/compile_constraints.py`\n"
+    rest = (
         "2. `python scripts/generate_docs.py`\n"
         f"3. `python scripts/verify_frameworks.py --only {release['framework']} "
         "--emit-verified`, and record the rows in `docs/verified-apis.md` §8\n"
         "4. the pre-PR gate (CONTRIBUTING.md §1)"
+    )
+    if release.get("cooling_down") == "true":
+        return (
+            f"**Safe to bump once it has aged:** the lock refresh takes it from "
+            f"{release['eligible_at']} (ADR 0027), and until then the nightly "
+            f"lock-refresh PR (`lock-refresh.yml`) leaves it out.{co_bump} To take it "
+            "sooner, read the release notes, then from `python/`:\n\n"
+            f"1. `python scripts/compile_constraints.py --allow-newer {release['package']}`\n"
+            + rest
+        )
+    return (
+        f"**Safe to bump.**{co_bump} The nightly lock-refresh PR (`lock-refresh.yml`) "
+        "may already carry it. Otherwise, from `python/`:\n\n"
+        "1. `python scripts/compile_constraints.py`\n" + rest
     )
 
 
@@ -440,6 +494,7 @@ def render_issue(result: Mapping[str, Any], run_url: str, impact: str | None = N
             f"| Locked | `{release['locked']}` in `{lock}` |",
             f"| Latest | `{release['latest']}` ({release['bump']} bump), "
             f"released {release['released_at']} |",
+            *_cooldown_rows(release),
             f"| Release notes | {release['release_notes_url']} |",
             "",
             "## Results against the PR lock",
