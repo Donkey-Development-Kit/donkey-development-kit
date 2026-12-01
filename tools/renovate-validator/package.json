@@ -7,12 +7,12 @@
     "node": ">=24.11.0"
   },
   "devDependencies": {
-    "renovate": "44.247.1"
+    "renovate": "44.251.0"
   },
   "overrides": {
     "renovate": {
       "glob": "14.0.6",
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.9"
     }
   }
 }
