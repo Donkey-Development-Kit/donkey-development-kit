@@ -56,9 +56,11 @@ _TOOLS = re.compile(
 #: (job, step name) of the steps that are CI-only by design, not a local check
 #: or the job's install line: the benchmark trend alert reads the previous main
 #: run's artifact (#753), and workflow-lint fetches its two linters, verified by
-#: sha256, for the Linux runner (#757); locally they come from PATH.
+#: sha256, for the Linux runner (#757); locally they come from PATH. The
+#: benchmark job summary table writes to ``$GITHUB_STEP_SUMMARY`` (#234).
 _CI_ONLY_STEPS = {
     ("benchmark", "Alert on a relative regression vs. the previous main run (#753)"),
+    ("benchmark", "Show the measured overhead on the job summary (#234)"),
     ("workflow-lint", "install actionlint"),
     ("workflow-lint", "install zizmor"),
 }

@@ -403,7 +403,7 @@ addopts = """
 markers = [
     "local_gateway: boots the pure-Python local gateway simulator (BG §1.4) on a real TCP port; off by default",
     "sandbox: requires a real Anypoint sandbox (DONKEY_SANDBOX_TESTS=1); off by default",
-    "benchmark: measures per-call span overhead against the <1ms bar (BG §1.6, #194); off by default, run with `pytest -m benchmark` in its own CI job",
+    "benchmark: measures the per-call overhead of the transport, classify(), budget parsing and the GenAI span against fixed budgets (BG §1.6, #194, #234); off by default, run with `pytest -m benchmark` in its own CI job",
 ]
 # Every test is capped at 60s (#747): a test that stalls on a dead proxy or an
 # unreachable OTLP collector fails fast with a traceback instead of hanging CI

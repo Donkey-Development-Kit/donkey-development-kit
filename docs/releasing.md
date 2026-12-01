@@ -430,6 +430,23 @@ none: it lists each break with its migration, or says `None.`. It is the first
 thing users scan for during the alpha, so it never collapses into a sentence in
 the lead.
 
+Every non-pre-release Release body also has a `## Performance` section (#234): the
+table of what the SDK adds to a governed call, so the overhead is a documented
+number per release. The `benchmark` job in `ci.yml` measures it on every run
+against the local simulator, and on `main` pushes uploads the result as the
+`benchmark-result` artifact (kept 90 days). Render the one from the CI run at the
+release commit:
+
+```bash
+gh run list --workflow ci.yml --branch main --commit <release-sha> --json databaseId
+gh run download <run-id> -n benchmark-result -D /tmp/benchmark
+python python/scripts/render_benchmark_results.py /tmp/benchmark/benchmark-result.json
+```
+
+Paste the table under `## Performance`. A release is never held for the numbers
+alone: the job already failed the build if any figure passed its fixed budget, so
+the table reports a pass. The budgets are in `python/tests/benchmark/`.
+
 `gh release create --generate-notes` groups the raw PR list by label, using
 `.github/release.yml` (Breaking changes, Features, Fixes, Docs, Maintenance,
 Other). GitHub groups by **PR** labels, and in this repo the labels live on
