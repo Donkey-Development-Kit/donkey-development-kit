@@ -1,5 +1,5 @@
 ---
-description: Where DDK is going — the phases still ahead, each with its goal, live progress and the issues in its milestone.
+description: Where DDK is going — the features still ahead, each with its goal, live progress and open work.
 status: live
 statusBadge: false
 ---
@@ -23,11 +23,11 @@ milestones when you open the page. Delivered releases are on the
   move a phase forward? See [Contribute](/community/contribute).
 </Callout>
 
-## Phase 4 — Enterprise readiness
+## Enterprise readiness
 
-<RoadmapPhase milestone="Phase 4">
-  **Version 0.4.0 · Goal:** everything a security, compliance and platform
-  team asks for before rolling DDK out broadly.
+<RoadmapPhase milestone="Phase 4" title="Enterprise readiness">
+  **Goal:** everything a security, compliance and platform team asks for
+  before rolling DDK out broadly.
 
   Independent security review and supply-chain hardening, a latency and
   overhead budget enforced in CI, a full pass over every error message, the
@@ -38,15 +38,29 @@ milestones when you open the page. Delivered releases are on the
   with a release cadence.
 </RoadmapPhase>
 
-## Phase 5 — Complete rollout
+## Self-managed scanner support
 
-<RoadmapPhase milestone="Phase 5">
-  **Version 1.0.0 · Goal:** a stable, multi-language SDK with guarantees.
+<RoadmapPhase milestone="Self-Managed Scanner Adoption" title="Self-managed scanner support">
+  **Goal:** publish agents, MCP servers and REST APIs through a scanner you
+  run yourself, with no hosted intake step in the way.
+
+  A client that pushes, commits and unstages service bundles; bundles for
+  agents and MCP servers; REST APIs published from their OpenAPI or RAML
+  specs; `donkey publish` with a self-managed target; and a simulator that
+  emulates the scanner's endpoints so you can test offline. A service
+  registers through one path only, Exchange or the scanner, never both.
+  Waiting on the scanner's general availability.
+</RoadmapPhase>
+
+## Multi-language SDK
+
+<RoadmapPhase milestone="Phase 5" title="Multi-language SDK">
+  **Goal:** a stable, multi-language SDK with guarantees.
 
   A TypeScript port of the core capabilities with conformance scenarios shared
   across Python and TypeScript, the remaining framework adapters brought to the
-  full bar by demand, framework-docs partnerships and launch channels, and the
-  1.0 release with stability guarantees.
+  full bar by demand, framework-docs partnerships and launch channels, and a
+  stable release with compatibility guarantees.
 </RoadmapPhase>
 
 ## Cross-cutting tracks

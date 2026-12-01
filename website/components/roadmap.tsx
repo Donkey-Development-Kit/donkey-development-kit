@@ -154,9 +154,8 @@ function IssueList({ issues }: { issues: RoadmapIssue[] }) {
             {issue.state === 'open' ? '○' : '●'}
           </span>
           <a href={issue.url} target="_blank" rel="noopener noreferrer">
-            #{issue.number}
-          </a>{' '}
-          {issue.title}
+            {issue.title}
+          </a>
         </li>
       ))}
     </ul>
@@ -166,9 +165,12 @@ function IssueList({ issues }: { issues: RoadmapIssue[] }) {
 // One milestone: a status pill, a progress bar, and its issues split into open and done.
 export function RoadmapPhase({
   milestone,
+  title,
   children,
 }: {
   milestone: string
+  // Feature-facing heading. Defaults to the GitHub milestone title, which carries its number.
+  title?: string
   children?: React.ReactNode
 }) {
   const roadmap = useRoadmap()
@@ -189,7 +191,7 @@ export function RoadmapPhase({
     <section className="af-phase">
       <div className="af-phase-head">
         <a className="af-phase-title" href={m.url} target="_blank" rel="noopener noreferrer">
-          {m.title}
+          {title ?? m.title}
         </a>
         <span className={`af-badge af-badge-${status.tone}`}>{status.label}</span>
       </div>

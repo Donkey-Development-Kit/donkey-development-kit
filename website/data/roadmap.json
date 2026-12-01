@@ -1,6 +1,6 @@
 {
   "repo": "Donkey-Development-Kit/donkey-development-kit",
-  "generatedAt": "2026-12-01T10:33:50.019Z",
+  "generatedAt": "2026-12-01T10:38:08.920Z",
   "milestones": [
     {
       "number": 14,
@@ -141,6 +141,79 @@
           "title": "Make the MCP error-cleanup deadline test tolerate scheduler delay",
           "state": "open",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1897",
+          "epic": false
+        }
+      ]
+    },
+    {
+      "number": 25,
+      "title": "Self-Managed Scanner Adoption",
+      "state": "open",
+      "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/milestone/25",
+      "open": 9,
+      "closed": 0,
+      "issues": [
+        {
+          "number": 1102,
+          "title": "epic(scanner): publish agents and MCP servers through the self-managed scanner (GA-gated)",
+          "state": "open",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1102",
+          "epic": true
+        },
+        {
+          "number": 1103,
+          "title": "scanner: self-managed scanner client — push, commit, unstage",
+          "state": "open",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1103",
+          "epic": false
+        },
+        {
+          "number": 1104,
+          "title": "scanner: build the agent service bundle (config.json + a2a-card.json ZIP)",
+          "state": "open",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1104",
+          "epic": false
+        },
+        {
+          "number": 1105,
+          "title": "scanner: build the MCP server service bundle",
+          "state": "open",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1105",
+          "epic": false
+        },
+        {
+          "number": 1106,
+          "title": "cli: donkey publish --target self-managed-scanner",
+          "state": "open",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1106",
+          "epic": false
+        },
+        {
+          "number": 1107,
+          "title": "scanner: refuse to register the same service via Exchange and the self-managed scanner",
+          "state": "open",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1107",
+          "epic": false
+        },
+        {
+          "number": 1108,
+          "title": "simulator: emulate the self-managed scanner push/commit/unstage endpoints",
+          "state": "open",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1108",
+          "epic": false
+        },
+        {
+          "number": 1109,
+          "title": "docs: document publishing via the self-managed scanner",
+          "state": "open",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1109",
+          "epic": false
+        },
+        {
+          "number": 1110,
+          "title": "scanner: publish REST APIs (OpenAPI / RAML) through the self-managed scanner",
+          "state": "open",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1110",
           "epic": false
         }
       ]

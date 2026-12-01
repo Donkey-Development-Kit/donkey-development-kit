@@ -11,10 +11,10 @@ milestones when you open the page. Delivered releases are on the
   Planned designed, not started. Want to help
   move a phase forward? See [Contribute](https://docs.donkey-kit.dev/community/contribute.md).
 
-## Phase 4 — Enterprise readiness
+## Enterprise readiness
 
-  **Version 0.4.0 · Goal:** everything a security, compliance and platform
-  team asks for before rolling DDK out broadly.
+  **Goal:** everything a security, compliance and platform team asks for
+  before rolling DDK out broadly.
 
   Independent security review and supply-chain hardening, a latency and
   overhead budget enforced in CI, a full pass over every error message, the
@@ -24,14 +24,26 @@ milestones when you open the page. Delivered releases are on the
   boundary against the platform's infrastructure-as-code, and a support model
   with a release cadence.
 
-## Phase 5 — Complete rollout
+## Self-managed scanner support
 
-  **Version 1.0.0 · Goal:** a stable, multi-language SDK with guarantees.
+  **Goal:** publish agents, MCP servers and REST APIs through a scanner you
+  run yourself, with no hosted intake step in the way.
+
+  A client that pushes, commits and unstages service bundles; bundles for
+  agents and MCP servers; REST APIs published from their OpenAPI or RAML
+  specs; `donkey publish` with a self-managed target; and a simulator that
+  emulates the scanner's endpoints so you can test offline. A service
+  registers through one path only, Exchange or the scanner, never both.
+  Waiting on the scanner's general availability.
+
+## Multi-language SDK
+
+  **Goal:** a stable, multi-language SDK with guarantees.
 
   A TypeScript port of the core capabilities with conformance scenarios shared
   across Python and TypeScript, the remaining framework adapters brought to the
-  full bar by demand, framework-docs partnerships and launch channels, and the
-  1.0 release with stability guarantees.
+  full bar by demand, framework-docs partnerships and launch channels, and a
+  stable release with compatibility guarantees.
 
 ## Cross-cutting tracks
 
