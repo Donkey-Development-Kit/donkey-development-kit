@@ -11796,10 +11796,10 @@ blocked on verification — this page shows the *shape* without inventing
 an endpoint:
 
   **Governed access to internal tools** — reaching company systems through
-  governed MCP tools rather than ad-hoc HTTP — is a [Phase 2 surface](https://docs.donkey-kit.dev/roadmap.md).
-  Exchange→MCP tool discovery is still blocked on verification; the SDK raises
-  `NotImplementedError("blocked on verification: …")` at call time rather than
-  guessing an endpoint. See [MCP tools](https://docs.donkey-kit.dev/tool-access.md).
+  governed MCP tools rather than ad-hoc HTTP — uses the [MCP tools](https://docs.donkey-kit.dev/tool-access.md)
+  surface. Exchange→MCP tool discovery is still blocked on verification; the SDK
+  raises `NotImplementedError("blocked on verification: …")` at call time rather
+  than guessing an endpoint.
 
   **Agent identity and a kill switch** — a verifiable identity for the copilot,
   and the ability to disable it centrally — are platform capabilities the SDK's
@@ -18237,137 +18237,16 @@ Source: https://docs.donkey-kit.dev/roadmap.md
 
 # Roadmap
 
-DDK is delivered in five phases, with consolidation releases between them. Each phase is a GitHub milestone with a clear
-goal; the progress bars and issue lists below are loaded from those milestones
-when you open the page. Phase 1 shipped as `donkey-kit` 0.1.0, and its
-stabilisation releases, 0.1.1, 0.1.2 and 0.1.3, followed. Phase 2 shipped as
-0.2.0, followed by the consolidation release 0.2.1. Phase 2.2 continues that
-consolidation toward 0.2.2 before Phase 3. The newest release is
-the one on [PyPI](https://pypi.org/project/donkey-kit/), with its notes on the
-[release notes](https://docs.donkey-kit.dev/release-notes.md) page. The status pill on each phase below shows
-which one is in progress.
+This page lists only what is still ahead. Each phase is a GitHub milestone with
+a clear goal; the progress bars and issue lists below are loaded from those
+milestones when you open the page. Delivered releases are on the
+[release notes](https://docs.donkey-kit.dev/release-notes.md) page, and the newest release is the one on
+[PyPI](https://pypi.org/project/donkey-kit/).
 
   Complete every issue in the milestone is closed ·{' '}
   In progress work has landed and more is open ·{' '}
   Planned designed, not started. Want to help
   move a phase forward? See [Contribute](https://docs.donkey-kit.dev/community/contribute.md).
-
-## Phase 1 — Build the MVP
-
-  **Version 0.1.0 · Goal:** a developer who tries DDK for fifteen minutes
-  finds three things they cannot get from a `base_url` and two headers — and
-  one of them saves them from a production incident.
-
-  The shared governed transport and the capabilities that hang off it: typed
-  refusals, budget & pacing, the local simulator, `simulate()` and the
-  conformance suite, OpenTelemetry GenAI spans, correlation IDs and cost tags.
-  Plus a deep LangGraph adapter, `connection_kwargs()` for seven more
-  frameworks, the decorators and CLI, the documentation site, and the PyPI
-  release. The phase closed with steering the gateway's semantic cache,
-  surfacing cache hits and semantic-routing matches (topic and score) on
-  `last_call`, and fixing model-substitution detection when the gateway strips
-  a provider prefix.
-
-## Phase 1.1 — Stabilize the MVP
-
-  **Version 0.1.1 · Goal:** make the 0.1.0 surface safe and dependable to
-  build on, without adding Phase 2 scope.
-
-  Credentials scoped to the plane and the config source they belong to,
-  endpoint trust (no credentials sent to unchecked or non-loopback `http://`
-  endpoints), and secrets kept out of printed output and refusal messages.
-  Adapter and transport fixes across the frameworks, a typed `AgentKilled`
-  refusal for the Agent Kill Switch, an `all` extra that installs, a native
-  `donkey.adk.gemini()` model for Gemini-format proxies, and a pass over the
-  docs. Upgrading from 0.1.0? See the
-  [migration guide](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/MIGRATION.md).
-
-## Phase 1.2 — Stabilize the MVP
-
-  **Version 0.1.2 · Goal:** act on a full code review of the 0.1.1 surface,
-  so later phases build on settled foundations.
-
-  One transport core shared by the sync and async clients, the documented
-  config precedence, a single adapter contract and roster, and typed refusals
-  recovered from whatever a framework re-raises, including inside an
-  `ExceptionGroup`. Telemetry no longer installs the global OpenTelemetry
-  provider unless you ask it to, the public API surface is defined, and
-  budget pacing also honours request-count rate limits. Around them: security
-  and packaging hygiene, architecture decision records, and a stricter test
-  suite. No Phase 2 scope. Upgrading from 0.1.1? See the
-  [migration guide](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/MIGRATION.md).
-
-## Phase 1.3 — Stabilize the MVP
-
-  **Version 0.1.3 · Goal:** make the docs and the release process as
-  dependable as the code.
-
-  Documentation with one source of truth per class of fact, including
-  generated reference tables, a framework version-compatibility page and a
-  version banner on every page. Automated release gates, a tested support
-  matrix across Python and dependency versions, a watch on supported-framework
-  releases, a hardened build supply chain, and a documented hotfix process.
-  Typed refusals are now carried across ADK's `model()` (LiteLLM) path. No
-  Phase 2 scope.
-
-## Phase 2 — Differentiate, go beyond
-
-  **Version 0.2.0 · Goal:** capabilities no generic LLM client offers,
-  because they depend on the platform behind the gateway.
-
-  Governed tool access (MCP discovery and binding), A2A `serve` / `expose` /
-  `dev`, on-behalf-of identity, human-in-the-loop, scan & publish to the
-  registry with a GitHub Action, declarative refusal handlers and a
-  classification registry for custom policies, typed federated guardrail
-  verdicts, kill-switch awareness with the kill reason, and a second deep
-  framework adapter chosen by demand.
-
-  Around them: an inbound correlation ID carried across MCP and A2A hops, a
-  stated concurrency contract for budget and telemetry under parallel fan-out,
-  a per-request business group for shared multi-tenant clients, bring-your-own
-  provider keys, and a token and registry cache. Also in this phase: governed
-  access to [TypeSafe Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev),
-  a System One decision model, with the same typed refusals, spans, budget and
-  simulator support as LLM calls, plus worked patterns for confidence-gated
-  review, tool ranking and budget-aware routing. Now that the package is published,
-  the phase also picks up archiving daily PyPI adoption metrics.
-
-## Phase 2.1 — Consolidate Phase 2
-
-  **Version 0.2.1 · Goal:** settle the Phase 2 surface and finish the work
-  that slipped from it, without adding Phase 3 scope.
-
-  A tool lockfile (`donkey.lock`) for governed MCP tools, a governed outbound
-  A2A call path with typed refusals, `simulate_mcp()` and `simulate_a2a()` to
-  inject named refusals offline, and a JSON-RPC refusal matcher shared by MCP
-  and A2A. The gateway's MCP and A2A policy refusals are verified and
-  documented, PII detection and the content-safety blocks are typed, and raw
-  PII echoed in refusal bodies is redacted. Schema-validation and
-  tool-poisoning refusals are captured but stay untyped, because the gateway
-  marks no policy on them.
-
-## Phase 2.2 — Consolidate Phase 2
-
-  **Version 0.2.2 · Goal:** continue settling the Phase 2 surface after
-  0.2.1, without adding Phase 3 scope.
-
-  Compatibility with new framework releases, model-routing and transcoder
-  verification, and publishing integrations for GitLab CI and Bitbucket
-  Pipelines. Work that depends on provider access or upstream capabilities
-  remains open until it can be verified; the issue list below tracks what has
-  landed and what still needs evidence.
-
-## Phase 3 — Platform capabilities
-
-  **Version 0.3.0 · Goal:** agents that know the rules before they call, not
-  only after they are refused.
-
-  The policy handshake (read the in-force policy set, advisory only),
-  policy updates pushed to the code at run boundaries, a governed
-  structured-output path, a model catalog with honest model resolution,
-  evaluation hooks on the run span, monetary spend and wallet warnings, custom
-  cost dimensions, and run-level cost rollups. Much of this phase depends on
-  new gateway endpoints tracked under Upstream gaps.
 
 ## Phase 4 — Enterprise readiness
 
