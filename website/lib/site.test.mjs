@@ -50,7 +50,7 @@ test('roadmap page, generator and snapshot include the same milestones in order'
   const snapshot = JSON.parse(readFileSync(new URL('../data/roadmap.json', import.meta.url), 'utf8'))
   const prefixes = [...page.matchAll(/<RoadmapPhase milestone="([^"]+)"/g)].map(match => match[1])
   const tracked = [...generator.match(/const TRACKED = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map(match => match[1])
-  assert.ok(prefixes.includes('Phase 2.2'))
+  assert.ok(prefixes.includes('Phase 4'))
   assert.deepEqual(tracked, prefixes)
   assert.equal(snapshot.milestones.length, prefixes.length)
   for (const [index, milestone] of snapshot.milestones.entries()) {

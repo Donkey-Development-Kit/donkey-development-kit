@@ -81,10 +81,10 @@ blocked on verification — this page shows the *shape* without inventing
 an endpoint:
 
   **Governed access to internal tools** — reaching company systems through
-  governed MCP tools rather than ad-hoc HTTP — is a [Phase 2 surface](https://docs.donkey-kit.dev/roadmap.md).
-  Exchange→MCP tool discovery is still blocked on verification; the SDK raises
-  `NotImplementedError("blocked on verification: …")` at call time rather than
-  guessing an endpoint. See [MCP tools](https://docs.donkey-kit.dev/tool-access.md).
+  governed MCP tools rather than ad-hoc HTTP — uses the [MCP tools](https://docs.donkey-kit.dev/tool-access.md)
+  surface. Exchange→MCP tool discovery is still blocked on verification; the SDK
+  raises `NotImplementedError("blocked on verification: …")` at call time rather
+  than guessing an endpoint.
 
   **Agent identity and a kill switch** — a verifiable identity for the copilot,
   and the ability to disable it centrally — are platform capabilities the SDK's
