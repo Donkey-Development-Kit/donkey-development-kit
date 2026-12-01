@@ -49,7 +49,7 @@ A bot merges only when `ci-ok` passes, only by squash, and only into
 | GitHub Actions | 7-day wait for every update | `cooldown: default-days: 7` in `.github/dependabot.yml` | In place |
 | `website/` npm | 7-day wait for every update | `cooldown: default-days: 7` in `.github/dependabot.yml` | In place |
 | GitHub Actions and `website/` npm | 7, 14 and 30 days by update type, bot merge of patch and minor | `.github/renovate.json5` | In place |
-| `website/` npm install | 7 days on every `npm install` and `npm ci` | `min-release-age` in `website/.npmrc` | In place |
+| `website/` npm install | none in the repository; a contributor passes `--min-release-age=7` per command | [ADR 0028](adr/0028-no-repo-npm-cooldown.md) | Decided |
 | Python lock | 7-day cutoff | `--exclude-newer` in `python/scripts/compile_constraints.py` | In place |
 | Framework releases | "cooling down" until 7 days old, kept out of the lock | `python/scripts/check_framework_releases.py` | In place |
 | Nightly canary and the fresh-resolve jobs | none, on purpose | [ADR 0007](adr/0007-dependency-policy.md) rule 4 | In place |
