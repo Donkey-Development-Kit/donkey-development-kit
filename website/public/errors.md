@@ -447,6 +447,14 @@ call, as a stable slug: `azure-content-safety`, `bedrock-guardrails`,
 `donkey.policy.provider` and `donkey.policy.categories`
 ([Telemetry](https://docs.donkey-kit.dev/telemetry.md#opentelemetry-genai-spans)).
 
+Every `PolicyViolation` has `.owasp`: the category of the OWASP Top 10 for LLM
+Applications (2025) that the refusing policy addresses, such as `"LLM01"` on
+`PromptInjectionBlocked`, or `None` when no category fits. The span carries it
+as `donkey.policy.owasp`. [Security](https://docs.donkey-kit.dev/security.md#owasp-top-10-for-llm-applications)
+has the full mapping and the categories DDK does not address. A
+[custom policy](https://docs.donkey-kit.dev/custom-policies.md) class sets its own (`owasp = "LLM02"`), and
+defaults to `None`.
+
 A traceback also prints every chained exception, and a framework's own error
 usually repeats the gateway's text. So when the SDK maps a framework error to
 a typed one, as `donkey.run()` and

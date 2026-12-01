@@ -208,6 +208,9 @@ class PolicyViolation(DonkeyError):
     """
 
     policy: str = "unknown"
+    #: OWASP Top 10 for LLM Applications (2025) category this refusal addresses, e.g. "LLM01";
+    #: None where no category fits. Published as the donkey.policy.owasp span attribute.
+    owasp: str | None = None
 
     #: Default next-step wording, used when the caller passes no ``remediation``.
     #: This base value is the generic-refusal fall-through (the shape ``classify``
@@ -244,6 +247,7 @@ class TokenBudgetExceeded(PolicyViolation):
     """
 
     policy = "token-rate-limit"
+    owasp = "LLM10"
     remediation: str = (
         "A token-rate-limit policy exhausted the budget window. Wait for it to reset (see "
         "retry_after / x-token-reset) or request an increase in API Manager."
@@ -276,6 +280,7 @@ class RequestRateLimitExceeded(PolicyViolation):
     """
 
     policy = "request-rate-limit"
+    owasp = "LLM10"
     remediation: str = (
         "A request-rate-limit policy allows no more requests in this window. "
         "Wait for it to reset (see retry_after / x-ratelimit-reset), send fewer "
@@ -380,6 +385,7 @@ class PromptInjectionBlocked(PolicyViolation):
     """
 
     policy = "prompt-injection-protection"
+    owasp = "LLM01"
     remediation: str = (
         "The prompt-injection-protection policy flagged this request as a "
         "prompt-injection attempt. Review and sanitise the untrusted input "
@@ -399,6 +405,7 @@ class ContentSafetyBlocked(PolicyViolation):
     Both ride the span as ``donkey.policy.provider`` / ``donkey.policy.categories`` (#1183)."""
 
     policy = "content-safety"
+    owasp = "LLM05"
     remediation: str = (
         "A content-moderation policy (Azure Content Safety, Bedrock Guardrails, Model Armor or "
         "CrowdStrike AIDR) blocked this request. Revise the flagged content, or adjust its "
@@ -434,6 +441,7 @@ class PIIDetected(PolicyViolation):
     """
 
     policy = "pii-detection"
+    owasp = "LLM02"
     remediation: str = (
         "The PII-detection policy blocked this request because the prompt "
         "(or completion) contained personally identifiable information. "
@@ -467,6 +475,7 @@ class AgentKilled(PolicyViolation):
     live capture carries only ``code`` + ``message`` — no kill reason (#314)."""
 
     policy = "agent-kill-switch"
+    owasp = "LLM06"
     remediation: str = (
         "An administrator has blocked this agent via the Agent Kill Switch. "
         "This is terminal and was NOT retried; ask them to restore model "

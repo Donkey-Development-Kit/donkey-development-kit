@@ -36,6 +36,7 @@ class ToolNotInProfile(PolicyViolation):
     # Keep the shipped type's module identity for introspection and pickling.
     __module__ = "donkey_kit.core.tool_access"
     policy = "mcp-access-control"
+    owasp = "LLM06"
     remediation: str = (
         "The gateway refused this MCP tool: it is not in this consumer's access profile. This is "
         "a configuration problem and was NOT retried. Ask the server's owner to grant the tool "

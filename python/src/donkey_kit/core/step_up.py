@@ -141,6 +141,7 @@ class GatewayApprovalDenied(PolicyViolation, ApprovalError):
     """
 
     policy = "oauth2-obo-ciba"
+    owasp = "LLM06"
     remediation: str = (
         "The user denied the approval the gateway asked them for (CIBA). This is terminal and "
         "was NOT retried. Tell the user the action was not authorized; the gateway keeps "

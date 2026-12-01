@@ -366,9 +366,9 @@ _CORE_MODULE_BUDGET = 500  # lines
 # transport split (#728) left no transport module past it.
 _OVERSIZED_CORE_MODULES = {
     "config.py": 1039,
-    "errors.py": 1029,
+    "errors.py": 1038,  # +9: OWASP category per refusal (#318)
     "lastcall.py": 828,
-    "telemetry.py": 629,
+    "telemetry.py": 635,  # +6: donkey.policy.owasp span attribute (#318)
 }
 
 

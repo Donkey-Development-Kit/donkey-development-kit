@@ -24,6 +24,7 @@ donkey.policy.decision      = allow | refuse
 donkey.policy.type          = pii_detected | token_budget | wallet_exhausted | request_rate_limit | injection | agent_killed | approval_denied | content_safety | …
 donkey.policy.provider      = google-model-armor  # who blocked it (provider-backed refusals only)
 donkey.policy.categories    = [rai_dangerous]     # why: the provider's flagged categories
+donkey.policy.owasp         = LLM01               # OWASP LLM Top 10 (2025) category, when one fits
 donkey.budget.remaining     = 18450
 donkey.correlation_id       = …
 donkey.correlation_id.source = adopted       # adopted | minted, inside donkey.run_from_headers() only
@@ -56,6 +57,12 @@ refusal, such as a PII block or a budget refusal. The categories are the
 provider's fixed filter names, not request content, so they are safe to export.
 Group refusals by `donkey.policy.provider` to compare how often each provider
 blocks you, and by `donkey.policy.categories` to see which categories trip most.
+
+`donkey.policy.owasp` is the [OWASP Top 10 for LLM Applications](https://docs.donkey-kit.dev/security.md#owasp-top-10-for-llm-applications)
+category of the policy that refused the call, such as `LLM01` for a prompt
+injection block or `LLM10` for a budget refusal. It is the same value as the
+exception's `.owasp`, and it is omitted on a refusal no category fits. Group
+refusals by it to report blocks by risk category instead of by policy.
 
 The three `donkey.usage.*` counts carry the cost-relevant detail tokens the
 semantic conventions have no pinned key for — cached / cache-write prompt tokens
