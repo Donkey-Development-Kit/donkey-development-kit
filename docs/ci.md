@@ -133,7 +133,8 @@ doesn't fail `tests/unit/test_noxfile.py` on the bump PR (#1206). When any file 
 (`python scripts/generate_docs.py`, which writes the
 [framework version pages](framework-support.md), #1068) and the site's llms
 outputs, force-pushes the result to `bot/lock-refresh` and opens one PR to
-`develop`, or updates the body of the one already open. Merge it once its CI is green. A red bump PR is an upstream
+`develop`, or updates the body of the one already open. Merge it once its CI is
+green, unless auto-merge is armed (below). A red bump PR is an upstream
 change the lock can't take yet: fix the code, or leave the PR open until the
 next refresh replaces it. Never add a ceiling (`§8.4`). The branch belongs to
 the workflow, so don't push to it by hand. A failed run opens or updates one
@@ -151,19 +152,36 @@ script by hand with `--allow-downgrade <package>` (repeatable).
 **The refresh waits (#1902).** `compile_constraints.py` passes a rolling 7-day
 cutoff to `uv pip compile`, so a release younger than a week cannot enter the
 lock, and `--allow-newer <package>` lifts it for one package, for a security
-fix. The nightly stays fresh. A maintainer still merges
-this PR: it can carry a major. See
+fix. The nightly stays fresh. See
 [`dependency-updates.md`](dependency-updates.md).
+
+**A patch-only refresh merges itself (#1925,
+[ADR 0029](adr/0029-lock-refresh-patch-only-automerge.md)).** After the commit,
+the job runs `python scripts/classify_lock_refresh.py --base HEAD~1 --head HEAD`,
+which exits 0 only when every changed pin is a patch bump, and puts its verdict
+in the PR body. Before the force-push it disarms any auto-merge on the open PR.
+When the classifier approved and the token came from the lock bot app, it then
+arms squash auto-merge pinned to the commit it pushed, so `ci-ok` decides. With
+any other token it arms nothing. The PR can carry a minor or a major, and then
+a maintainer merges it as before. Run the classifier locally on a refresh
+commit to see why it was refused.
 
 **One-time setup.** A PR opened with the default `github.token` doesn't start
 `pull_request` workflows, so its CI never runs on its own. A maintainer with
-admin rights on the repository picks one:
+admin rights on the repository picks one; the workflow uses the first that
+exists:
 
-1. Add a `LOCK_REFRESH_TOKEN` repository secret: a fine-grained token, or a
-   GitHub App installation token, with **Contents** and **Pull requests**
-   write access to this repository only. The workflow uses it when it
-   exists, and CI runs on the bump PR like on any other.
-2. Or, with no secret, allow the default token to open PRs: **Settings →
+1. **The lock bot GitHub App (recommended; the only option that auto-merges).**
+   Create a GitHub App owned by the organization with **Contents** and **Pull
+   requests** read and write and no webhook. Install it on this repository
+   only. Add its client ID as the repository *variable* `LOCK_BOT_CLIENT_ID`
+   and a private key as the repository *secret* `LOCK_BOT_PRIVATE_KEY`. The PR
+   is then authored by the app and its CI starts.
+2. A `LOCK_REFRESH_TOKEN` repository secret: a fine-grained token with
+   **Contents** and **Pull requests** write access to this repository only.
+   CI runs on the bump PR, but the PR shows as that person's and never
+   auto-merges. Remove the secret once the app works.
+3. Or, with neither, allow the default token to open PRs: **Settings →
    Actions → General → Workflow permissions → Allow GitHub Actions to create
    and approve pull requests**. Then close and reopen each bump PR to start
    its CI.

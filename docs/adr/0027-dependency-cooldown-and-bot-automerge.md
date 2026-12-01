@@ -3,6 +3,9 @@
 - **Status:** Accepted (2026-12-01, with #1903)
 - **Amended by:** [ADR 0028](0028-no-repo-npm-cooldown.md) (2026-12-01, #1916):
   the repository sets no npm cooldown, so `website/.npmrc` is removed.
+- **Amended by:** [ADR 0029](0029-lock-refresh-patch-only-automerge.md)
+  (2026-12-01, #1925): rule 4's lock-refresh clause. A bot merges the refresh
+  PR when every changed pin is a patch bump; a maintainer merges the rest.
 - **Date:** 2026-12-01
 - **Issue:** #1901 (part of #1900). The code that makes it true is #1902 (the
   Python lock and the framework-release watch) and #1903 (Renovate and
@@ -133,3 +136,11 @@ time. That reasoning still holds, and this ADR does not reopen it.
   a wait written as `0 days`, a registry that publishes no release dates, a
   repository rule that overrides the shared one, and a required check that
   never reports.
+
+## Amendment (2026-12-01, ADR 0029, #1925)
+
+Rule 4's last two sentences no longer hold for every refresh. When the lock bot
+GitHub App is configured and `python/scripts/classify_lock_refresh.py` finds
+that every changed pin in the refresh is a patch bump, the workflow arms squash
+auto-merge on `ci-ok`, as Renovate does. Any other refresh, including one with a
+minor, still waits for a maintainer. The decision above is unchanged.
