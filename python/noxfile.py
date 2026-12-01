@@ -543,7 +543,7 @@ def adapter_contract(session: nox.Session, extra: str) -> None:
 
 @nox.session(name="benchmark", python="3.11")
 def benchmark(session: nox.Session) -> None:
-    """The GenAI span adds < 1 ms per governed call (BG §1.6, #194)."""
+    """The request path stays inside its latency budgets (BG §1.6, #194, #234)."""
     _install(session, "benchmark")
     session.run("pytest", "-q", "-m", "benchmark", "-s")
 

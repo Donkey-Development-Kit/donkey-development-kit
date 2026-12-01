@@ -81,8 +81,9 @@ The jobs, grouped by what they protect:
   (`anthropic-stacks`, `adk-stacks`, `agent-framework-middleware`,
   `llamaindex-transport`, `agents-strands-last-call`) cover tests that only
   mean something with that framework present.
-- **Promises made in the docs.** `benchmark` enforces the < 1 ms span overhead
-  (BG §1.6) and trends it across runs. `quickstart`, `langgraph-demo` and
+- **Promises made in the docs.** `benchmark` enforces a fixed latency budget for
+  the transport, `classify()`, budget parsing and the span (BG §1.6, #234), against the
+  local simulator, prints the numbers on the job summary, and trends them across runs. `quickstart`, `langgraph-demo` and
   `openai-agents-demo` run the documented examples against the local simulator. `docs-llms-drift`
   regenerates `llms.txt` and fails on any diff. `docs-site` builds the site
   and checks its internal links and anchors (#759). `action-self-test` dry-runs

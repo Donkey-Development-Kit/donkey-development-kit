@@ -8337,6 +8337,26 @@ thread, off your request path, keeping instrumentation overhead under
 **With no endpoint set, the export path is inert and silent** — no exporter is
 built, nothing connects, nothing is printed.
 
+### What the SDK adds to a call
+
+The SDK sits on every governed call, so its cost is bounded and checked. CI
+measures each path below on every change, against the local simulator and not a
+live gateway, and fails the build if a figure passes its ceiling.
+
+| Path | Ceiling per call |
+| --- | ---: |
+| Transport: headers, correlation, response hooks | 1&nbsp;ms |
+| GenAI span emission | 1&nbsp;ms |
+| Refusal classification, `classify()` | 100&nbsp;µs |
+| Budget parsing | 100&nbsp;µs |
+
+The ceilings sit about ten times above what a CI runner measures, so a build
+fails on a real regression and not on a noisy run. A second check on `main`
+fails the build when a figure doubles against the previous run. Each release's
+[notes](https://docs.donkey-kit.dev/release-notes.md) carry a **Performance** section with the numbers measured at that release.
+The figures are for the SDK's own work and leave out the network, the gateway and
+your model.
+
 ### DDK leaves the global provider to you
 
 OpenTelemetry lets a process set its global `TracerProvider` only once. So
