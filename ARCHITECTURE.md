@@ -878,3 +878,5 @@ pytest plugin** users run against their own agent (#191).
 *"Agent Fabric", "Anypoint", and "Omni Gateway" are Salesforce trademarks; this
 project is a descriptive, non-first-party SDK for consuming those capabilities
 (the trademark/support boundary).*
+
+<!-- throwaway: checking the ADR reminder annotation (#1950); do not merge -->
