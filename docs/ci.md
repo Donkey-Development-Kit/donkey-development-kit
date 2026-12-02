@@ -55,6 +55,7 @@ should be split.
 | Can the lock move to the newest releases? | `lock-refresh.yml` (opens a full bump PR and a smaller auto PR; their CI answers) | After each green nightly on `develop`; manual |
 | Which new framework release breaks which adapter? | `framework-release-watch.yml` (one `framework-release` issue per release ahead of the lock) | Daily 05:30 UTC; manual, optionally for one package or a replay of one past release; a dry run on PRs that change it |
 | Did the live gateway's contract drift? | `live-contract-check.yml` (the `openai-model-routing` proxy only) | Mondays 07:00 UTC |
+| Did a dependency-bot PR stay open too long? | `stale-bot-prs.yml` (one `stale-bot-pr` tracking issue, listing each stuck PR and its likely cause, #1951) | Mondays 08:00 UTC; manual |
 | Did a secret get committed? | `secret-scan.yml` (gitleaks over the full history) | Every PR; pushes to `main` and `develop` |
 | Is the published site current? | `docs.yml` (build and deploy to GitHub Pages) | Pushes to `main` under `website/**`; every 6 hours; manual |
 | Is the artifact fit to publish? | `publish-testpypi.yml`, `publish-pypi.yml` | Manual dispatch on `develop` / a published GitHub Release |
@@ -534,7 +535,8 @@ updates one labelled tracking issue (never one issue per run), using
 `nightly-failure` label (#755), `lock-refresh.yml`, which follows the
 nightly, with the `lock-refresh-failure` label (#763), and
 `framework-release-watch.yml` with the `framework-release-watch-failure` label
-(#1066). `docs.yml`'s cron still needs the same step.
+(#1066). `stale-bot-prs.yml` reports through its own `stale-bot-prs-failure`
+label (#1951). `docs.yml`'s cron still needs the same step.
 
 ### 5. One task runner mirrors CI. **In place** (#765)
 

@@ -84,6 +84,7 @@ flowchart TD
 | Python lock | bot merge of the auto lane's patches and 14-day minors | `compile_constraints.py --auto-lane`, `python/scripts/classify_lock_refresh.py --allow-minor` and the lock bot GitHub App in `lock-refresh.yml` | In place (#1925, #1941). The app is configured and its token step runs; the arming path has not yet run on a real eligible diff |
 | Framework releases | "cooling down" until 7 days old, kept out of the lock | `python/scripts/check_framework_releases.py` | In place |
 | Nightly canary and the fresh-resolve jobs | none, on purpose | [ADR 0007](adr/0007-dependency-policy.md) rule 4 | In place |
+| Bot PRs still open after 10 days | a weekly report, one `stale-bot-pr` issue listing each stuck PR and its likely cause | `.github/workflows/stale-bot-prs.yml` and `python/scripts/check_stale_bot_prs.py` (#1951) | In place |
 
 The canary stays fresh because its job is to find a breaking release early. It
 is safe to do so only because those jobs hold no secret and publish nothing.
@@ -250,6 +251,10 @@ looks wrong, check in this order:
 6. Does `ci-ok` report on the bot's PR? A PR that runs no checks is never
    green.
 7. Is the queue full? The PR limit hides new updates once it is reached.
+8. Is a bot PR stuck? The `stale-bot-prs.yml` watch lists every bot PR open for
+   more than 10 days in one `stale-bot-pr` issue, with its `ci-ok` state,
+   whether auto-merge is armed, and the likely cause. The watch runs Mondays;
+   run it on demand from the Actions tab.
 
 ## Why these numbers
 
