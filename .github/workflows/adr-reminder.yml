@@ -1,0 +1,53 @@
+name: ADR reminder
+
+# docs/adr/README.md: a change to an ARCHITECTURE.md invariant, an import-linter
+# contract, the API stability tiers or the dependency policy needs an ADR in the
+# same PR, and the PR template's "ADR needed?" box asks the question (#731).
+# Nothing read the answer until #1950. python/scripts/check_adr_needed.py does:
+# it annotates a PR that changes one of those files and ticks "No", ticks
+# nothing, or ticks "Yes" with no ADR in the diff or named in the body.
+# It is a reminder, not a gate: it never fails, so it is not in ci.yml's ci-ok.
+#
+# `pull_request`, not `pull_request_target`: the script reads the PR's own
+# checkout and the body, and needs no write token. The body is attacker-controlled
+# text, so it reaches the script through `env`, never through a `run:` line.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+    paths:
+      - ARCHITECTURE.md
+      - docs/dependency-updates.md
+      - .github/renovate.json5
+      - .github/dependabot.yml
+      - python/pyproject.toml
+
+# Least privilege: no workflow-wide token; the one job grants itself read.
+permissions: {}
+
+concurrency:
+  group: adr-reminder-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  adr-reminder:
+    # The dependency bots change the policy files by design, under ADR 0027.
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The merge base must be in the clone for base...head.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: remind about the ADR question
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python python/scripts/check_adr_needed.py --base "$BASE_SHA" --head "$HEAD_SHA"
