@@ -1,0 +1,100 @@
+name: Stale bot PRs
+
+# Renovate and the lock-refresh auto lane merge their own PRs once `ci-ok` is
+# green (ADR 0027, ADR 0031), so an eligible bot PR is gone within a day. One
+# still open after ten days is stuck, and nothing said so (#1951): the
+# Dependency Dashboard lists it but notifies nobody. Weekly, this runs
+# python/scripts/check_stale_bot_prs.py over the open PRs and keeps ONE tracking
+# issue, labelled `stale-bot-pr`, listing each stuck bot PR with its age, whether
+# auto-merge is armed, the state of `ci-ok` and the likely cause. It closes that
+# issue when the list is empty. It never touches a PR.
+#
+# Security: PR titles are bot-written but still outside text. They reach the
+# issue through a file (`--body-file`), never a `run:` body, and every
+# `${{ }}` value in a `run:` is bound to env: first.
+on:
+  schedule:
+    - cron: "0 8 * * 1" # 08:00 UTC every Monday
+  workflow_dispatch: {}
+
+# Least privilege: no workflow-wide token; each job grants itself what it needs.
+permissions: {}
+
+concurrency:
+  group: stale-bot-prs
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: list the bot PRs that have been open too long
+        run: |
+          set -euo pipefail
+          gh pr list --repo "$REPO" --state open --limit 200 --json \
+            number,title,url,author,createdAt,headRefName,isDraft,mergeable,autoMergeRequest,statusCheckRollup \
+            > "$RUNNER_TEMP/prs.json"
+          python python/scripts/check_stale_bot_prs.py < "$RUNNER_TEMP/prs.json" > "$RUNNER_TEMP/stale.md"
+      - name: open, update or close the tracking issue
+        run: |
+          set -euo pipefail
+          # `gh issue create --label` fails when the label does not exist.
+          gh label create stale-bot-pr --repo "$REPO" --force \
+            --color FBCA04 --description "A dependency-bot PR has been open for more than 10 days (#1951)"
+          existing=$(gh issue list --repo "$REPO" --label stale-bot-pr --state open \
+            --json number --jq '.[0].number // empty')
+          if [ -s "$RUNNER_TEMP/stale.md" ]; then
+            if [ -n "$existing" ]; then
+              gh issue edit "$existing" --repo "$REPO" --body-file "$RUNNER_TEMP/stale.md"
+            else
+              gh issue create --repo "$REPO" --label stale-bot-pr \
+                --title "Dependency-bot PRs open for more than 10 days" \
+                --body-file "$RUNNER_TEMP/stale.md"
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --repo "$REPO" --reason completed \
+              --comment "No dependency-bot PR has been open for more than 10 days."
+          fi
+
+  alert:
+    needs: [watch]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: open or update the stale-bot-prs-failure tracking issue
+        run: |
+          set -euo pipefail
+          gh label create stale-bot-prs-failure --repo "$REPO" --force \
+            --color B60205 --description "The stale bot PRs watch failed (#1951)"
+          existing=$(gh issue list --repo "$REPO" --label stale-bot-prs-failure \
+            --state open --json number --jq '.[0].number // empty')
+          body="The stale bot PRs watch failed: ${RUN_URL}
+
+          Stuck dependency-bot PRs are not being reported until this is fixed (docs/ci.md, \`stale-bot-prs.yml\`)."
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "Stale bot PRs watch failing" \
+              --label stale-bot-prs-failure --body "$body"
+          fi
