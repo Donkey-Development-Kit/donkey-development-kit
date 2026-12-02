@@ -7,9 +7,9 @@ reflecting process starts, privilege escalation, no review). The runtime verb is
 :meth:`verify` (read-only drift check).
 
 Verbs (BG §2.5):
-  * ``preview()`` — laptop. Renders the entry as it would appear. Writes nothing.
-  * ``export()``  — laptop. Compiles to a CI-publishable artifact (format unresolved,
-    blocked). CI publishes on merge.
+  * ``preview()`` — laptop. Renders the entry as it would appear. Declined (#1963).
+  * ``export()``  — laptop. Compiles to a CI-publishable artifact. Declined (#1963):
+    CI publishes with ``donkey publish``.
   * ``verify()``  — runtime, READ-ONLY. Reads the published ``mcp-metadata``
     tools, lists the live server's tools through its gateway, compares
     (:func:`tool_drift`); for an A2A agent, the published card against the
@@ -17,8 +17,8 @@ Verbs (BG §2.5):
     mismatch, or raises PublicationDrift.
 
 The CI side of ``donkey publish --if-changed`` is here too: :func:`content_digest`
-(pure, implemented) and :func:`publish_if_changed` (blocked). They moved from the
-removed ``provisioning/`` package (#730). ``donkey publish`` itself publishes a
+(pure, implemented). :func:`publish_if_changed` is declined (#1963). They moved from
+the removed ``provisioning/`` package (#730). ``donkey publish`` itself publishes a
 scanned repository's MCP servers through
 :mod:`~donkey_kit.registry.exchange_publish` (#218), not through a
 :class:`Publication`.
@@ -152,20 +152,24 @@ class Publication:
 
     # ---- verb: preview (laptop) -------------------------------------------
     async def preview(self, donkey: Any) -> str:  # noqa: ANN401 - Donkey is a higher layer
-        """Render the Exchange entry as it would appear (BG §2.5). Blocked until
-        descriptor derivation + Exchange render shape are verified (BG §2.5)."""
+        """Declined (#1963): not built. A Publication names no entrypoint, so there is no
+        descriptor to derive, and no Exchange entry render is built."""
         raise _verify.blocked(
-            "Publication.preview(): descriptor derivation and the Exchange entry render "
-            "are not verified. check_description_quality() runs today."
+            "Publication.preview(): a Publication names no entrypoint, so there is no "
+            "descriptor to derive, and no Exchange entry render is built (#1963). "
+            "check_description_quality() checks tool descriptions today.",
+            declined=True,
         )
 
     # ---- verb: export (laptop) --------------------------------------------
     def export(self, path: str | Path | None = None) -> str:
-        """Compile to a CI-publishable artifact (blocked: the format is unresolved)."""
+        """Declined (#1963): not built. CI publishes with ``donkey publish``, so there is no
+        separate CI artifact to compile."""
         raise _verify.blocked(
-            "Publication.export(): the CI artifact format is unresolved, so there is nothing "
-            "to export yet. Run `donkey publish` from CI to publish scanned MCP servers, "
-            "and manage gateway configuration in API Manager or Terraform."
+            "Publication.export(): there is no CI artifact to compile, because CI publishes "
+            "with `donkey publish` (#1963). Run `donkey publish` from CI to publish scanned "
+            "MCP servers.",
+            declined=True,
         )
 
     # ---- verb: verify (runtime, READ-ONLY) --------------------------------
@@ -221,8 +225,9 @@ class Publication:
             differences = card_drift(card, await donkey.tools.live_card(ref))
         else:
             raise _verify.blocked(
-                f"Publication.verify() for a {self.asset_type.value!r} asset: only MCP "
-                "servers and A2A agents are verified."
+                f"Publication.verify() for a {self.asset_type.value!r} asset: no drift read is "
+                "verified for it (docs/verified-apis.md §7). Only MCP servers and A2A agents "
+                "are verified."
             )
         if differences and raise_on_drift:
             raise PublicationDrift(
@@ -361,12 +366,12 @@ def content_digest(descriptor: dict[str, Any], metadata: dict[str, Any]) -> str:
 
 
 async def publish_if_changed(publication: Publication, donkey: object) -> str:
-    """CI default (BG §2.5): compare digest against the latest published version;
-    if identical, skip and exit zero. Blocked: a :class:`Publication`'s
-    descriptor derivation is unverified (see :meth:`Publication.preview`). The
-    publish mechanism and digest storage are verified, and ``donkey publish``
-    uses them for scanned MCP servers (#218)."""
+    """Declined (#1963): not built. The CI default of BG §2.5 compares the digest against
+    the latest published version. A :class:`Publication` has no descriptor to derive (see
+    :meth:`Publication.preview`), so the digest-gated publish is ``donkey publish --if-changed``,
+    the default, which publishes scanned assets (#218)."""
     raise _verify.blocked(
-        "descriptor derivation for a Publication. Run `donkey publish`, which publishes "
-        "scanned MCP servers to Exchange today."
+        "publish_if_changed(): a Publication has no descriptor to derive, so the digest-gated "
+        "publish is `donkey publish --if-changed`, the default (#1963).",
+        declined=True,
     )
