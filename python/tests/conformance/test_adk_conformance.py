@@ -54,8 +54,17 @@ def _load_example_build() -> Any:
     return module.build
 
 
+def _adk_installed() -> bool:
+    # find_spec on a dotted name imports the parent first, so it raises rather
+    # than returning None when no `google` namespace package is installed at all.
+    try:
+        return importlib.util.find_spec("google.adk") is not None
+    except ModuleNotFoundError:
+        return False
+
+
 async def test_adk_example_passes_conformance() -> None:
-    if importlib.util.find_spec("google.adk") is None:
+    if not _adk_installed():
         if os.environ.get("DONKEY_CONTRACT_EXTRA") == "adk":
             pytest.fail("google-adk is not installed but DONKEY_CONTRACT_EXTRA=adk")
         pytest.skip("google-adk is not installed (the adk extra)")
