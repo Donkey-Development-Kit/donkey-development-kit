@@ -52,7 +52,7 @@ should be split.
 | --- | --- | --- |
 | Did this change break something? | `ci.yml` (PR-gating jobs, resolving from the committed lock) | Every PR; pushes to `main` and `develop` |
 | Did an upstream release break us? | `nightly-matrix.yml`, plus the fresh-resolve jobs in `ci.yml` (`all-extra-resolves`, `anthropic-stacks`, `adk-stacks`) | Daily 06:00 UTC; every PR for the `ci.yml` jobs |
-| Can the lock move to the newest releases? | `lock-refresh.yml` (opens one bump PR; its CI answers) | After each green nightly on `develop`; manual |
+| Can the lock move to the newest releases? | `lock-refresh.yml` (opens a full bump PR and a smaller auto PR; their CI answers) | After each green nightly on `develop`; manual |
 | Which new framework release breaks which adapter? | `framework-release-watch.yml` (one `framework-release` issue per release ahead of the lock) | Daily 05:30 UTC; manual, optionally for one package or a replay of one past release; a dry run on PRs that change it |
 | Did the live gateway's contract drift? | `live-contract-check.yml` (the `openai-model-routing` proxy only) | Mondays 07:00 UTC |
 | Did a secret get committed? | `secret-scan.yml` (gitleaks over the full history) | Every PR; pushes to `main` and `develop` |
@@ -136,9 +136,12 @@ doesn't fail `tests/unit/test_noxfile.py` on the bump PR (#1206). When any file 
 `python/constraints/` changed, it regenerates the docs that restate the lock
 (`python scripts/generate_docs.py`, which writes the
 [framework version pages](framework-support.md), #1068) and the site's llms
-outputs, force-pushes the result to `bot/lock-refresh` and opens one PR to
-`develop`, or updates the body of the one already open. Merge it once its CI is
-green, unless auto-merge is armed (below). A red bump PR is an upstream
+outputs, force-pushes the result and opens a PR to `develop`, or updates the
+body of the one already open. It does this in two lanes, one matrix leg each
+(#1941, [ADR 0031](adr/0031-lock-refresh-two-lanes.md)): the full refresh on
+`bot/lock-refresh` (the manual lane), and a smaller one on
+`bot/lock-refresh-auto` (the auto lane). Merge the manual PR once its CI is
+green. The auto PR merges itself when auto-merge is armed (below). A red bump PR is an upstream
 change the lock can't take yet: fix the code, or leave the PR open until the
 next refresh replaces it. Never add a ceiling (`§8.4`). The branch belongs to
 the workflow, so don't push to it by hand. A failed run opens or updates one
@@ -159,16 +162,23 @@ lock, and `--allow-newer <package>` lifts it for one package, for a security
 fix. The nightly stays fresh. See
 [`dependency-updates.md`](dependency-updates.md).
 
-**A patch-only refresh merges itself (#1925,
-[ADR 0029](adr/0029-lock-refresh-patch-only-automerge.md)).** After the commit,
-the job runs `python scripts/classify_lock_refresh.py --base HEAD~1 --head HEAD`,
-which exits 0 only when every changed pin is a patch bump, and puts its verdict
-in the PR body. Before the force-push it disarms any auto-merge on the open PR.
-When the classifier approved and the token came from the lock bot app, it then
-arms squash auto-merge pinned to the commit it pushed, so `ci-ok` decides. With
-any other token it arms nothing. The PR can carry a minor or a major, and then
-a maintainer merges it as before. Run the classifier locally on a refresh
-commit to see why it was refused.
+**The auto lane merges itself (#1925, #1941,
+[ADR 0029](adr/0029-lock-refresh-patch-only-automerge.md),
+[ADR 0031](adr/0031-lock-refresh-two-lanes.md)).** The auto leg runs
+`python scripts/compile_constraints.py --auto-lane`, which keeps only the pins
+that are a patch aged 7 days or a stable minor aged 14 days (a `1.x` or later
+release; no added or removed package; never the release toolchain lock) and
+holds every other pin at its committed version. A file it cannot settle stays
+as committed, with a `::notice::`. After the commit, the job runs
+`python scripts/classify_lock_refresh.py --base HEAD~1 --head HEAD --allow-minor`,
+which exits 0 only when every changed pin is a patch or a stable minor, and puts
+its verdict in the PR body. Before the force-push it disarms any auto-merge on
+the open PR. When the classifier approved and the token came from the lock bot
+app, it then arms squash auto-merge pinned to the commit it pushed, so `ci-ok`
+decides. With any other token it arms nothing. The manual leg is never
+classified and never arms a merge. Run the classifier locally on an auto commit
+to see why it was refused. Nothing the auto lane skips is lost: the manual PR
+carries it.
 
 **One-time setup.** A PR opened with the default `github.token` doesn't start
 `pull_request` workflows, so its CI never runs on its own. A maintainer with
@@ -229,7 +239,7 @@ flowchart TD
   age -->|yes| cooling["Issue says cooling down<br/>and names the date the lock refresh takes it"]
   age -->|no| aged["Issue says aged: the lock refresh may take it"]
   cooling --> lock
-  aged --> lock["lock-refresh.yml moves the pin<br/>(ADR 0027 cutoff, ADR 0029 auto-merge)"]
+  aged --> lock["lock-refresh.yml moves the pin<br/>(ADR 0027 cutoff, ADR 0031 two lanes)"]
   lock --> close["The next run closes the issue<br/>with a link to the lock commit"]
   alert -->|"a newer release of the same package"| superseded["The older issue is closed as superseded"]
 ```
@@ -603,8 +613,8 @@ into a `run:` body. In place:
   and 30 day wait for patch and digest, minor and major. It merges patch, minor
   and digest PRs once `ci-ok` passes
   ([ADR 0027](adr/0027-dependency-cooldown-and-bot-automerge.md),
-  [`dependency-updates.md`](dependency-updates.md)). Majors and the lock-refresh
-  PR stay with a maintainer. pip version updates stay off: `lock-refresh.yml`
+  [`dependency-updates.md`](dependency-updates.md)). Majors and the manual
+  lock-refresh PR stay with a maintainer; the auto lane's PR merges itself. pip version updates stay off: `lock-refresh.yml`
   moves the lock (#763, [ADR 0011](adr/0011-nightly-lock-refresh-pr.md)), and the
   floors in `pyproject.toml` are never raised on a schedule (`§8.4`).
 - `ci.yml`'s `renovate-config` job runs Renovate's own validator on

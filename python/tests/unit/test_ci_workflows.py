@@ -145,14 +145,48 @@ def test_lock_refresh_arms_auto_merge_only_with_the_app_and_an_eligible_diff() -
     assert env["GH_TOKEN"].startswith("${{ steps.app-token.outputs.token ||")
     # A personal LOCK_REFRESH_TOKEN never arms a merge: only the app token does.
     assert env["AUTO_MERGE"] == "${{ steps.app-token.outputs.token != '' }}"
-    assert "python scripts/classify_lock_refresh.py --base HEAD~1 --head HEAD" in script
+    assert (
+        "python scripts/classify_lock_refresh.py --base HEAD~1 --head HEAD --allow-minor" in script
+    )
     disarm = script.index("--disable-auto")
     push = script.index("git push --force")
     arm = script.index("--auto --squash --match-head-commit")
     assert disarm < push < arm, "disarm before the push, arm only after it"
-    assert '[ "$status" -eq 0 ] && [ "$AUTO_MERGE" = "true" ]' in script
+    # ADR 0031: only the auto lane arms; the manual lane is never classified or armed.
+    assert '[ "$LANE" = "auto" ] && [ "$status" -eq 0 ] && [ "$AUTO_MERGE" = "true" ]' in script
+    assert script.count("--auto --squash") == 1
     # The classifier's own failure fails the job, so the alert job fires.
     assert '[ "$status" -gt 1 ]' in script
+
+
+def test_lock_refresh_runs_one_matrix_leg_per_lane() -> None:
+    # ADR 0031: the manual lane keeps `bot/lock-refresh`, the auto lane has its own
+    # branch, and one failing leg must not cancel the other.
+    job = _workflow("lock-refresh.yml")["jobs"]["refresh"]
+    assert job["strategy"]["fail-fast"] is False
+    legs = {leg["lane"]: leg for leg in job["strategy"]["matrix"]["include"]}
+    assert {lane: leg["branch"] for lane, leg in legs.items()} == {
+        "manual": "bot/lock-refresh",
+        "auto": "bot/lock-refresh-auto",
+    }
+    assert legs["manual"]["title"] != legs["auto"]["title"]
+    assert job["env"] == {
+        "LANE": "${{ matrix.lane }}",
+        "BRANCH": "${{ matrix.branch }}",
+        "TITLE": "${{ matrix.title }}",
+    }
+
+
+def test_lock_refresh_compiles_the_auto_lane_with_its_own_mode() -> None:
+    compiles = {
+        s["if"]: s["run"]
+        for s in _lock_refresh_steps()
+        if s.get("run", "").startswith("python scripts/compile_constraints.py")
+    }
+    assert compiles == {
+        "matrix.lane == 'manual'": "python scripts/compile_constraints.py",
+        "matrix.lane == 'auto'": "python scripts/compile_constraints.py --auto-lane",
+    }
 
 
 def test_framework_release_watch_alert_is_the_only_job_that_writes_issues() -> None:

@@ -36,8 +36,10 @@ a release works, not that it is safe.
 | Patch, or an Actions digest | 7 days | yes |
 | Minor | 14 days | yes |
 | Major | 30 days | no: a maintainer reviews it |
-| Python lock (one resolve, so one cutoff) | 7 days | only when every changed pin is a patch bump ([ADR 0029](adr/0029-lock-refresh-patch-only-automerge.md)); otherwise a maintainer merges the refresh PR |
-| Framework release (one of the eight extras) | 7 days before it can enter the lock | no: it enters through the lock-refresh PR |
+| Python lock, auto lane (a patch) | 7 days | yes, in its own PR ([ADR 0031](adr/0031-lock-refresh-two-lanes.md)) |
+| Python lock, auto lane (a stable minor, `1.x` or later) | 14 days | yes, in its own PR ([ADR 0031](adr/0031-lock-refresh-two-lanes.md)) |
+| Python lock, manual lane (everything else: a major, a `0.x` minor, a package added or removed, the toolchain lock) | 7 days | no: a maintainer merges the full refresh PR |
+| Framework release (one of the eight extras) | 7 days before the manual lane takes it; a minor waits 14 for the auto lane | a patch or a stable minor through the auto lane; anything else through the manual PR |
 
 A bot merges only when `ci-ok` passes, only by squash, and only into
 `develop`. Nothing here changes `main`, the release process or who may publish.
@@ -59,8 +61,10 @@ flowchart TD
   rgate -->|"no, or a major"| person["A maintainer reviews and merges"]
 
   lock --> cutoff["7-day cutoff on every pin<br/>--allow-newer lifts it for one package"]
-  cutoff --> lpr["bot/lock-refresh PR"]
-  lpr --> lgate{"Every changed pin a patch bump<br/>and ci-ok green?"}
+  cutoff --> mpr["Manual lane: bot/lock-refresh PR<br/>the full refresh"]
+  cutoff --> apr["Auto lane: bot/lock-refresh-auto PR<br/>patches aged 7 d, stable minors aged 14 d"]
+  mpr --> person
+  apr --> lgate{"ci-ok green?"}
   lgate -->|yes| lmerge["Squash auto-merge into develop"]
   lgate -->|no| person
 
@@ -77,7 +81,7 @@ flowchart TD
 | GitHub Actions and `website/` npm | 7, 14 and 30 days by update type, bot merge of patch and minor | `.github/renovate.json5` | In place |
 | `website/` npm install | none in the repository; a contributor passes `--min-release-age=7` per command | [ADR 0028](adr/0028-no-repo-npm-cooldown.md) | Decided |
 | Python lock | 7-day cutoff | `--exclude-newer` in `python/scripts/compile_constraints.py` | In place |
-| Python lock | bot merge of a patch-only refresh | `python/scripts/classify_lock_refresh.py` and the lock bot GitHub App in `lock-refresh.yml` | In place (#1925). The app is configured and its token step runs; the arming path has not yet run on a real eligible diff |
+| Python lock | bot merge of the auto lane's patches and 14-day minors | `compile_constraints.py --auto-lane`, `python/scripts/classify_lock_refresh.py --allow-minor` and the lock bot GitHub App in `lock-refresh.yml` | In place (#1925, #1941). The app is configured and its token step runs; the arming path has not yet run on a real eligible diff |
 | Framework releases | "cooling down" until 7 days old, kept out of the lock | `python/scripts/check_framework_releases.py` | In place |
 | Nightly canary and the fresh-resolve jobs | none, on purpose | [ADR 0007](adr/0007-dependency-policy.md) rule 4 | In place |
 
@@ -125,29 +129,56 @@ flowchart TD
   ci -->|yes| merge["Renovate squash-merges into develop"]
 ```
 
-The lock-refresh PR merges itself on the same `ci-ok` gate, by squash into
-`develop`, only when the lock bot GitHub App opened it and
-`python/scripts/classify_lock_refresh.py` approved its commit
-([ADR 0029](adr/0029-lock-refresh-patch-only-automerge.md)). The classifier
-approves only when every changed pin is a patch bump (`X.Y.Z` to `X.Y.Z+n`).
-It refuses a minor, any `0.x` minor, `0.0.x`, a calendar or two-part version,
-a pre-release, an added or removed package, and any change to the release
-toolchain lock. The PR body lists its reasons. Most refreshes carry at least
-one of these, so most still wait for a maintainer.
+The lock refresh runs in two lanes
+([ADR 0031](adr/0031-lock-refresh-two-lanes.md), which amends
+[ADR 0029](adr/0029-lock-refresh-patch-only-automerge.md)). The **manual lane**
+is the full refresh on `bot/lock-refresh`. It never arms auto-merge, and a
+maintainer merges it. The **auto lane** is on `bot/lock-refresh-auto`. It carries
+only the pins that are safe to merge unread, and merges itself on the same
+`ci-ok` gate, by squash into `develop`, when the lock bot GitHub App opened it
+and `python/scripts/classify_lock_refresh.py --allow-minor` approved its commit.
+
+A pin is eligible for the auto lane when it is:
+
+- a plain stable `X.Y.Z` on both sides, in the same major, with a major of 1 or
+  more (so not a `0.x` minor, `0.0.x`, a calendar or two-part version, or a
+  pre-release);
+- already in the file it moves in, and not in the release toolchain lock;
+- a patch that was released 7 days ago, or a minor that was released 14 days ago.
+
+`compile_constraints.py --auto-lane` enforces the ages: it compiles, holds every
+other pin at its committed version, and recompiles until nothing it moves needs
+a hold. If a file cannot be settled (a package would be added or removed, or the
+holds make it unsolvable), that file stays as committed and the run prints a
+`::notice::`. A package with a major available also stays at its committed
+version in the auto lane, so its patches wait until a maintainer merges the
+major through the manual lane. The classifier is a second look at the commit:
+it has no release dates, so it cannot enforce the ages, and the PR body lists its
+reasons.
 
 ```mermaid
 flowchart TD
-  nightly["Nightly matrix green on develop<br/>or manual dispatch"] --> compile["compile_constraints.py<br/>7-day cutoff, a committed pin younger than it is kept"]
-  compile --> down{"A pin moved backwards?"}
-  down -->|yes| fail["No PR: the run fails and the<br/>lock-refresh-failure issue is opened or updated"]
-  down -->|no| diff{"Did python/constraints/ change?"}
-  diff -->|no| current["The lock is current: nothing to refresh"]
-  diff -->|yes| commit["Regenerate the docs and llms outputs, commit"]
-  commit --> classify["classify_lock_refresh.py<br/>HEAD~1 to HEAD"]
+  nightly["Nightly matrix green on develop<br/>or manual dispatch"] --> legs{"Matrix leg"}
+
+  legs --> mcompile["Manual lane<br/>compile_constraints.py<br/>7-day cutoff, a committed pin younger than it is kept"]
+  legs --> acompile["Auto lane<br/>compile_constraints.py --auto-lane<br/>holds back every pin that is not eligible"]
+
+  mcompile --> mdown{"A pin moved backwards?"}
+  acompile --> adiff
+
+  mdown -->|yes| fail["No PR: the run fails and the<br/>lock-refresh-failure issue is opened or updated"]
+  mdown -->|no| mdiff{"Did python/constraints/ change?"}
+  mdiff -->|no| current["The lock is current: nothing to refresh"]
+  mdiff -->|yes| mpush["Commit, force-push bot/lock-refresh,<br/>open or update the PR"]
+  mpush --> person["A maintainer merges once CI is green"]
+
+  adiff{"Did python/constraints/ change?"} -->|no| current
+  adiff -->|yes| acommit["Regenerate the docs and llms outputs, commit"]
+  acommit --> classify["classify_lock_refresh.py --allow-minor<br/>HEAD~1 to HEAD"]
   classify -->|"exit 2: git error"| fail
-  classify -->|"exit 0 eligible, exit 1 not eligible"| push["Disarm any armed auto-merge, force-push bot/lock-refresh,<br/>open or update the PR with the verdict and its reasons"]
-  push --> arm{"Eligible, and the token<br/>came from the lock bot app?"}
-  arm -->|no| person["A maintainer merges once CI is green"]
+  classify -->|"exit 0 eligible, exit 1 not eligible"| apush["Disarm any armed auto-merge, force-push bot/lock-refresh-auto,<br/>open or update the PR with the verdict and its reasons"]
+  apush --> arm{"Eligible, and the token<br/>came from the lock bot app?"}
+  arm -->|no| person
   arm -->|yes| armed["Arm squash auto-merge,<br/>pinned to the pushed commit"]
   armed --> ci{ci-ok green?}
   ci -->|yes| merged["Squash-merged into develop"]

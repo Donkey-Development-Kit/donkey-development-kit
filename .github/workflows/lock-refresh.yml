@@ -25,15 +25,22 @@
 # the PR step fails and the `alert` job files the tracking issue. See
 # docs/ci.md, "lock-refresh.yml".
 #
-# Auto-merge (#1925, ADR 0029): only with the app token, and only when
-# scripts/classify_lock_refresh.py finds that every changed pin is a patch
-# bump, the job arms squash auto-merge pinned to the commit it pushed, so
-# `ci-ok` stays the gate. Every run disarms first and re-arms only if the new
-# commit still qualifies. A personal token never arms it: the merge would read
-# as that person's.
+# Two lanes (#1941, ADR 0031), one matrix leg each, both rebuilt from `develop`
+# on every run:
+#   manual  `bot/lock-refresh`       the whole refresh, majors included. A
+#                                    maintainer merges it; it never arms.
+#   auto    `bot/lock-refresh-auto`  only the pins safe to merge by themselves
+#                                    (compile_constraints.py --auto-lane): a
+#                                    patch aged 7 days, a stable minor aged 14.
+# Auto-merge (#1925, ADR 0029): only the auto lane, only with the app token, and
+# only when scripts/classify_lock_refresh.py --allow-minor finds every changed
+# pin a patch or a stable minor. The job then arms squash auto-merge pinned to
+# the commit it pushed, so `ci-ok` stays the gate. Every run disarms first and
+# re-arms only if the new commit still qualifies. A personal token never arms
+# it: the merge would read as that person's.
 #
-# `bot/lock-refresh` belongs to this workflow: it is rebuilt from `develop`
-# on every run, so commits pushed to it by hand are overwritten.
+# Both branches belong to this workflow: each is rebuilt from `develop` on every
+# run, so commits pushed to one by hand are overwritten.
 #
 # Alerting (docs/ci.md convention 4): a failed run opens or updates ONE open
 # issue labelled `lock-refresh-failure`, from the `alert` job.
@@ -75,11 +82,24 @@ jobs:
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # One leg per lane. A failed leg must not cancel the other.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: manual
+            branch: bot/lock-refresh
+            title: "chore(deps): refresh the PR CI lock"
+          - lane: auto
+            branch: bot/lock-refresh-auto
+            title: "chore(deps): refresh the PR CI lock (auto lane)"
     permissions:
       contents: write
       pull-requests: write
     env:
-      BRANCH: bot/lock-refresh
+      LANE: ${{ matrix.lane }}
+      BRANCH: ${{ matrix.branch }}
+      TITLE: ${{ matrix.title }}
     steps:
       # The lock bot's identity (ADR 0029). Skipped until a maintainer
       # configures the app; the steps below then fall back as the header says.
@@ -104,7 +124,13 @@ jobs:
       # The refresh tool comes from its own lock (combo "lock").
       - run: python -m pip install --upgrade pip && pip install -c constraints/lock-py3.11.txt uv
       - name: Recompile every constraints file
+        if: matrix.lane == 'manual'
         run: python scripts/compile_constraints.py
+      # The auto lane keeps only the moves that have aged and are safe to merge
+      # unread (ADR 0031); a file it cannot settle stays as committed.
+      - name: Recompile the constraints files the auto lane may move
+        if: matrix.lane == 'auto'
+        run: python scripts/compile_constraints.py --auto-lane
       # The framework version pages restate the adapter-contract pins (#1068),
       # so the bump PR carries them regenerated or its drift test fails. The
       # generator imports the package: install it as the test job does, from
@@ -142,17 +168,23 @@ jobs:
           # tests/unit/test_classify_lock_refresh.py holds this list equal to the
           # files the classifier lets ride along.
           git add constraints README.md ../README.md ../ARCHITECTURE.md ../docs ../website/content ../website/public ../.pre-commit-config.yaml
-          git commit -q -m "chore(deps): refresh the PR CI lock" \
+          git commit -q -m "$TITLE" \
             -m "Recompiled by lock-refresh.yml after a green nightly: ${RUN_URL}"
           head=$(git rev-parse HEAD)
-          # Exit 1 is "not eligible", a normal outcome; 2 is a git error.
-          set +e
-          verdict=$(python scripts/classify_lock_refresh.py --base HEAD~1 --head HEAD)
-          status=$?
-          set -e
-          if [ "$status" -gt 1 ]; then
-            echo "::error::classify_lock_refresh.py failed (exit $status)"
-            exit "$status"
+          if [ "$LANE" = "auto" ]; then
+            # Exit 1 is "not eligible", a normal outcome; 2 is a git error.
+            set +e
+            verdict=$(python scripts/classify_lock_refresh.py --base HEAD~1 --head HEAD --allow-minor)
+            status=$?
+            set -e
+            if [ "$status" -gt 1 ]; then
+              echo "::error::classify_lock_refresh.py failed (exit $status)"
+              exit "$status"
+            fi
+          else
+            # The manual lane is never classified or armed: a maintainer merges it.
+            verdict="**Manual lane.** A maintainer merges this refresh (ADR 0031). The pins that are safe to merge by themselves, a patch that has aged 7 days or a stable minor that has aged 14, also arrive on \`bot/lock-refresh-auto\`."
+            status=1
           fi
           printf '%s\n' "$verdict"
           # Disarm before the force-push, so an earlier approval never carries
@@ -175,17 +207,17 @@ jobs:
             pr="$existing"
           else
             gh pr create --repo "$REPO" --base develop --head "$BRANCH" \
-              --title "chore(deps): refresh the PR CI lock" --body "$body"
+              --title "$TITLE" --body "$body"
             pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --base develop --state open \
               --json number --jq '.[0].number')
           fi
-          if [ "$status" -eq 0 ] && [ "$AUTO_MERGE" = "true" ]; then
+          if [ "$LANE" = "auto" ] && [ "$status" -eq 0 ] && [ "$AUTO_MERGE" = "true" ]; then
             gh pr merge "$pr" --repo "$REPO" --auto --squash --match-head-commit "$head"
-            echo "::notice::Auto-merge armed on #${pr} for ${head}: every changed pin is a patch bump."
-          elif [ "$status" -eq 0 ]; then
+            echo "::notice::Auto-merge armed on #${pr} for ${head}: every changed pin is a patch or a minor bump."
+          elif [ "$LANE" = "auto" ] && [ "$status" -eq 0 ]; then
             echo "::notice::#${pr} qualifies for auto-merge, but the lock bot app is not configured (ADR 0029)."
           else
-            echo "::notice::#${pr} is not eligible for auto-merge; a maintainer merges it."
+            echo "::notice::#${pr} does not auto-merge; a maintainer merges it."
           fi
 
   alert:

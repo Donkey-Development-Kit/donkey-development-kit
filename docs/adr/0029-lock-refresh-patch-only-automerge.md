@@ -2,6 +2,9 @@
 
 - **Status:** Accepted (2026-12-01, with #1925)
 - **Date:** 2026-12-01
+- **Amended by:** [ADR 0031](0031-lock-refresh-two-lanes.md) (2026-12-02, #1941):
+  the refresh runs in two lanes, and the auto lane also takes stable minors that
+  have aged 14 days.
 - **Issue:** #1925 (part of #1900). Amends
   [ADR 0027](0027-dependency-cooldown-and-bot-automerge.md) rule 4 and
   [ADR 0011](0011-nightly-lock-refresh-pr.md) (who merges the refresh PR).
@@ -96,3 +99,14 @@ What holds today:
   extended to the lock bot's own auto-merge, in the private
   `donkey-development-kit-ai-config` repository. An agent still never arms,
   disarms or runs a merge without approval.
+
+## Amendment (2026-12-02, ADR 0031, #1941)
+
+Decision 1's classifier no longer judges the whole refresh. The refresh now runs
+in two lanes. A manual lane, on `bot/lock-refresh`, carries everything and is
+merged by a maintainer. An auto lane, on `bot/lock-refresh-auto`, carries only
+eligible pins and arms auto-merge on `ci-ok`. The classifier gains an
+`--allow-minor` mode for the auto lane, which also approves a stable minor
+(compile age: 14 days; a patch keeps 7). The "Approve minors after 14 days"
+alternative above is taken, per pin, in the auto lane. The arming guard in
+decision 3 and the app token in decision 2 are unchanged.
