@@ -34,14 +34,12 @@ _SOURCE_CELL = re.compile(r"`([\w/]+\.py)` · `([\w.]+)`")
 
 def _is_guard(call: ast.Call) -> bool:
     func = call.func
-    if isinstance(func, ast.Attribute):
-        return (
-            func.attr == "blocked"
-            and isinstance(func.value, ast.Name)
-            and func.value.id == "_verify"
-        )
-    # The hidden CLI command refuses through this helper, which exits 3.
-    return isinstance(func, ast.Name) and func.id == "_exit_blocked"
+    return (
+        isinstance(func, ast.Attribute)
+        and func.attr == "blocked"
+        and isinstance(func.value, ast.Name)
+        and func.value.id == "_verify"
+    )
 
 
 class _Finder(ast.NodeVisitor):
@@ -97,9 +95,8 @@ def _documented() -> Counter[_Site]:
 def test_the_guard_scan_finds_the_guards() -> None:
     # A scan that silently matched nothing would make the drift test vacuous.
     found = _guards_in_source()
-    assert sum(found.values()) >= 15
+    assert sum(found.values()) >= 14
     assert ("registry/exchange.py", "ExchangeRegistry.search") in found
-    assert ("cli/_blocked.py", "status") in found
 
 
 def test_every_guard_in_the_source_is_a_documented_known_gap() -> None:

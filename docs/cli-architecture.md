@@ -70,7 +70,6 @@ Paths below are relative to `python/src/donkey_kit/`.
 | `cli/expose.py`: `_run`, `_expose` | Shared exposure/preflight path; read-only or additive live execution. |
 | `cli/doctor.py`: `doctor`, `_probe_checks` | A real governed LLM probe and evidence-based diagnostic checks. |
 | `cli/mock.py`, `cli/dev.py`, `cli/test.py` | Simulator, A2A local development and pytest front ends; these are not static scanning. |
-| `cli/_blocked.py` | Hidden, verification-blocked `status`; no invented platform calls. |
 
 Async command operations are bridged with `asyncio.run`; the command helpers
 that own a `Runtime` close it in `finally`. Optional framework/server/test
@@ -204,7 +203,7 @@ takes that exit-2 path instead of a traceback. Named exceptions are
 no exit-2 path: write failures and refused destinations or values exit 1 to stderr without a JSON document, and escaping `DonkeyError` is handled by
 `main`. Parser/global-option usage errors may still exit 2 before those command
 bodies run. The precise command contract wins over a proposed global rule.
-Hidden `status` exits 3; `test` forwards pytest's exit status. `_app.main` handles otherwise
+`test` forwards pytest's exit status. `_app.main` handles otherwise
 escaping `DonkeyError` as stderr plus exit 1, not a universal JSON error handler.
 
 The 2026-11-14 review found gaps, not new supported behavior: `init` string

@@ -22,10 +22,9 @@ appends to that file and never rewrites what is there.
 Exchange from CI, and ``verify`` (#1352) checks each published MCP server
 against its live tools. ``expose`` (#226) puts one of them behind an existing
 gateway: its Exchange asset, API Manager instance, policies and deployment;
-``preflight`` (#1279) checks the same read-only. One command is hidden:
-``status`` (BG §2.5) is verification-blocked: it prints a
-"blocked on verification" message and exit 3 rather than fabricating calls
-(§0.3). The refused provisioning control plane
+``preflight`` (#1279) checks the same read-only. The hidden ``status`` command
+was removed (#1962): it only ever exited 3 with "blocked on verification", and
+no reachability read was verified. The refused provisioning control plane
 (``plan``/``apply``/``drift``/``lint``/``generate``/``validate``) was removed.
 
 Needs the ``[cli]`` extra; importing this package without it raises an
@@ -38,6 +37,6 @@ from __future__ import annotations
 # `import typer` raises a bare one. The command modules are then imported for
 # their registration side effect.
 from ._app import app, main  # isort: skip
-from . import _blocked, dev, doctor, expose, init, mock, publish, scaffold, scan, test, verify  # noqa: F401  # isort: skip
+from . import dev, doctor, expose, init, mock, publish, scaffold, scan, test, verify  # noqa: F401  # isort: skip
 
 __all__ = ["app", "main"]

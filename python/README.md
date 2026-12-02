@@ -183,8 +183,7 @@ Everything still gated raises `NotImplementedError("blocked on verification: …
 rather than guessing at an unverified endpoint, header, or class name. That
 currently covers a `Publication`'s descriptor derivation (`preview()`, `export()`),
 the governed-state
-search filters (`search(governed=, environment=, domain=)`) and the hidden
-`donkey status` command. Exchange search and the publication of scanned MCP
+search filters (`search(governed=, environment=, domain=)`). Exchange search and the publication of scanned MCP
 servers and agents (`donkey publish`, `donkey verify`) are verified against a
 live sandbox. MCP tool discovery and every framework's `ToolSet` binding are
 verified through the governed gateway: behind Client ID Enforcement all eight
