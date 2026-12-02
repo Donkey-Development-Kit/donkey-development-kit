@@ -2171,6 +2171,40 @@ async def test_run_scope_cost_override_reflected_in_span(monkeypatch) -> None:
     assert attrs["donkey.cost.project"] == "triage-v2"  # run-added dimension
 
 
+# --- Residency requirement on the span (#239) --------------------------------
+
+
+@pytest.mark.parametrize("residency", ["eu", None])
+async def test_residency_recorded_on_the_async_span(monkeypatch, residency) -> None:
+    # The requirement the config enforced lands as donkey.residency; unset, the
+    # attribute is omitted rather than recorded empty.
+    exporter = _use_tracer(monkeypatch)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={_PROVIDER_HEADER: "openai"}, json=_SUCCESS_BODY)
+
+    cfg = _LLM_CFG.with_overrides(residency=residency, llm_proxy_region=residency)
+    async with DonkeyAsyncClient(cfg, None, transport=httpx.MockTransport(handler)) as client:
+        await client.post("https://proxy/chat", json={"model": "gpt-4o"})
+
+    (span,) = exporter.get_finished_spans()
+    assert dict(span.attributes).get(telemetry.DONKEY_RESIDENCY) == residency
+
+
+def test_residency_recorded_on_the_sync_span(monkeypatch) -> None:
+    exporter = _use_tracer(monkeypatch)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={_PROVIDER_HEADER: "openai"}, json=_SUCCESS_BODY)
+
+    cfg = _LLM_CFG.with_overrides(residency="jp", llm_proxy_region="jp")
+    with _sync_client(handler, cfg) as client:
+        client.post("https://proxy/chat", json={"model": "gpt-4o"})
+
+    (span,) = exporter.get_finished_spans()
+    assert dict(span.attributes)[telemetry.DONKEY_RESIDENCY] == "jp"
+
+
 # --- Content redaction boundary threaded from config (#306, BG §1.6) --------
 # Every governed call — the raw client (donkey.llm.client()) and every adapter —
 # opens its span through this one transport, so a single default-config model

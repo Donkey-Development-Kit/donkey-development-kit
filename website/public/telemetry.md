@@ -26,6 +26,7 @@ donkey.policy.provider      = google-model-armor  # who blocked it (provider-bac
 donkey.policy.categories    = [rai_dangerous]     # why: the provider's flagged categories
 donkey.policy.owasp         = LLM01               # OWASP LLM Top 10 (2025) category, when one fits
 donkey.budget.remaining     = 18450
+donkey.residency            = eu                  # the residency requirement, when one is set
 donkey.correlation_id       = …
 donkey.correlation_id.source = adopted       # adopted | minted, inside donkey.run_from_headers() only
 donkey.cost.team            = support
@@ -63,6 +64,12 @@ category of the policy that refused the call, such as `LLM01` for a prompt
 injection block or `LLM10` for a budget refusal. It is the same value as the
 exception's `.owasp`, and it is omitted on a refusal no category fits. Group
 refusals by it to report blocks by risk category instead of by policy.
+
+`donkey.residency` is the region your [residency requirement](https://docs.donkey-kit.dev/reference/configuration/control-plane.md#residency-requirement)
+names, set on every model-call span while `residency` is configured and omitted
+otherwise. The SDK refuses to send while the configured endpoints don't match
+it, so the attribute records that the configuration was checked. It is not
+evidence of where the gateway or the model provider processed the call.
 
 The three `donkey.usage.*` counts carry the cost-relevant detail tokens the
 semantic conventions have no pinned key for — cached / cache-write prompt tokens
