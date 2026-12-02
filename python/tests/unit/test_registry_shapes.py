@@ -46,10 +46,23 @@ _PUBLICATION = Publication(
 )
 
 _BLOCKED_SURFACES: tuple[tuple[str, Callable[[], object]], ...] = (
-    ("registry.search(governed=)", lambda: _REGISTRY.search(governed=True)),
-    ("registry.warm", lambda: _REGISTRY.warm()),
     ("publication.preview", lambda: _PUBLICATION.preview(object())),
     ("publication.export", _PUBLICATION.export),
+)
+
+
+_DECLINED_SURFACES: tuple[tuple[str, Callable[[], object], str], ...] = (
+    (
+        "registry.search(governed=)",
+        lambda: _REGISTRY.search(governed=True),
+        "donkey.tools.discover",
+    ),
+    (
+        "registry.search(environment=)",
+        lambda: _REGISTRY.search(environment="Production"),
+        "donkey.tools.discover",
+    ),
+    ("registry.warm", lambda: _REGISTRY.warm(), "donkey.tools.warm"),
 )
 
 
@@ -144,3 +157,26 @@ def test_a2d_uuid_identity_is_not_a_maven_ref() -> None:
     server = _load("mcp_servers.list.json")["servers"][0]
     with pytest.raises(ValueError):
         AssetRef.parse(server["id"])  # e.g. "00000000-0000-4000-8000-..."
+
+
+@pytest.mark.parametrize(
+    ("surface", "invoke", "alternative"),
+    _DECLINED_SURFACES,
+    ids=[surface for surface, _, _ in _DECLINED_SURFACES],
+)
+async def test_governed_registry_surfaces_are_declined_in_favour_of_tools(
+    surface: str, invoke: Callable[[], object], alternative: str
+) -> None:
+    """The governed-state join and index stay unbuilt by decision (#1961).
+
+    Their reads are VERIFIED (docs/verified-apis.md §7, #54), so the error must
+    not say "blocked on verification"; it names the supported alternative. To
+    build one, remove its row here and the matching known-gaps row in
+    ``website/content/reference/unsupported-boundary.mdx`` in the same change.
+    """
+    with pytest.raises(NotImplementedError, match=r"^not built, by decision: ") as excinfo:
+        result = invoke()
+        if inspect.isawaitable(result):
+            await result
+    assert alternative in str(excinfo.value)
+    assert "blocked on verification" not in str(excinfo.value)
