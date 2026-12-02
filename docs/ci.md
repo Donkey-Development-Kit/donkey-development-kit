@@ -87,8 +87,8 @@ The jobs, grouped by what they protect:
   mean something with that framework present.
 - **Promises made in the docs.** `benchmark` enforces a fixed latency budget for
   the transport, `classify()`, budget parsing and the span (BG §1.6, #234), against the
-  local simulator, prints the numbers on the job summary, and trends them across runs. `quickstart`, `langgraph-demo` and
-  `openai-agents-demo` run the documented examples against the local simulator. `docs-llms-drift`
+  local simulator, prints the numbers on the job summary, and trends them across runs. `quickstart`, `langgraph-demo`,
+  `openai-agents-demo` and `adk-demo` run the documented examples against the local simulator. `docs-llms-drift`
   regenerates `llms.txt` and fails on any diff. `docs-site` builds the site
   and checks its internal links and anchors (#759). `action-self-test` dry-runs
   the scan-and-publish action from the checkout on Linux, macOS and Windows
