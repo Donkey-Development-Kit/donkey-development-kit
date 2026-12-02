@@ -4,9 +4,9 @@ Status: Offline-verified. Shipped and verified offline; no live gateway round-tr
 
 No adapter returns a wrapper. `donkey.langgraph.chat_model(...)` hands back a
 real `langchain_openai.ChatOpenAI`, so everything your framework can do with a
-model still works and nothing new appears in your stack traces. LangGraph and
-the OpenAI Agents SDK are the deep, conformance-gated adapters; the other six
-are supported at `connection_kwargs()` — the SDK gives you the base URL,
+model still works and nothing new appears in your stack traces. LangGraph, the
+OpenAI Agents SDK and Google ADK are the deep, conformance-gated adapters; the
+other five are supported at `connection_kwargs()` — the SDK gives you the base URL,
 headers and client configuration, and you pass them to the framework's own
 constructor. The
 companion example covers model handles: `resolve()` gives a local capability
@@ -91,7 +91,7 @@ Run context
 ```text
 ════════════════════════════════════════════════════════════════════════════════════════
 Demo 08 — native framework objects
-Two deep adapters, six at connection_kwargs(), and no wrappers anywhere.
+Three deep adapters, five at connection_kwargs(), and no wrappers anywhere.
 ════════════════════════════════════════════════════════════════════════════════════════
 
 Run context
@@ -105,7 +105,7 @@ Run context
     donkey.langgraph.chat_model(…)
   PASS  returned langchain_openai.chat_models.base.ChatOpenAI
 
-  adk              connection_kwargs()
+  adk              deep — conformance-gated
     donkey.adk.model(…)
     not installed: pip install "donkey-kit[adk]"
 
@@ -153,10 +153,10 @@ Run context
   different mode — demo 13. Bringing a framework up to the deep bar is demand-driven and
   happens one at a time, so this is not a stepping stone that everything is queued
   behind — it is the supported surface.
-  LangGraph and the Agents SDK are the adapters held to the conformance bar. LangGraph
-  keeps ChatOpenAI on /chat/completions (use_responses_api=False), the one route every
-  upstream behind an OpenAI-format proxy serves; pass use_responses_api=True to opt into
-  /responses on an OpenAI-routed proxy.
+  LangGraph, the Agents SDK and ADK are the adapters held to the conformance bar.
+  LangGraph keeps ChatOpenAI on /chat/completions (use_responses_api=False), the one
+  route every upstream behind an OpenAI-format proxy serves; pass use_responses_api=True
+  to opt into /responses on an OpenAI-routed proxy.
 
 [3] Agents SDK: connection_kwargs() is one governed client object
 
@@ -192,9 +192,9 @@ What is and is not verified here
   The proxy contract these objects are configured against is live-verified: the base URL
   shape, the credential header pair, the rejection shapes. The adapters themselves are
   held to three bars (docs/verified-apis.md §8):
-  • Conformance-tested against the simulator: the raw client, LangGraph and the OpenAI
-    Agents SDK.
-  • Signature-confirmed offline: every other adapter, ADK's model() included. The SDK's
+  • Conformance-tested against the simulator: the raw client, LangGraph, the OpenAI
+    Agents SDK and ADK's model().
+  • Signature-confirmed offline: every other adapter. The SDK's
     scripts/verify_frameworks.py builds each native object against the installed
     framework; Agent Framework's model= kwarg (not model_id) is confirmed that way
     against 1.19.0.
@@ -220,7 +220,7 @@ depth:
 ```python
 ROSTER = [
     ("langgraph", "chat_model", True, "deep — conformance-gated"),
-    ("adk", "model", True, "connection_kwargs()"),
+    ("adk", "model", True, "deep — conformance-gated"),
     ("strands", "model", True, "connection_kwargs()"),
     ("agent_framework", "chat_client", True, "connection_kwargs() + policy_middleware(); model="),
     ("openai_agents", "model", True, "deep; connection_kwargs() → {openai_client}"),
