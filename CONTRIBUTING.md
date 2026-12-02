@@ -385,8 +385,8 @@ squash-merges your PR and closes the linked issue with the merge SHA.
 [ADR 0027](docs/adr/0027-dependency-cooldown-and-bot-automerge.md) is in effect
 (#1903), a Renovate PR for GitHub Actions or `website/` npm that is a patch,
 minor or digest update merges itself, by squash, after its wait and a green
-`ci-ok`. A major update and the `bot/lock-refresh` PR are merged by a
-maintainer. The rules and the overrides are in
+`ci-ok`. A major update and the `bot/lock-refresh` PR (the manual lane) are merged by a
+maintainer. The `bot/lock-refresh-auto` PR merges itself. The rules and the overrides are in
 [`docs/dependency-updates.md`](docs/dependency-updates.md).
 
 After a PR merges, **close the linked issue explicitly** with the merge SHA —
@@ -815,7 +815,7 @@ build plan has the rationale behind each rule:
   step installs from `constraints/release-py3.11.txt` and builds with
   `--no-isolation` (#763). After each green nightly on `develop`,
   `.github/workflows/lock-refresh.yml` recompiles every file and opens or
-  updates one `chore(deps): refresh the PR CI lock` PR
+  updates a `chore(deps): refresh the PR CI lock` PR (and an `(auto lane)` PR for the pins safe to merge unread)
   ([ADR 0011](docs/adr/0011-nightly-lock-refresh-pr.md),
   [`docs/ci.md`](docs/ci.md#lock-refreshyml-the-lock-bump)). An open
   `framework-release` issue is the other trigger: when

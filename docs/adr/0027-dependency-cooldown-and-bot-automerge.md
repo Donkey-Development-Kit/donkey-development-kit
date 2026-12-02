@@ -6,6 +6,9 @@
 - **Amended by:** [ADR 0029](0029-lock-refresh-patch-only-automerge.md)
   (2026-12-01, #1925): rule 4's lock-refresh clause. A bot merges the refresh
   PR when every changed pin is a patch bump; a maintainer merges the rest.
+- **Amended by:** [ADR 0031](0031-lock-refresh-two-lanes.md) (2026-12-02,
+  #1941): rule 4's lock-refresh clause again. An auto lane merges patches and
+  14-day minors; a manual lane keeps the rest for a maintainer.
 - **Date:** 2026-12-01
 - **Issue:** #1901 (part of #1900). The code that makes it true is #1902 (the
   Python lock and the framework-release watch) and #1903 (Renovate and
@@ -144,3 +147,10 @@ GitHub App is configured and `python/scripts/classify_lock_refresh.py` finds
 that every changed pin in the refresh is a patch bump, the workflow arms squash
 auto-merge on `ci-ok`, as Renovate does. Any other refresh, including one with a
 minor, still waits for a maintainer. The decision above is unchanged.
+
+## Amendment (2026-12-02, ADR 0031, #1941)
+
+Rule 4's lock-refresh clause changes again. The refresh runs in two lanes. The
+auto lane carries only a patch aged 7 days or a stable minor aged 14 days, and
+merges itself on `ci-ok`. The manual lane carries the full refresh and a
+maintainer merges it. The 14-day minor wait is Renovate's, applied per pin.

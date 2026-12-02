@@ -678,3 +678,42 @@ def test_a_release_aging_does_not_count_as_changed_results() -> None:
     ops = _plan([aged], issue)
     assert [op["op"] for op in ops] == ["edit"]  # the body is refreshed; no new comment
     assert "aged: older than 7 days" in ops[0]["body"]
+
+
+# --- the auto lane's date for a minor (ADR 0031) --------------------------------------
+
+
+def _bump(locked: str, latest: str) -> dict[str, str]:
+    watches = [cfr.Watch("crewai", "crewai", "crewai", locked)]
+    projects = {"crewai": _project({locked: [_file("2026-01-01")], latest: [_file("2026-10-15")]})}
+    (entry,) = cfr.find_releases(watches, projects.get, _NOW)
+    return entry
+
+
+def test_a_minor_of_a_stable_release_names_when_the_auto_lane_takes_it() -> None:
+    entry = _bump("1.15.23", "1.16.0")  # uploaded 2026-10-15 12:00
+    assert entry["eligible_at"] == "2026-10-22 12:00 UTC"  # the manual lane, 7 days
+    assert entry["auto_lane_at"] == "2026-10-29 12:00 UTC"  # the auto lane, 14 days
+
+
+@pytest.mark.parametrize(
+    ("locked", "latest"),
+    [("1.15.23", "1.15.27"), ("1.15.23", "2.0.0"), ("0.13.10", "0.14.0")],
+)
+def test_a_patch_a_major_and_a_zero_x_minor_have_no_auto_lane_date(
+    locked: str, latest: str
+) -> None:
+    assert "auto_lane_at" not in _bump(locked, latest)
+
+
+def test_the_issue_row_gives_both_dates_for_a_minor() -> None:
+    body = cfr.render_issue(
+        _result_for(
+            cooling_down="true",
+            eligible_at="2026-10-22 12:00 UTC",
+            auto_lane_at="2026-10-29 12:00 UTC",
+        ),
+        "RUN",
+    )
+    assert "the lock refresh takes it from 2026-10-22 12:00 UTC. A minor: the auto lane" in body
+    assert "takes it from 2026-10-29 12:00 UTC (ADR 0031)" in body

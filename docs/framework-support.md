@@ -64,7 +64,7 @@ install takes each framework's newest release.
 
 A red nightly opens or updates one issue labelled `nightly-failure`.
 After a green nightly on `develop`, `lock-refresh.yml` recompiles the lock
-and opens one PR that moves it, with these pages regenerated
+and opens the PRs that move it, with these pages regenerated
 ([`ci.md`](ci.md#lock-refreshyml-the-lock-bump)).
 
 ## Changing a version

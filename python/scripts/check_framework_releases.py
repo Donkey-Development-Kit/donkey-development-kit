@@ -69,6 +69,10 @@ _LOCK_PYTHON = "3.12"
 #: (ADR 0027). Kept equal to compile_constraints.COOLDOWN_DAYS by a unit test, so
 #: this script does not import the refresh tool.
 COOLDOWN_DAYS = 7
+#: A stable minor reaches the auto lane (``bot/lock-refresh-auto``) only at this age; the
+#: manual lane takes it at ``COOLDOWN_DAYS`` (ADR 0031). Held equal to
+#: compile_constraints.AUTO_MINOR_DAYS by a unit test.
+AUTO_MINOR_DAYS = 14
 _LOCK = re.compile(rf"^adapter-contract-(?P<extra>.+)-py{re.escape(_LOCK_PYTHON)}\.txt$")
 _PIN = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<version>\S+?)\s*(?:#.*)?$")
 # PEP 440's public version grammar, case-insensitive, with its optional separators.
@@ -278,10 +282,30 @@ def cooldown(release: Release, now: datetime) -> tuple[bool, str]:
     return now < eligible, eligible.strftime("%Y-%m-%d %H:%M UTC")
 
 
+def auto_lane_at(watch: Watch, release: Release) -> str:
+    """When the auto lane may take ``release``: set for a minor of a 1.x or later release.
+
+    Any other bump never reaches the auto lane except a patch, which it takes at
+    the same age as the manual lane (ADR 0031), so this is empty for those.
+    """
+    locked = Version.parse(watch.locked)
+    if locked is None or not locked.release or locked.release[0] < 1:
+        return ""
+    if bump_kind(watch.locked, release.version) != "minor":
+        return ""
+    uploaded = datetime.fromisoformat(release.uploaded_at.replace("Z", "+00:00"))
+    return (
+        (uploaded + timedelta(days=AUTO_MINOR_DAYS))
+        .astimezone(timezone.utc)
+        .strftime("%Y-%m-%d %H:%M UTC")
+    )
+
+
 def _entry(
     watch: Watch, project: Mapping[str, Any], release: Release, now: datetime
 ) -> dict[str, str]:
     cooling_down, eligible_at = cooldown(release, now)
+    auto_at = auto_lane_at(watch, release)
     return {
         **asdict(watch),
         "latest": release.version,
@@ -291,6 +315,7 @@ def _entry(
         "compare_url": compare_url(project, watch.locked, release.version),
         "cooling_down": "true" if cooling_down else "false",
         "eligible_at": eligible_at,
+        **({"auto_lane_at": auto_at} if auto_at else {}),
     }
 
 
@@ -433,6 +458,11 @@ def _cooldown_rows(release: Mapping[str, str]) -> list[str]:
         text = f"cooling down: the lock refresh takes it from {release['eligible_at']}"
     else:
         text = f"aged: older than {COOLDOWN_DAYS} days, so the lock refresh may take it"
+    if release.get("auto_lane_at"):
+        text += (
+            f". A minor: the auto lane, which merges itself, takes it from "
+            f"{release['auto_lane_at']} (ADR 0031)"
+        )
     return [f"| Cooldown | {text} |"]
 
 

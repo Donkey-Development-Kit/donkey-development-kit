@@ -204,3 +204,73 @@ def test_the_cli_reads_the_commit_from_git_and_exits_by_verdict(
     assert clr.main(["--base", "HEAD~1", "--head", "HEAD"]) == 1
     assert "a major bump" in capsys.readouterr().out
     assert clr.main(["--base", "no-such-rev"]) == 2
+
+
+# --- the auto lane's minor rule (ADR 0031, #1941) ------------------------------------
+
+
+def _minors(old: str, new: str) -> clr.Verdict:
+    return clr.classify([_LOCK], {_LOCK: _file(old)}, {_LOCK: _file(new)}, allow_minor=True)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"), [("1.2.3", "1.3.0"), ("1.2.3", "1.9.7"), ("2.0.0", "2.1.0"), ("1.2.3", "1.2.4")]
+)
+def test_allow_minor_approves_a_stable_minor_and_a_patch(old: str, new: str) -> None:
+    verdict = _minors(f"pkg=={old}", f"pkg=={new}")
+    assert verdict.eligible, verdict.reasons
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "why"),
+    [
+        ("1.2.3", "2.0.0", "a major bump"),
+        ("1.2.3", "2.1.0", "a major bump"),
+        ("0.13.10", "0.14.0", "a 0.x minor bump"),
+        ("0.0.3", "0.1.0", "a 0.0.x release"),
+        ("2026.10.5", "2026.11.1", "a calendar version"),
+        ("1.3.0", "1.2.9", "a downgrade"),
+        ("1.2.3", "1.3.0rc1", "not a plain X.Y.Z release"),
+        ("1.2", "1.3", "not a plain X.Y.Z release"),
+    ],
+)
+def test_allow_minor_still_refuses_everything_else(old: str, new: str, why: str) -> None:
+    verdict = _minors(f"pkg=={old}", f"pkg=={new}")
+    assert not verdict.eligible
+    assert why in verdict.reasons[0]
+
+
+def test_a_minor_is_refused_unless_the_auto_lane_asks_for_it() -> None:
+    assert not _one("pkg==1.2.3", "pkg==1.3.0").eligible
+    assert _minors("pkg==1.2.3", "pkg==1.3.0").eligible
+
+
+def test_allow_minor_keeps_the_structural_refusals() -> None:
+    added = clr.classify(
+        [_LOCK],
+        {_LOCK: _file("a==1.0.0")},
+        {_LOCK: _file("a==1.1.0", "new==1.0.0")},
+        allow_minor=True,
+    )
+    toolchain = path = "python/constraints/release-py3.11.txt"
+    released = clr.classify(
+        [path], {path: _file("uv==1.0.0")}, {path: _file("uv==1.1.0")}, allow_minor=True
+    )
+    assert not added.eligible
+    assert not released.eligible and "release toolchain" in released.reasons[0]
+    assert toolchain == path
+
+
+def test_bump_kind_names_what_the_auto_lane_may_take() -> None:
+    assert clr.bump_kind("1.2.3", "1.2.4") == "patch"
+    assert clr.bump_kind("1.2.3", "1.3.0") == "minor"
+    assert clr.bump_kind("0.1.3", "0.2.0") is None
+    assert clr.bump_kind("1.2.3", "2.0.0") is None
+    assert clr.bump_kind("1.2.3", "1.2.3") is None
+
+
+def test_the_verdict_text_names_the_lane_s_rule() -> None:
+    patch_only = clr.render(_one("a==1.0.0", "a==1.0.1"))
+    with_minor = clr.render(_minors("a==1.0.0", "a==1.1.0"), allow_minor=True)
+    assert "a patch bump" in patch_only
+    assert "a patch or a minor bump" in with_minor

@@ -65,6 +65,17 @@ would move a committed pin backwards (a pin taken before this rule, or by
 package. `--allow-newer <package>` (repeatable) lifts the cutoff for one
 package, to take a security fix early: read its release notes first.
 
+The auto lane (ADR 0031, #1941): `--auto-lane` writes only the moves that are safe to
+merge by themselves. A pin may move when both versions are plain stable `X.Y.Z`, the
+major is unchanged and 1 or more (below the calendar threshold), the package is already
+in the file, and the new release has aged: 7 days for a patch, 14 for a minor. Every
+other move is held back, each with the `--exclude-newer-package` time that keeps its
+committed pin, and the file is recompiled until nothing it moves needs holding. A file
+that adds or removes a package, does not resolve, or does not settle in a few rounds
+stays as committed, and so do the tool-only locks (`release`, `lock`). Nothing is
+written when no file moves. The full refresh (no flag) is the manual lane and is
+unchanged.
+
 `--check` recompiles every combo and diffs against the committed file. The
 cutoff moves with the clock, so a `--check` result is only good for the day. Because
 each combo is compiled on its own (never merged), a successful `--check` run
@@ -80,13 +91,14 @@ import re
 import subprocess
 import sys
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from check_new_dependencies import Fetch, canonicalize, fetch_project
+from classify_lock_refresh import RELEASE_TOOLCHAIN, bump_kind
 
 _PYTHON_ROOT = Path(__file__).resolve().parents[1]
 _CONSTRAINTS_DIR = _PYTHON_ROOT / "constraints"
@@ -102,6 +114,11 @@ _RUFF_REV = re.compile(
 _IMPORT_LINTER_DEP = re.compile(r"(?<![\w-])(import-linter==)[^\s,\]]+")
 #: A release must be this old before a refresh may take it (ADR 0027 rule 5).
 COOLDOWN_DAYS = 7
+#: The auto lane takes a patch after the lock's cutoff and a minor after this (ADR 0031).
+AUTO_PATCH_DAYS = COOLDOWN_DAYS
+AUTO_MINOR_DAYS = 14
+#: How many times the auto lane recompiles a file with new holds before it gives up.
+_AUTO_ROUNDS = 6
 
 
 @dataclass(frozen=True)
@@ -459,6 +476,94 @@ def held_back(
     return held
 
 
+@dataclass
+class _AutoVerdict:
+    """What the auto lane found in one compiled file: pins to hold, or why it cannot settle."""
+
+    holds: dict[str, datetime]
+    blockers: list[str]
+
+
+def _auto_moves(
+    existing: str,
+    content: str,
+    now: datetime,
+    uploaded: Callable[[str, str], datetime | None],
+) -> _AutoVerdict:
+    """Check every pin ``content`` moves against the auto lane's rule (ADR 0031).
+
+    A move that is not a patch or a stable minor, or whose new release has not
+    aged, is held at the committed pin, so a later resolve takes nothing newer of
+    that package. An aged-out minor is held at the 14-day mark when that is later
+    than the committed pin, so the patches and minors that did age still arrive.
+    A package added or removed has no pin to hold and blocks the file.
+    """
+    old, new = _pins(existing), _pins(content)
+    blockers = [f"{name} was removed" for name in sorted(old.keys() - new.keys())]
+    blockers += [f"{name} {new[name]} was added" for name in sorted(new.keys() - old.keys())]
+    holds: dict[str, datetime] = {}
+    for name in sorted(old.keys() & new.keys()):
+        if old[name] == new[name]:
+            continue
+        kind = bump_kind(old[name], new[name])
+        days = {"patch": AUTO_PATCH_DAYS, "minor": AUTO_MINOR_DAYS}.get(kind or "")
+        released = uploaded(name, new[name]) if days is not None else None
+        if days is not None and released is not None and released <= now - timedelta(days=days):
+            continue
+        kept = uploaded(name, old[name])
+        if kept is None:
+            blockers.append(f"{name} {old[name]}: no upload time to hold it at")
+            continue
+        hold = kept + timedelta(seconds=1)
+        if kind is not None:
+            hold = max(hold, (now - timedelta(days=AUTO_MINOR_DAYS)).replace(microsecond=0))
+        holds[name] = hold
+    return _AutoVerdict(holds, blockers)
+
+
+def auto_lane_content(
+    combo: Combo,
+    python_version: str,
+    scratch: Path,
+    existing: str,
+    now: datetime,
+    fetch: Fetch,
+    uploads: dict[tuple[str, str], datetime | None],
+) -> tuple[str | None, str]:
+    """Compile ``combo`` for the auto lane: ``(content, "")``, or ``(None, why)`` to keep the file.
+
+    ``uploads`` caches each ``(package, version)``'s upload time across files, so
+    PyPI is asked once per release.
+    """
+
+    def uploaded(name: str, version: str) -> datetime | None:
+        key = (name, version)
+        if key not in uploads:
+            project = fetch(name)
+            uploads[key] = _uploaded_at(project, version) if project else None
+        return uploads[key]
+
+    cutoff = cooldown_cutoff(now)
+    holds: dict[str, datetime] = {}
+    for _ in range(_AUTO_ROUNDS):
+        try:
+            content = _compile_one(combo, python_version, scratch, cutoff, holds)
+        except subprocess.CalledProcessError:
+            return None, "does not resolve with its holds"
+        verdict = _auto_moves(existing, content, now, uploaded)
+        if verdict.blockers:
+            return None, "; ".join(verdict.blockers[:3])
+        if not verdict.holds:
+            return content, ""
+        tighter = {
+            name: min(until, holds.get(name, until)) for name, until in verdict.holds.items()
+        }
+        if all(holds.get(name) == until for name, until in tighter.items()):
+            return None, "does not settle: " + ", ".join(sorted(tighter)[:3])
+        holds = {**holds, **tighter}
+    return None, f"does not settle in {_AUTO_ROUNDS} rounds"
+
+
 _SHOWN_PER_LOCK = 6
 
 
@@ -514,6 +619,26 @@ def sync_pre_commit_pins(config_text: str, lint_lock_text: str) -> str:
     return synced
 
 
+def _auto_lane_file(
+    combo: Combo,
+    python_version: str,
+    target: Path,
+    scratch: Path,
+    now: datetime,
+    fetch: Fetch,
+    uploads: dict[tuple[str, str], datetime | None],
+) -> str:
+    """The text the auto lane writes to ``target``: its settled compile, or what is committed."""
+    existing = target.read_text(encoding="utf-8")
+    if f"python/constraints/{target.name}" in RELEASE_TOOLCHAIN:
+        return existing  # the release toolchain lock never moves in the auto lane (ADR 0011)
+    content, why = auto_lane_content(combo, python_version, scratch, existing, now, fetch, uploads)
+    if content is None:
+        print(f"::notice::{target.name}: kept as committed in the auto lane: {why}")
+        return existing
+    return content
+
+
 def main(argv: list[str], *, now: datetime | None = None, fetch: Fetch | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -536,7 +661,17 @@ def main(argv: list[str], *, now: datetime | None = None, fetch: Fetch | None = 
         help=f"take PACKAGE's newest release even if it is under {COOLDOWN_DAYS} days old "
         "(repeatable); for a security fix, after reading the release notes",
     )
+    parser.add_argument(
+        "--auto-lane",
+        action="store_true",
+        help="write only the pins safe to merge by themselves (ADR 0031): a patch aged "
+        f"{AUTO_PATCH_DAYS} days or a stable minor aged {AUTO_MINOR_DAYS} days",
+    )
     args = parser.parse_args(argv)
+    if args.auto_lane and (args.check or args.allow_newer or args.allow_downgrade):
+        parser.error(
+            "--auto-lane cannot be combined with --check, --allow-newer or --allow-downgrade"
+        )
     allowed = {re.sub(r"[-_.]+", "-", name).lower() for name in args.allow_downgrade}
     now = now or datetime.now(timezone.utc)
     fetch = fetch or fetch_project
@@ -546,6 +681,7 @@ def main(argv: list[str], *, now: datetime | None = None, fetch: Fetch | None = 
     _CONSTRAINTS_DIR.mkdir(exist_ok=True)
     compiled: list[tuple[Path, str]] = []
     lint_lock_text = ""
+    uploads: dict[tuple[str, str], datetime | None] = {}
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
         for combo in _COMBOS:
@@ -554,6 +690,16 @@ def main(argv: list[str], *, now: datetime | None = None, fetch: Fetch | None = 
                 # Always compile to a scratch file, never straight to the
                 # committed path — a --check run must not mutate it.
                 scratch = tmp_dir / combo.file_name(python_version)
+                if args.auto_lane:
+                    if not target.is_file():
+                        continue  # a new lock file is the manual lane's to add
+                    kept = _auto_lane_file(
+                        combo, python_version, target, scratch, now, fetch, uploads
+                    )
+                    if target == _LINT_LOCK:
+                        lint_lock_text = kept
+                    compiled.append((target, kept))
+                    continue
                 content = _compile_one(combo, python_version, scratch, cutoff, newer)
                 existing = target.read_text(encoding="utf-8") if target.is_file() else ""
                 downgrades = [d for d in find_downgrades(existing, content) if d[0] not in allowed]

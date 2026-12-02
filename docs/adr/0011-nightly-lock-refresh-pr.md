@@ -10,6 +10,8 @@
 - **Amended by:** [ADR 0029](0029-lock-refresh-patch-only-automerge.md)
   (2026-12-01, #1925): a GitHub App opens the refresh PR and arms auto-merge
   when every changed pin is a patch bump.
+- **Amended by:** [ADR 0031](0031-lock-refresh-two-lanes.md) (2026-12-02,
+  #1941): the refresh opens two PRs, one per lane.
 
 ## Context
 
@@ -92,3 +94,10 @@
 The refresh PR can be opened by a GitHub App instead of a personal token, and
 when every changed pin is a patch bump the workflow arms squash auto-merge on
 `ci-ok`. A refresh with anything larger is merged by a maintainer, as before.
+
+## Amendment (2026-12-02, ADR 0031, #1941)
+
+The nightly refresh now opens up to two PRs: the full refresh on
+`bot/lock-refresh`, which a maintainer merges, and a smaller one on
+`bot/lock-refresh-auto` that carries only the pins safe to merge unread. Rule 3
+holds: the auto lane never touches the release toolchain lock.

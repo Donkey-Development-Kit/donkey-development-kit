@@ -1,13 +1,17 @@
-"""Decide whether a lock-refresh commit may merge itself (#1925, ADR 0029).
+"""Decide whether a lock-refresh commit may merge itself (#1925, ADR 0029, ADR 0031).
 
 ``.github/workflows/lock-refresh.yml`` recompiles every file in
-``python/constraints/`` and commits the result on ``bot/lock-refresh``. One
-resolve can move many pins at once, majors included, so by default a maintainer
-merges that PR (ADR 0027 rule 4). ADR 0029 lets a bot arm auto-merge on it only
-when this script approves the commit. It approves only when every changed pin is
-a patch bump:
+``python/constraints/`` and commits the result on two branches. The manual lane
+(``bot/lock-refresh``) carries the whole refresh, majors included, and a
+maintainer merges it (ADR 0027 rule 4). The auto lane (``bot/lock-refresh-auto``)
+carries only the pins that are safe to merge by themselves, and a bot arms
+auto-merge on it only when this script approves the commit (ADR 0029, ADR 0031).
+It approves only when every changed pin is a patch bump, or with ``--allow-minor``
+(the auto lane) a patch or a stable minor bump:
 
 * both versions are plain ``X.Y.Z`` with the same ``X.Y`` and a higher ``Z``;
+* with ``--allow-minor``, a plain ``X.Y.Z`` with the same ``X``, ``X`` of 1 or
+  more, and a higher ``Y``;
 * ``X.Y`` is not ``0.0``, where every release may break;
 * ``X`` is under 1000, since a calendar version (``2026.11.20``) says nothing
   about compatibility;
@@ -19,10 +23,12 @@ a patch bump:
   regenerates from it;
 * at least one pin moved.
 
-A ``0.x`` minor is therefore never approved, which is the convention for a
-breaking change before 1.0. A diff that does not parse is not approved.
+A ``0.x`` minor is never approved, which is the convention for a breaking change
+before 1.0. A diff that does not parse is not approved. The age a release must
+have reached (7 days for a patch, 14 for a minor) is not checked here: this script
+reads git only, and ``compile_constraints.py --auto-lane`` enforces it.
 
-    python scripts/classify_lock_refresh.py [--base HEAD~1] [--head HEAD]
+    python scripts/classify_lock_refresh.py [--base HEAD~1] [--head HEAD] [--allow-minor]
 
 Exit 0 when the commit is eligible, 1 when it is not (each reason is printed), 2
 on a git error. Paths are taken from the repository root, so the working
@@ -100,6 +106,25 @@ def is_patch_bump(old: str, new: str) -> bool:
     return new_patch > patch
 
 
+def is_minor_bump(old: str, new: str) -> bool:
+    """True when ``old`` to ``new`` raises the minor number of a stable 1.x or later release."""
+    before, after = _RELEASE.match(old), _RELEASE.match(new)
+    if not before or not after:
+        return False
+    major, minor, _patch = (int(part) for part in before.groups())
+    new_major, new_minor, _new_patch = (int(part) for part in after.groups())
+    return major == new_major and 1 <= major < _CALENDAR_MAJOR and new_minor > minor
+
+
+def bump_kind(old: str, new: str) -> str | None:
+    """``patch`` or ``minor`` when the auto lane may take ``old`` to ``new``, else ``None``."""
+    if is_patch_bump(old, new):
+        return "patch"
+    if is_minor_bump(old, new):
+        return "minor"
+    return None
+
+
 def _why_not_patch(old: str, new: str) -> str:
     before, after = _RELEASE.match(old), _RELEASE.match(new)
     if not before or not after:
@@ -127,6 +152,8 @@ def classify(
     changed: list[str],
     before: Mapping[str, str | None],
     after: Mapping[str, str | None],
+    *,
+    allow_minor: bool = False,
 ) -> Verdict:
     """Classify one lock-refresh diff.
 
@@ -134,6 +161,7 @@ def classify(
         changed: every path the commit changed, from the repository root.
         before: each changed constraints file's text at the base, or None if absent.
         after: the same at the head.
+        allow_minor: also approve a stable minor bump (the auto lane, ADR 0031).
     """
     reasons: list[str] = []
     # (package, old, new) -> files, so a pin repeated across files is one line.
@@ -168,7 +196,7 @@ def classify(
         where = f"{len(files)} file{'s' if len(files) != 1 else ''}"
         line = f"{name} {old} → {new} ({where})"
         bumps.append(line)
-        if not is_patch_bump(old, new):
+        if not (is_patch_bump(old, new) or (allow_minor and is_minor_bump(old, new))):
             reasons.append(f"{line}: {_why_not_patch(old, new)}")
     if not moved and not reasons:
         reasons.append("no pin moved")
@@ -190,21 +218,22 @@ def _show(rev: str, path: str) -> str | None:
     return _git("show", f"{rev}:{path}")
 
 
-def classify_revisions(base: str, head: str) -> Verdict:
+def classify_revisions(base: str, head: str, *, allow_minor: bool = False) -> Verdict:
     """Classify the commit range ``base..head`` of the current repository."""
     changed = [p for p in _git("diff", "--name-only", base, head, "--").splitlines() if p]
     lock_files = [p for p in changed if p.startswith(CONSTRAINTS_DIR)]
     before = {path: _show(base, path) for path in lock_files}
     after = {path: _show(head, path) for path in lock_files}
-    return classify(changed, before, after)
+    return classify(changed, before, after, allow_minor=allow_minor)
 
 
-def render(verdict: Verdict) -> str:
+def render(verdict: Verdict, *, allow_minor: bool = False) -> str:
     """The verdict as the Markdown the workflow puts in the PR body."""
+    kinds = "a patch or a minor bump" if allow_minor else "a patch bump"
     lines = [
-        "**Auto-merge: eligible.** Every changed pin is a patch bump (ADR 0029)."
+        f"**Auto-merge: eligible.** Every changed pin is {kinds} (ADR 0029, ADR 0031)."
         if verdict.eligible
-        else "**Auto-merge: not eligible.** A maintainer merges this refresh (ADR 0029):"
+        else "**Auto-merge: not eligible.** A maintainer merges this refresh (ADR 0029, ADR 0031):"
     ]
     lines += [f"- {reason}" for reason in verdict.reasons]
     if verdict.bumps:
@@ -218,13 +247,18 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", default="HEAD~1", help="the commit before the refresh")
     parser.add_argument("--head", default="HEAD", help="the refresh commit")
+    parser.add_argument(
+        "--allow-minor",
+        action="store_true",
+        help="also approve a stable minor bump: the auto lane's rule (ADR 0031)",
+    )
     args = parser.parse_args(argv)
     try:
-        verdict = classify_revisions(args.base, args.head)
+        verdict = classify_revisions(args.base, args.head, allow_minor=args.allow_minor)
     except subprocess.CalledProcessError as exc:
         print(f"git failed: {exc.stderr or exc}", file=sys.stderr)
         return 2
-    print(render(verdict))
+    print(render(verdict, allow_minor=args.allow_minor))
     return 0 if verdict.eligible else 1
 
 
