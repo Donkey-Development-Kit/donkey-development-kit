@@ -7,7 +7,8 @@ Status: Live. Shipped, and verified against a real governed gateway.
 The publication types are in `donkey_kit.experimental`, not `donkey_kit`, until
 descriptor derivation (`preview()` and `export()`) is verified. They may change
 in any release until then. [`verify()`](#verifying-at-runtime-verify) works
-today; `preview()` and `export()` raise `NotImplementedError`.
+today; `preview()` and `export()` raise `NotImplementedError`. Every such
+refusal is listed in the [known gaps](https://docs.donkey-kit.dev/reference/unsupported-boundary.md#known-gaps).
 
 ```python
 from donkey_kit.experimental import Contact, Publication, PublicationAssetType
@@ -166,7 +167,7 @@ By default each difference is logged at `WARNING` and returned, so a drifted
 catalog is loud without taking down production traffic. With
 `raise_on_drift=True` it raises `PublicationDrift`, whose message
 lists every difference. `API` publications are not verified and raise
-`NotImplementedError`.
+`NotImplementedError` (a [known gap](https://docs.donkey-kit.dev/reference/unsupported-boundary.md#known-gaps)).
 
 [`donkey verify`](https://docs.donkey-kit.dev/cli/ship.md#donkey-verify) runs the same check from CI, for every MCP
 server and `a2a_v1` agent in the repository.
