@@ -1,8 +1,11 @@
 # Code owners for the paths where a bad change reaches users or the release
 # identity without touching SDK behaviour a reviewer would notice (#757).
 # GitHub requests a review from these owners on any PR that changes a matching
-# path; with "Require review from Code Owners" on in the develop and main
-# branch rules, their approval is required to merge.
+# path. That is a request, not a gate: the develop and main branch rules leave
+# "Require review from Code Owners" off, with no required approvals, so that
+# the dependency bots can merge their own PRs once `ci-ok` passes (ADR 0027).
+# Turning it on would stop Renovate's Actions PRs, which touch .github/, from
+# merging themselves.
 #
 # The last matching pattern wins, so keep the specific paths below the general
 # ones. Every owner must have write access to the repository, or GitHub
