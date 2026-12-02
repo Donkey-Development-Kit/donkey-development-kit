@@ -149,6 +149,8 @@ is the verified surface, and everything after is the framework's own runtime.
   the first deep adapter.
 - [Support triage with the OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md)
   — the same job on the second.
+- [Support triage with Strands Agents](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md) — the
+  same job on the fourth.
 - [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) — `model()`, `gemini()` and the manual
   equivalent.
 - [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands

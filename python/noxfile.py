@@ -159,6 +159,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,adk,local,otel]" --group dev '
         "-c constraints/adk-demo-py3.11.txt"
     ),
+    "strands-demo": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,strands,local,otel]" --group dev '
+        "-c constraints/strands-demo-py3.11.txt"
+    ),
     "docs-llms-drift": None,
     "docs-site": None,
     "renovate-config": None,
@@ -623,6 +628,26 @@ def adk_demo(session: nox.Session) -> None:
             "-q",
             "--donkey-conformance",
             "--donkey-agent=examples.adk.main:build",
+            f"--donkey-mode={mode}",
+        )
+
+
+@nox.session(name="strands-demo", python="3.11")
+def strands_demo(session: nox.Session) -> None:
+    """The fourth deep adapter's Scenario A, then through conformance in both modes
+    (#1960, BG §1.8)."""
+    _install(session, "strands-demo")
+    # No mypy step: strands.* is follow_imports = "skip", so typecheck-and-lint
+    # already covers examples.strands (unlike langgraph-demo, #721).
+    _bounded(session, 120, "-m", "examples.strands.main")
+    for mode in ("in-process", "server"):
+        session.run(
+            "python",
+            "-m",
+            "pytest",
+            "-q",
+            "--donkey-conformance",
+            "--donkey-agent=examples.strands.main:build",
             f"--donkey-mode={mode}",
         )
 

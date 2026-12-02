@@ -11,7 +11,9 @@ passes straight through to its underlying OpenAI client.
 - A native `strands.models.openai.OpenAIModel`.
 - Full header **and** transport injection through `client_args` — per-run
   correlation IDs and `donkey.last_call` work, as with LangGraph.
-- Supported at `connection_kwargs()`.
+- Strands Agents is a conformance-tested adapter, the fourth after LangGraph,
+  the OpenAI Agents SDK and Google ADK; see
+  [Support triage with Strands Agents](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md).
 
 ## Install
 
@@ -103,6 +105,27 @@ llm = OpenAIModel(
 Everything the SDK injects lives inside the single `client_args` dict that
 Strands forwards to its internal OpenAI client.
 
+## Streaming
+
+The governed model sends every request with `stream=False` (#830). A proxy that
+routes to a Gemini upstream answers a streamed `/chat/completions` request with
+one whole `chat.completion` and no chunk deltas, and Strands' streaming parser
+fails on it on every turn. With `stream=False`, Strands' `OpenAIModel` makes one
+non-streamed call and turns the response into its own stream events, so
+`Agent.invoke_async`, `Agent.stream_async` and callback handlers all keep
+working. The model's text arrives in one piece per turn instead of token by
+token.
+
+To stream token by token, pass `stream=True` on a route whose upstream sends
+chunk deltas (an OpenAI-routed proxy, for example):
+
+```python
+llm = donkey.strands.model("gpt-4o", stream=True)
+```
+
+See [Streaming chat completions to a Gemini upstream](https://docs.donkey-kit.dev/reference/unsupported-boundary.md)
+for the gateway behaviour.
+
 ## Notes
 
 - **A budget refusal is sent once.** A Strands `Agent` retries a throttled
@@ -171,10 +194,15 @@ Strands forwards to its internal OpenAI client.
   `http_client` it gets is a no-op, so the SDK's shared client survives every
   call. On `openai` 3.x that client is an `httpx2` bridge onto the shared
   client, and on earlier releases a view of it. Only `donkey.aclose()` ends the connection pool.
-- **Streaming is off by default.** The governed model sets `stream=False`. A
-  proxy routing to a Gemini upstream answers a streamed request with one whole
-  `chat.completion` and no chunk deltas, and Strands fails on it. Pass
-  `donkey.strands.model("gpt-4o", stream=True)` on routes that stream.
+- **Streaming is off by default.** See [Streaming](#streaming).
+- **Strands is held to the conformance bar.** CI runs the SDK's `build()` for
+  Strands through the customer-facing conformance plugin on every pull request,
+  and the nightly matrix reruns it against the newest `strands-agents`. Three
+  asserted exemptions remain, all on the MCP `ToolSet.strands()` binding; the
+  README's
+  [exemptions table](https://github.com/Donkey-Development-Kit/donkey-development-kit#conformance-exemptions)
+  gives each reason. To grade your own agent the same way, see
+  [Testing & conformance](https://docs.donkey-kit.dev/testing.md).
 
 See the [error taxonomy](https://docs.donkey-kit.dev/errors.md) for how proxy rejections surface as typed
 exceptions, and the [verification ledger](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/docs/verified-apis.md) for

@@ -4,7 +4,7 @@
 #
 #   `matrix`         — catches upstream framework churn for the
 #                       CONFORMANCE-TESTED adapters (today: LangGraph, the
-#                       OpenAI Agents SDK and Google ADK).
+#                       OpenAI Agents SDK, Google ADK and Strands Agents).
 #   `framework-legs`  — catches upstream churn for EVERY ADAPTERS entry via a
 #                       fresh, unconstrained resolve (#748; see that job's own
 #                       comment for why it exists alongside ci.yml's
@@ -18,10 +18,11 @@
 #   `pip-audit`       — known vulnerabilities in a fresh base / `[all]` resolve
 #                       (#757).
 #
-# `matrix` scope (#197): the roster is "three deep, five shallow" — LangGraph,
-# the OpenAI Agents SDK (#223) and Google ADK (#1959) are conformance-tested, so
-# they are the only frameworks in `matrix` (which re-verifies §8 class/kwarg
-# signatures against the newest upstream release). The other five are supported at
+# `matrix` scope (#197): the roster is "four deep, four shallow" — LangGraph,
+# the OpenAI Agents SDK (#223), Google ADK (#1959) and Strands Agents (#1960)
+# are conformance-tested, so they are the only frameworks in `matrix` (which
+# re-verifies §8 class/kwarg signatures against the newest upstream release).
+# The other four are supported at
 # connection_kwargs() only; their
 # governed-kwargs shape is guarded by the blocking unit suite
 # (tests/unit/test_adapter_ergonomics.py) and, since #748, by their own
@@ -124,14 +125,14 @@ jobs:
       fail-fast: false
       matrix:
         # The conformance-tested roster (BG §1.8, #197): LangGraph, the OpenAI
-        # Agents SDK (#223) and Google ADK (#1959). Every key MUST have a matching pyproject extra AND an
+        # Agents SDK (#223), Google ADK (#1959) and Strands Agents (#1960). Every key MUST have a matching pyproject extra AND an
         # examples/<key>/main.py; the "reject unwired framework" guard step below
         # fails fast (with a clear message) if a stray key is added, so the list
         # can't silently drift into permanently-red jobs again (#140). To promote another framework to deep
         # support (#244), add its key here AND flip conformance_tested=True in
         # the ADAPTERS registry. `extra` is listed with `framework` because the
         # two differ for openai_agents (pip extra `openai-agents`), as in
-        # framework-legs below. The other five frameworks are supported at
+        # framework-legs below. The other four frameworks are supported at
         # connection_kwargs() only, guarded by the blocking unit suite, and already
         # get a real install + real import/build on every PR via ci.yml (#748) —
         # they are absent from this nightly matrix because it checks something they
@@ -145,6 +146,8 @@ jobs:
             extra: openai-agents
           - framework: adk
             extra: adk
+          - framework: strands
+            extra: strands
     name: verify (${{ matrix.framework }})
     env:
       # Bind the matrix values to env vars so they are never interpolated into a

@@ -108,6 +108,8 @@ is the framework's own runtime.
   — the same job on the second deep adapter, through `Runner.run`.
 - [Support triage with Google ADK](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md) — the same job
   on the third deep adapter, through `InMemoryRunner`.
+- [Support triage with Strands Agents](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md) — the
+  same job on the fourth deep adapter, through `Agent.invoke_async`.
 - [Nightly batch](https://docs.donkey-kit.dev/scenarios/nightly-batch.md) — the same governance, applied to an
   unattended overnight job that paces itself against a budget window.
 - [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands

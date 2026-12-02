@@ -104,7 +104,7 @@ def test_module_level_factory_matches_method(monkeypatch: pytest.MonkeyPatch) ->
     assert model.temperature == 0.1  # kwargs pass through
 
 
-# --- connection_kwargs() works for all eight (three deep, five shallow, #197, #1959) ---
+# --- connection_kwargs() works for all eight (four deep, four shallow, #197, #1959, #1960) ---
 #
 # The roster cut (BG §1.8) leaves seven frameworks supported at connection_kwargs()
 # only, so that accessor is their entire governed surface — each gets a test here
@@ -244,17 +244,16 @@ def test_openai_agents_connection_kwargs_carry_governed_client() -> None:
     assert client.max_retries == 0  # we retry in transport (BG §1.1)
 
 
-def test_langgraph_openai_agents_and_adk_are_conformance_tested() -> None:
-    """Three deep, five shallow (BG §1.8, #197): LangGraph, the OpenAI Agents SDK
-    (promoted by Phase 1 demand, #223) and Google ADK (#1959) are the
-    conformance-tested adapters; the other five are present in the registry but
-    supported at connection_kwargs() only — no code deletion."""
+def test_langgraph_openai_agents_adk_and_strands_are_conformance_tested() -> None:
+    """Four deep, four shallow (BG §1.8, #197): LangGraph, the OpenAI Agents SDK
+    (promoted by Phase 1 demand, #223), Google ADK (#1959) and Strands Agents
+    (#1960) are the conformance-tested adapters; the other four are present in
+    the registry but supported at connection_kwargs() only — no code deletion."""
     from donkey_kit.integrations import ADAPTERS
 
     tested = {k for k, spec in ADAPTERS.items() if spec.conformance_tested}
-    assert tested == {"langgraph", "openai_agents", "adk"}
+    assert tested == {"langgraph", "openai_agents", "adk", "strands"}
     assert set(ADAPTERS) - tested == {
-        "strands",
         "agent_framework",
         "anthropic",
         "crewai",
