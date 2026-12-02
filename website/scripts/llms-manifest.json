@@ -86,6 +86,7 @@
   "scenarios/nightly-batch.md",
   "scenarios/support-triage-adk.md",
   "scenarios/support-triage-agents-sdk.md",
+  "scenarios/support-triage-strands.md",
   "scenarios/support-triage.md",
   "security.md",
   "simulator.md",

@@ -33,6 +33,7 @@ when they may change, is in [API stability](docs/api-stability.md).
   - [ADK gemini() and model() return subclasses (not breaking)](#adk-gemini-and-model-return-subclasses-not-breaking)
   - [OpenAI Agents SDK is a conformance-tested adapter (not breaking)](#openai-agents-sdk-is-a-conformance-tested-adapter-not-breaking)
   - [Google ADK is a conformance-tested adapter (not breaking)](#google-adk-is-a-conformance-tested-adapter-not-breaking)
+  - [Strands Agents is a conformance-tested adapter (not breaking)](#strands-agents-is-a-conformance-tested-adapter-not-breaking)
   - [New public names (not breaking)](#new-public-names-not-breaking)
   - [If you used a 0.2.0 pre-release](#if-you-used-a-020-pre-release)
 - [0.1.3: no breaking changes](#013-no-breaking-changes)
@@ -636,6 +637,21 @@ If you drive an ADK `Runner` directly and want a refusal typed where the model
 call failed, add an `on_model_error_callback` that classifies the gateway's
 response, as `examples/adk/main.py` does. Inside `donkey.run()` or
 `@donkey.governed` the typed-refusal bridge already does it for you.
+
+### Strands Agents is a conformance-tested adapter (not breaking)
+
+`donkey.strands` moves to the conformance-tested tier next to LangGraph, the
+OpenAI Agents SDK and Google ADK (#1960). Nothing about `model()` or
+`connection_kwargs()` changes. CI now runs the Strands example's `build()`
+through the customer conformance kit on every pull request, and the nightly
+matrix re-runs it against the newest `strands-agents`. The three asserted
+exemptions on the MCP `ToolSet.strands()` binding stay in the README's
+exemptions table.
+
+The governed `model()` still sends with `stream=False` (#830), so an `Agent`
+makes one non-streamed call per turn; pass `stream=True` on a route that sends
+chunk deltas. If you build the `OpenAIModel` from `connection_kwargs()`, create
+the `Agent` with `retry_strategy=None`, as before.
 
 ### New public names (not breaking)
 

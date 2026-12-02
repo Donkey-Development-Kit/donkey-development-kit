@@ -204,6 +204,13 @@ _COMBOS: tuple[Combo, ...] = (
         "adk-demo",
     ),
     Combo(
+        "strands-demo",
+        ("llm", "strands", "local", "otel"),
+        True,
+        ("3.11",),
+        "strands-demo",
+    ),
+    Combo(
         "agent-framework-middleware",
         ("llm", "agent_framework"),
         True,
