@@ -56,6 +56,7 @@ does not list which other models are permitted.
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -191,6 +192,19 @@ def _endpoint_detail(url: str, source: ConfigSource) -> str:
     return f"{host_of(url) or 'no host'} ({source})"
 
 
+def _telemetry_endpoint() -> tuple[str, str] | None:
+    """The OTLP endpoint the SDK exports spans to, with the env var it came from.
+
+    Reads the same variables and the same blank-is-unset rule as
+    ``core/telemetry.py``, so doctor reports the endpoint the exporter will use.
+    """
+    for name in ("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "OTEL_EXPORTER_OTLP_ENDPOINT"):
+        value = os.environ.get(name, "").strip()
+        if value:
+            return name, value
+    return None
+
+
 def _endpoint_checks(cfg: DonkeyConfig) -> list[DoctorCheck]:
     """One line per resolved endpoint: its host and where it came from. The
     probe only exercises the LLM proxy, so a control-plane problem is shown
@@ -218,6 +232,16 @@ def _endpoint_checks(cfg: DonkeyConfig) -> list[DoctorCheck]:
             remediation,
         )
     )
+    telemetry = _telemetry_endpoint()
+    if telemetry is not None:
+        name, url = telemetry
+        checks.append(
+            DoctorCheck(
+                "telemetry endpoint",
+                Level.INFO,
+                f"{host_of(url) or 'no host'} (env {name})",
+            )
+        )
     if allow_http_enabled():
         checks.append(
             DoctorCheck(
@@ -501,14 +525,27 @@ def _bridge(exc: Exception, cfg: DonkeyConfig) -> DonkeyError:
 
 
 def run_diagnostics(
-    model: str, *, path: Path | None = None, probe: Probe | None = None
+    model: str,
+    *,
+    path: Path | None = None,
+    probe: Probe | None = None,
+    offline: bool = False,
 ) -> list[DoctorCheck]:
     """Run every check and return the report lines. ``probe`` defaults to a live
     governed call; tests inject a canned :class:`ProbeResult` to exercise each
-    diagnosis without a gateway. ``path`` replaces the project config file."""
+    diagnosis without a gateway. ``path`` replaces the project config file.
+
+    ``offline`` (#320) makes no outbound call at all: it reports the config and
+    every resolved endpoint with where each came from, and marks the live checks
+    as not run. An enclave operator runs it to see what the SDK will reach."""
     cfg = DonkeyConfig.resolve(path=path)
     config_check, can_probe = _config_check(cfg)
     checks = [config_check, *_endpoint_checks(cfg)]
+    if offline:
+        nc = "not checked — offline mode makes no network call"
+        checks += [DoctorCheck(n, Level.SKIP, nc) for n in ("credentials", "gateway", "model")]
+        checks.append(_budget_check(None))
+        return checks
     if not can_probe:
         nc = "not checked — config check failed"
         checks += [DoctorCheck(n, Level.SKIP, nc) for n in ("credentials", "gateway", "model")]
@@ -545,6 +582,11 @@ def doctor(
         "gpt-4o", "--model", help="model id to test against the proxy allow-list"
     ),
     as_json: bool = typer.Option(False, "--json", help="emit machine-readable JSON"),
+    offline: bool = typer.Option(
+        False,
+        "--offline",
+        help="make no network call: report the config and every resolved endpoint and its origin",
+    ),
 ) -> None:
     """Diagnose governed access: config, credentials, gateway, model, budget.
 
@@ -565,7 +607,7 @@ def doctor(
 
     try:
         config_path = (ctx.obj or {}).get("config")
-        checks = run_diagnostics(model, path=config_path) if config_path else run_diagnostics(model)
+        checks = run_diagnostics(model, path=config_path, offline=offline)
     except ImportError as exc:  # openai (the [llm] extra) not installed
         typer.secho(
             "donkey doctor needs the [llm] extra for the probe client. Install it with:\n"

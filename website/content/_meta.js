@@ -54,6 +54,7 @@ export default {
   testing: 'Testing & conformance',
   decorators: 'Decorators',
   cli: 'CLI',
+  'air-gapped': 'Air-gapped operation',
   troubleshooting: 'Troubleshooting',
   '-- learn': {
     type: 'separator',

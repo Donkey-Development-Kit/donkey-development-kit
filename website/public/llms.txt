@@ -110,6 +110,7 @@
 
 ## Build, test & ship
 
+- [Air-gapped operation](https://docs.donkey-kit.dev/air-gapped.md): (status: live) Run DDK where the public internet is closed. Which hosts the SDK contacts, how to see them with donkey doctor --offline, how to prove your own suite is egress-free, and which framework defaults call out.
 - [Troubleshooting](https://docs.donkey-kit.dev/troubleshooting.md): (status: live) How to read donkey doctor output, tell apart failures that look the same, explain an UNAVAILABLE donkey.last_call, and fix a 401 in JWT mode.
 
 ## Scenarios

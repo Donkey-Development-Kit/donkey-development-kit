@@ -153,7 +153,33 @@ still exits `0`:
 ```bash
 donkey doctor --model gpt-4o     # model to test against the allow-list (default gpt-4o)
 donkey doctor --json             # machine-readable checks
+donkey doctor --offline          # make no network call
 ```
+
+### Offline check
+
+`donkey doctor --offline` reads the configuration and prints every endpoint
+and where it came from, and sends nothing. Use it where the network is closed
+or you want to see what a process would contact before it runs. The telemetry
+endpoint is listed too, when one is set. The `credentials`, `gateway` and
+`model` lines show as not checked, and the run exits `0` unless the
+configuration itself is invalid.
+
+<Output>
+```text
+[ok] config              env (3 fields)
+[i]  llm endpoint        gw.example.internal (env)
+[i]  control plane       anypoint.mulesoft.com (default)
+[i]  telemetry endpoint  collector.corp (env OTEL_EXPORTER_OTLP_ENDPOINT)
+[--] credentials         not checked — offline mode makes no network call
+[--] gateway             not checked — offline mode makes no network call
+[--] model               not checked — offline mode makes no network call
+[i]  budget              not yet observed — no call has returned a budget window
+```
+</Output>
+
+[Air-gapped and private-cloud operation](/air-gapped) says what else to check
+before you run DDK without internet access.
 
 
 ## Next steps

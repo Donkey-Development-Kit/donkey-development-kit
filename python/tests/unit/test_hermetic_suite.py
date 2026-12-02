@@ -171,6 +171,22 @@ def test_non_loopback_connect_fails_fast() -> None:
         sock.close()
 
 
+def test_public_name_lookup_fails_fast() -> None:
+    """A DNS lookup of a public name is refused before any query is sent (#320).
+
+    pytest-socket blocks the connect; this guard blocks the lookup that comes
+    first, so an offline run never asks a resolver for a public host.
+    """
+    with pytest.raises(OSError, match="non-loopback host 'example.com'"):
+        socket.getaddrinfo("example.com", 443)
+
+
+def test_loopback_name_lookup_is_allowed() -> None:
+    """``localhost`` and loopback literals still resolve under the lookup guard."""
+    assert socket.getaddrinfo("localhost", 80)
+    assert socket.getaddrinfo("127.0.0.1", 80)
+
+
 def test_loopback_connect_is_allowed() -> None:
     """The local gateway simulator and in-process collectors bind 127.0.0.1,
     so loopback must stay reachable under the same restriction."""

@@ -8,6 +8,8 @@ without the flag, a clean UsageError on misuse, a scenario table on success.
 
 from __future__ import annotations
 
+import _socket
+import ipaddress
 import os
 from collections.abc import Iterator
 from pathlib import Path
@@ -191,6 +193,67 @@ def _hermetic_env(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatc
     for name in list(os.environ):
         if name.startswith(_ENV_PREFIXES) and name not in _HARNESS_VARS:
             monkeypatch.delenv(name, raising=False)
+
+
+class NameLookupBlockedError(OSError):
+    """A test tried to resolve a non-loopback host name (#320).
+
+    pytest-socket's ``--allow-hosts`` blocks the connect, but not the lookup that
+    precedes it: a DNS query for a public name leaves the process even when no
+    connection follows. This error is raised instead, before any query is sent.
+    """
+
+
+_LOOPBACK_NAMES = frozenset({"", "localhost", "ip6-localhost", "ip6-loopback"})
+
+
+def _is_local_lookup(host: object) -> bool:
+    if host is None or host == b"":
+        return True
+    if isinstance(host, bytes):
+        host = host.decode("ascii", "replace")
+    if not isinstance(host, str):
+        return False
+    if host.lower() in _LOOPBACK_NAMES:
+        return True
+    try:
+        address = ipaddress.ip_address(host.split("%", 1)[0])
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_unspecified
+
+
+@pytest.fixture(autouse=True)
+def _no_public_name_lookups(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Refuse DNS lookups of non-loopback names, the same as the socket guard (#320).
+
+    Air-gapped operation is proved by a suite that cannot reach a public host, and
+    a name lookup is the first step of reaching one: resolving ``example.com``
+    sends a query to the resolver even when the connect that follows is blocked.
+    ``_socket.getaddrinfo`` is patched, which ``socket.getaddrinfo`` calls, so the
+    guard covers ``create_connection`` and every library that resolves through it.
+    Sandbox tests keep real lookups, as they keep real sockets
+    (``pytest_collection_modifyitems``).
+    """
+    if request.node.get_closest_marker("sandbox") is not None:
+        return
+    real_getaddrinfo = _socket.getaddrinfo
+
+    def guarded_getaddrinfo(host: Any, *args: Any, **kwargs: Any) -> Any:
+        if _is_local_lookup(host):
+            return real_getaddrinfo(host, *args, **kwargs)
+        raise NameLookupBlockedError(
+            f"A test tried to resolve the non-loopback host {host!r}. Offline "
+            "tests may resolve loopback names only (#320); point the test at a "
+            "127.0.0.1 fixture instead."
+        )
+
+    # The C-level function, not ``socket.getaddrinfo``: pytest-socket swaps the
+    # Python-level name wholesale and restores it only if it is still its own
+    # guard, so wrapping that name would strand its guard in later tests.
+    monkeypatch.setattr(_socket, "getaddrinfo", guarded_getaddrinfo)
 
 
 @pytest.fixture(autouse=True)
