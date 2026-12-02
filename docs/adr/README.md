@@ -101,3 +101,4 @@ is not rewritten.
 | [0027](0027-dependency-cooldown-and-bot-automerge.md) | Dependencies age before adoption, and a bot merges the patch and minor PRs that pass `ci-ok` (`website/.npmrc` removed by 0028; lock-refresh merge amended by 0029) | Accepted | #1901 |
 | [0028](0028-no-repo-npm-cooldown.md) | The repository sets no npm cooldown; the bot's wait and its security exemption come from Renovate | Accepted | #1916 |
 | [0029](0029-lock-refresh-patch-only-automerge.md) | A bot merges the lock-refresh PR when every changed pin is a patch bump | Accepted | #1925 |
+| [0030](0030-workload-identity-deferred.md) | Workload identity (SPIFFE, Entra Agent ID) is deferred; the bearer seam is the supported path | Proposed | #240 |
