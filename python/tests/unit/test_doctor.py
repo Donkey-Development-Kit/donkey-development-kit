@@ -637,3 +637,54 @@ def test_humanize_buckets() -> None:
     assert doctor._humanize(120) == "2m"
     assert doctor._humanize(7200) == "2h"
     assert doctor._humanize(172800) == "2d"
+
+
+def test_offline_makes_no_probe_and_reports_every_endpoint(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``--offline`` (#320) reports the endpoints the SDK would reach and never
+    runs the live governed call, so an air-gapped operator can run it safely."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DONKEY_LLM_PROXY_URL", "https://gw.corp.internal/llm/")
+    monkeypatch.setenv("DONKEY_LLM_PROXY_CLIENT_ID", "offline-test-id")
+    monkeypatch.setenv("DONKEY_LLM_PROXY_CLIENT_SECRET", "offline-test-secret")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel.corp.internal:4318")
+
+    def _must_not_probe(*_a: object, **_k: object) -> object:
+        raise AssertionError("--offline made a live call")
+
+    checks = run_diagnostics("gpt-4o", probe=_must_not_probe, offline=True)
+    by_name = {c.name: c for c in checks}
+    assert "gw.corp.internal" in by_name["llm endpoint"].detail
+    assert "env" in by_name["llm endpoint"].detail
+    assert "otel.corp.internal" in by_name["telemetry endpoint"].detail
+    assert "OTEL_EXPORTER_OTLP_ENDPOINT" in by_name["telemetry endpoint"].detail
+    assert by_name["gateway"].level is Level.SKIP
+    assert not doctor.has_failure(checks)
+
+
+def test_offline_omits_the_telemetry_line_when_no_endpoint_is_set(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    for name in ("OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"):
+        monkeypatch.delenv(name, raising=False)
+    checks = run_diagnostics("gpt-4o", offline=True)
+    assert "telemetry endpoint" not in {c.name for c in checks}
+
+
+def test_offline_flag_reaches_the_cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from typer.testing import CliRunner
+
+    from donkey_kit.cli import app
+
+    monkeypatch.chdir(tmp_path)
+    seen: dict[str, object] = {}
+
+    def _spy(model: str, **kwargs: object) -> list[DoctorCheck]:
+        seen.update(kwargs)
+        return []
+
+    monkeypatch.setattr("donkey_kit.cli.doctor.run_diagnostics", _spy)
+    CliRunner().invoke(app, ["doctor", "--offline"])
+    assert seen.get("offline") is True

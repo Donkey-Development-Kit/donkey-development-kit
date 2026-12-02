@@ -497,3 +497,38 @@ def test_the_suite_never_sees_an_ambient_otlp_endpoint() -> None:
     """The root conftest drops any OTLP endpoint the shell exports, so unit tests
     that build a ``Donkey`` never send spans to a real collector (#732)."""
     assert telemetry._otlp_endpoint_configured() is False
+
+
+def test_an_unreachable_collector_never_blocks_a_span_end(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An in-enclave collector that is down degrades export and never blocks the
+    request path (#320). The span processor is batched and exports on its own
+    thread, so ending a span stays a queue append even while every export fails.
+
+    The collector is a loopback port with nothing listening, so the connect is
+    refused at once and the export fails on every attempt. Ending 500 spans must
+    take a small fraction of a second, and a bounded flush must return, not hang.
+    """
+    import socket
+    import time
+
+    pytest.importorskip("opentelemetry.exporter.otlp.proto.http.trace_exporter")
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]  # bound, then closed: nothing listens here
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", f"http://127.0.0.1:{port}")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_TIMEOUT", "1")
+    provider = telemetry._build_tracer_provider(DonkeyConfig())
+    assert provider is not None
+    try:
+        tracer = provider.get_tracer("donkey_kit.test")
+        started = time.perf_counter()
+        for index in range(500):
+            with tracer.start_as_current_span(f"donkey.llm.chat {index}"):
+                pass
+        elapsed = time.perf_counter() - started
+        assert elapsed < 1.0, f"500 span ends took {elapsed:.3f}s with the collector down"
+        assert provider.force_flush(timeout_millis=3000) in (True, False)
+    finally:
+        provider.shutdown()
