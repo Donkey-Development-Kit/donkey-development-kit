@@ -601,7 +601,7 @@ field it depends on. Their status, generated from the ledger's §8 rows (the
 ledger's §8.4 maps each factory to its row):
 
 <!-- BEGIN GENERATED: framework-status-summary (edit docs/verified-apis.md §8, then run python/scripts/generate_docs.py) -->
-LangGraph and OpenAI Agents SDK are conformance-tested against the simulator in CI.
+LangGraph, Google ADK and OpenAI Agents SDK are conformance-tested against the simulator in CI.
 Each adapter factory's constructor row in §8 of the ledger reads **live-verified**.
 <!-- END GENERATED: framework-status-summary -->
 
@@ -786,10 +786,10 @@ Not every framework gets the same CI guarantee, and the roster is deliberately
 scoped rather than exhaustive. The former Tier 1 / Tier 2 split is **retired**
 along with the eight-adapter roster (#197):
 
-- **Deep — conformance-tested against the simulator:** LangGraph and the
-  OpenAI Agents SDK (alongside the raw client). Held to the conformance suite;
-  the `ADAPTERS` registry marks them `conformance_tested=True`.
-- **Supported at `connection_kwargs()`:** Google ADK, Strands, Microsoft Agent
+- **Deep — conformance-tested against the simulator:** LangGraph, the
+  OpenAI Agents SDK and Google ADK (alongside the raw client). Held to the
+  conformance suite; the `ADAPTERS` registry marks them `conformance_tested=True`.
+- **Supported at `connection_kwargs()`:** Strands, Microsoft Agent
   Framework, Anthropic SDK, CrewAI, LlamaIndex. None is
   conformance-tested, and none is carried in the nightly framework matrix — a
   demoted framework returns with its own conformance run when demand justifies it.
@@ -802,10 +802,11 @@ constructor is in [Verification discipline](#verification-discipline) above,
 generated from §8.
 
 This makes `connection_kwargs()` *more* load-bearing, not less: it is the
-entire supported surface for six of the eight. A framework is promoted to deep
+entire supported surface for five of the eight. A framework is promoted to deep
 support from demand evidence, one at a time — never guessed up front. The
 demotion landed in #197 and deepening LangGraph in #198; the OpenAI Agents SDK
-was promoted second, on Phase 1 demand (#223), and the next promotion is #244.
+was promoted second, on Phase 1 demand (#223), Google ADK third (#1959), and the
+next promotion is #244.
 It records no asserted exemption: an approval-gated `@donkey.tool` wrapped by
 `openai_agents.function_tool` sets the SDK's own `needs_approval`, so
 `Runner.run` pauses into `RunState` interruptions, and `approve` / `reject`

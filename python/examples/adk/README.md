@@ -1,8 +1,8 @@
 # Google ADK example
 
-Supported at connection_kwargs(). The example's `build(donkey)` makes one governed
-call through ADK's `InMemoryRunner` and runs through the public conformance kit
-(`tests/conformance/test_adapter_contract.py`).
+Conformance-tested, the third deep adapter (#1959). The example's `build(donkey)`
+drives one turn through ADK's `InMemoryRunner`, and the public conformance kit runs
+against it (`tests/conformance/test_adk_conformance.py`).
 
 **What this shows.** A one-line factory call gets you a *native*
 `google.adk.models.lite_llm.LiteLlm` pointed at the governed Agent Fabric LLM

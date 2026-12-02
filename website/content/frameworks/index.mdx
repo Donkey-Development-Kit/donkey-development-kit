@@ -68,8 +68,8 @@ depth is the adapter roster's `conformance_tested`.
 | Framework | Factory | Depth | Ledger status |
 |---|---|---|---|
 | [LangGraph](/frameworks/langgraph) | `donkey.langgraph.chat_model()` | <Badge tone="accent">Conformance-tested</Badge> | <Badge tone="live">Live-verified</Badge> |
-| [Google ADK](/frameworks/adk) | `donkey.adk.model()` | `connection_kwargs()` | <Badge tone="live">Live-verified</Badge> |
-| [Google ADK](/frameworks/adk) | `donkey.adk.gemini()` | `connection_kwargs()` | <Badge tone="live">Live-verified</Badge> |
+| [Google ADK](/frameworks/adk) | `donkey.adk.model()` | <Badge tone="accent">Conformance-tested</Badge> | <Badge tone="live">Live-verified</Badge> |
+| [Google ADK](/frameworks/adk) | `donkey.adk.gemini()` | <Badge tone="accent">Conformance-tested</Badge> | <Badge tone="live">Live-verified</Badge> |
 | [Strands](/frameworks/strands) | `donkey.strands.model()` | `connection_kwargs()` | <Badge tone="live">Live-verified</Badge> |
 | [MS Agent Framework](/frameworks/agent-framework) | `donkey.agent_framework.chat_client()` | `connection_kwargs()` | <Badge tone="live">Live-verified</Badge> |
 | [OpenAI Agents SDK](/frameworks/openai) | `donkey.openai_agents.model()` | <Badge tone="accent">Conformance-tested</Badge> | <Badge tone="live">Live-verified</Badge> |
@@ -86,7 +86,7 @@ the ledger status of the adapter's default factory, so the ADK card rates
   <Card title="LangGraph" href="/frameworks/langgraph" badge="Conformance-tested" badgeTone="accent">
     `chat_model()` → `langchain_openai.ChatOpenAI`
   </Card>
-  <Card title="Google ADK" href="/frameworks/adk" badge="Live-verified" badgeTone="live">
+  <Card title="Google ADK" href="/frameworks/adk" badge="Conformance-tested" badgeTone="accent">
     `model()` → `google.adk … LiteLlm`; `gemini()` → `google.adk.models.Gemini`
   </Card>
   <Card title="Strands" href="/frameworks/strands" badge="Live-verified" badgeTone="live">

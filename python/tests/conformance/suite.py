@@ -2,9 +2,10 @@
 
 ONE suite, defined once. Its blocking scope is the conformance-tested roster
 (BG §1.8, #197): LangGraph, the OpenAI Agents SDK (promoted by Phase 1 demand,
-#223) and the raw client. A framework is "supported" only when it passes all of
-it, or records a documented, asserted exemption in ``KNOWN_LIMITATIONS`` (the
-conformance kit) — never a silent skip. The other six frameworks are supported
+#223), Google ADK (#1959) and the raw client. A framework is "supported" only
+when it passes all of it, or records a documented, asserted exemption in
+``KNOWN_LIMITATIONS`` (the conformance kit) — never a silent skip. The other
+five frameworks are supported
 at ``connection_kwargs()`` only and are not run here, except for the five
 tool-binding scenarios, which run every ``ToolSet`` binding
 (``test_tool_binding.py``). A demoted framework rejoins with its own

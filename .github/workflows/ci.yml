@@ -542,9 +542,9 @@ jobs:
           key: ${{ steps.pip-cache.outputs.cache-primary-key }}
       # #748: the whole suite (`python -m pytest -q`), not a file list, so every
       # test that needs this leg's framework runs against the real install
-      # instead of skipping. For the deep adapters (BG §1.8), LangGraph and the
-      # OpenAI Agents SDK, that includes their refusal mapping, run correlation
-      # and conformance tests.
+      # instead of skipping. For the deep adapters (BG §1.8), LangGraph, the
+      # OpenAI Agents SDK and Google ADK, that includes their refusal mapping,
+      # run correlation and conformance tests.
       # Then the strict example smoke: build the example's native object and
       # drive it through the conformance kit in-process, with no network.
       - name: whole suite and strict example smoke
@@ -777,8 +777,8 @@ jobs:
 
   # The nightly framework matrix (§8.4) is .github/workflows/nightly-matrix.yml.
   # It resolves fresh against the newest upstream releases: `matrix` re-checks
-  # LangGraph and the OpenAI Agents SDK, the conformance-tested adapters,
-  # against §8 signatures, and
+  # LangGraph, the OpenAI Agents SDK and Google ADK, the conformance-tested
+  # adapters, against §8 signatures, and
   # `framework-legs` runs every ADAPTERS entry (#748). A red run opens or
   # updates one `nightly-failure` tracking issue (#755).
 
