@@ -35,6 +35,10 @@ Anything else may have an ADR when the reasoning is worth keeping, but doesn't
 have to. The PR template asks the question on every PR
 ([`.github/pull_request_template.md`](../../.github/pull_request_template.md)).
 A reviewer can ask for an ADR on any PR whose change matches the list above.
+The `ADR reminder` workflow ([`adr-reminder.yml`](../../.github/workflows/adr-reminder.yml),
+#1950) reads the answer: it warns, and never fails the PR, when a PR changes
+`ARCHITECTURE.md`, a dependency-policy file or an import-linter contract and ticks
+No, ticks nothing, or ticks Yes with no ADR in the diff or named in the body.
 
 ## How to write one
 

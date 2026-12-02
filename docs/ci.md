@@ -59,6 +59,7 @@ should be split.
 | Is the published site current? | `docs.yml` (build and deploy to GitHub Pages) | Pushes to `main` under `website/**`; every 6 hours; manual |
 | Is the artifact fit to publish? | `publish-testpypi.yml`, `publish-pypi.yml` | Manual dispatch on `develop` / a published GitHub Release |
 | Does the PR carry its issue's labels? | `pr-labels.yml` | PR events (`pull_request_target`) |
+| Did the PR answer "ADR needed?" where it must? | `adr-reminder.yml` (advisory: a warning, never a failure, not in `ci-ok`) | PRs that change `ARCHITECTURE.md`, the dependency-policy files or `python/pyproject.toml` |
 
 ### `ci.yml`: the PR gate
 
