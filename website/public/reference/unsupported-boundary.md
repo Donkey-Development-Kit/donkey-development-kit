@@ -114,8 +114,9 @@ tool calls.
 
 Some places in the SDK refuse to run because the platform contract behind
 them is unverified, unsupported, or not built. Each one raises
-`NotImplementedError("blocked on verification: …")` (the hidden
-`donkey status` command prints the same text and exits 3) **before any network
+`NotImplementedError("blocked on verification: …")`, or
+`NotImplementedError("not built, by decision: …")` for a feature the SDK
+declined to build (the hidden `donkey status` command prints the same text and exits 3) **before any network
 request**, so none of them can send a guessed call. They are listed here so a
 security or procurement review does not have to read the source to find them.
 A CI test keeps this section in step with the code: a new guard without a row
@@ -138,15 +139,16 @@ and a search for `types: ["a2a-agent"]` returned no assets while
 | `search(domain=)` | `registry/exchange.py` · `ExchangeRegistry.search` | Exchange has no domain filter and no domain field on an asset. | VERIFIED (LIVE) 2026-10-27, re-verified 2026-12-02 (ledger §7, #53). | Exchange adds a domain field. Filter with `tags=` today. |
 | `search(asset_types=["a2a-agent"])` | `registry/exchange.py` · `ExchangeRegistry.search` | `a2a-agent` is not an Exchange asset type: an A2A agent publishes as `agent`. | VERIFIED (LIVE) 2026-10-27, re-verified 2026-12-02 (ledger §7, #53, #1260). | Exchange adds the type. Pass `asset_types=["agent"]` today. |
 
-### Reads verified, feature not built
+### Reads verified, feature declined
 
 The platform reads exist and are verified. The SDK has not built the feature on
-top of them, and each has a working alternative today.
+top of them, and each has a working alternative today. The first two rows are a
+maintainer decision (#1961, 2026-12-02), not a gap waiting on a platform change.
 
 | Guard | Source | Why it is refused | Evidence | Lifts when |
 |---|---|---|---|---|
-| `search(governed=, environment=)` | `registry/exchange.py` · `ExchangeRegistry.search` | The governed-state join over API Manager instances is not built into `search()`. | The per-instance policy read is VERIFIED (LIVE) 2026-10-28 (ledger §7, #54). | A maintainer decision to build the join. `donkey.tools.discover()` reads each asset's governed state today. |
-| `ExchangeRegistry.warm()` | `registry/exchange.py` · `ExchangeRegistry.warm` | The environment-wide governed-state index is not built. API Manager has no bulk policy read, so such an index costs one read per instance. | VERIFIED (LIVE) 2026-10-28 (ledger §7, #54). | A maintainer decision to build the index. `donkey.tools.warm()` pre-fills discovery today. |
+| `search(governed=, environment=)` | `registry/exchange.py` · `ExchangeRegistry.search` | Declined (#1961). The join costs one API Manager policy read per instance, `donkey.tools.discover()` already does it for MCP servers, and `registry` sits below `tools`, so a second copy would need the join moved down a layer for no new capability. "Governed" is verified for MCP servers only, so the filter has no verified meaning for the other asset types. | The per-instance policy read is VERIFIED (LIVE) 2026-10-28 (ledger §7, #54). | A caller that needs governed state for assets that are not MCP servers. `donkey.tools.discover(tags=[...])` reads each MCP asset's governed state today. |
+| `ExchangeRegistry.warm()` | `registry/exchange.py` · `ExchangeRegistry.warm` | Declined (#1961). API Manager has no bulk policy read, so an environment-wide index costs one read per instance, the same reads `donkey.tools.warm()` already makes and caches. | VERIFIED (LIVE) 2026-10-28 (ledger §7, #54). | The same need as the row above. `donkey.tools.warm()` pre-fills discovery today. |
 | `donkey status` (hidden, exits 3) | `cli/_blocked.py` · `status` | A per-asset "reachable" check has no ledger row. "Published" and "governed" are verified. | Ledger §7. | A verified reachability read. `donkey verify` reports published and governed state today. |
 
 ### Waiting on a descriptor or CI format
@@ -181,9 +183,10 @@ upstream rename.
 
 ## Deliberately outside the boundary
 
-- `Publication.preview()`, `Publication.export()` and
-  `donkey.registry.warm()` are Roadmap, not
-  hidden dependencies. They are three of the [known gaps](#known-gaps) above.
+- `Publication.preview()` and `Publication.export()` are
+  Roadmap, not hidden dependencies, and
+  `ExchangeRegistry.warm()` is declined in favour of `donkey.tools.warm()`.
+  They are three of the [known gaps](#known-gaps) above.
 - `donkey.as_user()` forwards the user's token on model calls and on the MCP
   tool sets bound in its block; the gateway runs the exchange. It adds no
   platform API: the token rides only to the Model Proxy and the governed MCP

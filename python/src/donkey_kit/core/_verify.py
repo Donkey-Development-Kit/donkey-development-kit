@@ -84,16 +84,21 @@ class Unverified:
 UNSUPPORTED_DOC = "https://docs.donkey-kit.dev/reference/unsupported-boundary"
 
 
-def blocked(what: str) -> NotImplementedError:
+def blocked(what: str, *, declined: bool = False) -> NotImplementedError:
     """Construct the standard verification-blocked error.
 
     Use for surfaces where we have no defensible placeholder at all (e.g. the
     Exchange entry render behind ``Publication.preview()``, BG §2.5).
+
+    Pass ``declined=True`` for a surface whose platform reads are verified but
+    which the SDK decided not to build (#1961): the message then says so instead
+    of "blocked on verification". Such a guard is still a known gap
+    (``tests/unit/test_known_gaps.py``) and still refuses a live docs page.
     """
 
+    reason = "not built, by decision" if declined else "blocked on verification"
     return NotImplementedError(
-        f"blocked on verification: {what} This surface is not available in this release; "
-        f"see {UNSUPPORTED_DOC}."
+        f"{reason}: {what} This surface is not available in this release; see {UNSUPPORTED_DOC}."
     )
 
 

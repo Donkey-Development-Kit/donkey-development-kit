@@ -119,7 +119,10 @@ class ExchangeRegistry:
             RegistryError: Exchange refused the query.
             AuthError: Exchange refused the query with ``401``/``403``.
             NotImplementedError: ``domain``, ``environment``, ``governed`` or the
-                ``a2a-agent`` type was given; see docs/verified-apis.md §7.
+                ``a2a-agent`` type was given. ``domain`` and ``a2a-agent`` are
+                blocked on verification (docs/verified-apis.md §7); ``environment``
+                and ``governed`` are declined by decision (#1961): use
+                ``donkey.tools.discover()``.
         """
         cfg = self._cfg.validated(need="control_plane")
         if limit < 1:
@@ -131,9 +134,11 @@ class ExchangeRegistry:
             )
         if governed or environment is not None:
             raise _verify.blocked(
-                "search(governed=, environment=): the governed-state join over API "
-                "Manager instances is not built. Call donkey.tools.discover(), which reads "
-                "each asset's governed state."
+                "search(governed=, environment=) is not built, by decision (#1961): "
+                "a governed-state join costs one API Manager policy read per instance, "
+                "and donkey.tools.discover() already does it for MCP servers. Call "
+                "donkey.tools.discover(tags=[...]) instead.",
+                declined=True,
             )
         if asset_types and "a2a-agent" in asset_types:
             raise _verify.blocked(
@@ -696,25 +701,23 @@ class ExchangeRegistry:
         return Check("governance_pass", None, f"UNKNOWN: {detail}")
 
     async def warm(self, *, environment: str | None = None) -> None:
-        """Build the in-memory governance index at startup.
+        """Not built, by decision (#1961). Always raises ``NotImplementedError``.
 
-        Design:
-          1. ONE call to list all API Manager instances for (org, environment);
-             index by (groupId, assetId, version) AND (groupId, assetId).
-          2. One policy read per instance: API Manager has no bulk policy read
-             (docs/verified-apis.md §6, #54).
-          3. Apply Exchange-side filters (tags/lifecycle/type) BEFORE any API
-             Manager calls to shrink the candidate set.
-          4. Cache the whole index under registry_cache_ttl_s, keyed by env.
-
-        The reads it needs are answered (docs/verified-apis.md §6); the index
-        itself, and ``search(governed=, environment=)`` over it, are not built.
-        ``donkey.tools.warm()`` pre-fills discovery's cache instead (#1324).
+        ``donkey.tools.warm()`` is the supported way to pre-fill the governed
+        read at startup: it does the same per-instance policy reads as
+        ``donkey.tools.discover()`` (eight at a time) and caches the verdicts for
+        ``registry_cache_ttl_s`` seconds. API Manager has no bulk policy read, so
+        an environment-wide index here would cost one read per instance, and it
+        would duplicate that path from a layer below ``tools`` (docs/verified-apis.md
+        §7, #54). Reopen when a caller needs governed state for assets that are
+        not MCP servers.
         """
 
         raise _verify.blocked(
-            "ExchangeRegistry.warm(): the environment-wide governed-state index is "
-            "not built. Call donkey.tools.warm(), which pre-fills discovery instead."
+            "ExchangeRegistry.warm() is not built, by decision (#1961): an "
+            "environment-wide governed-state index would duplicate "
+            "donkey.tools.warm(). Call donkey.tools.warm() instead.",
+            declined=True,
         )
 
     def refresh(self) -> None:

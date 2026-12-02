@@ -216,16 +216,30 @@ async def test_results_are_cached_until_refresh() -> None:
     "kwargs",
     [
         {"domain": "hr"},
-        {"governed": True},
-        {"environment": "Production"},
         {"asset_types": ["a2a-agent"]},
     ],
-    ids=["domain", "governed", "environment", "a2a-agent"],
+    ids=["domain", "a2a-agent"],
 )
 async def test_unverified_filters_stay_blocked(kwargs: dict[str, Any]) -> None:
     fake = _replay("search.types-mcp.json")
 
     with pytest.raises(NotImplementedError, match="blocked on verification"):
+        await _registry(fake).search(**kwargs)
+    assert fake.variables == []
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"governed": True}, {"environment": "Production"}],
+    ids=["governed", "environment"],
+)
+async def test_governed_filters_are_declined_in_favour_of_discover(kwargs: dict[str, Any]) -> None:
+    """Their reads are VERIFIED (§7, #54); the SDK declined to build the join (#1961)."""
+    fake = _replay("search.types-mcp.json")
+
+    with pytest.raises(
+        NotImplementedError, match=r"not built, by decision: .*donkey\.tools\.discover"
+    ):
         await _registry(fake).search(**kwargs)
     assert fake.variables == []
 
