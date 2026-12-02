@@ -254,7 +254,7 @@ and its session drift apart.
 | `workflow-lint` | `actionlint` and `zizmor --format=github .github/ action/`, from the repository root (both on `PATH`) |
 | `dependency-review` | nothing locally: it skips. The job is GitHub's dependency-review action over the PR's dependency graph diff |
 | `action-self-test-scope` | nothing locally: it skips. The job decides on one ubuntu runner whether a PR touches what the action self-test covers; when it does not, that self-test is skipped |
-| `action-self-test` | nothing locally: it skips. The job dry-runs the scan-and-publish action (`uses: ./action`) on Linux, macOS and Windows; `test-3.11` covers `action/run.py` |
+| `action-self-test` | nothing locally: it skips. The job dry-runs the scan-and-publish action (`uses: ./action`) on Linux, macOS (`macos-15`) and Windows; `test-3.11` covers `action/run.py`. A macOS cell that never gets a runner is rerun by `rerun-unstarted-jobs.yml` (docs/ci.md) |
 
 Where a green local `nox` and a red CI run can still differ:
 

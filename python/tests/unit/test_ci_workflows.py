@@ -73,7 +73,7 @@ def test_the_action_self_test_is_a_ci_job_that_skips_off_its_paths() -> None:
     assert test["if"] == "needs.action-self-test-scope.outputs.run == 'true'"
     # No step re-checks the scope: the job is skipped whole, or it all runs.
     assert not [s for s in test["steps"] if "if" in s or s.get("id") == "scope"]
-    assert test["strategy"]["matrix"]["os"] == ["ubuntu-latest", "macos-latest", "windows-latest"]
+    assert test["strategy"]["matrix"]["os"] == ["ubuntu-latest", "macos-15", "windows-latest"]
 
 
 def test_ci_runs_on_pushes_to_develop() -> None:

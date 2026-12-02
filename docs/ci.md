@@ -24,6 +24,7 @@ before we take them and which bot PRs merge themselves, see
   - [lock-refresh.yml: the lock bump](#lock-refreshyml-the-lock-bump)
   - [framework-release-watch.yml: one release at a time](#framework-release-watchyml-one-release-at-a-time)
   - [live-contract-check.yml: the gateway contract](#live-contract-checkyml-the-gateway-contract)
+  - [rerun-unstarted-jobs.yml: jobs that never got a runner](#rerun-unstarted-jobsyml-jobs-that-never-got-a-runner)
 - [Scenario maps](#scenario-maps)
   - [Feature or fix (normal path)](#feature-or-fix-normal-path)
   - [Hotfix (into main, then back to develop)](#hotfix-into-main-then-back-to-develop)
@@ -56,6 +57,7 @@ should be split.
 | Which new framework release breaks which adapter? | `framework-release-watch.yml` (one `framework-release` issue per release ahead of the lock) | Daily 05:30 UTC; manual, optionally for one package or a replay of one past release; a dry run on PRs that change it |
 | Did the live gateway's contract drift? | `live-contract-check.yml` (the `openai-model-routing` proxy only) | Mondays 07:00 UTC |
 | Did a dependency-bot PR stay open too long? | `stale-bot-prs.yml` (one `stale-bot-pr` tracking issue, listing each stuck PR and its likely cause, #1951) | Mondays 08:00 UTC; manual |
+| Did a `CI` job fail only because no runner came for it? | `rerun-unstarted-jobs.yml` (reruns that run, at most three times, #1966) | After every failed `CI` run |
 | Did a secret get committed? | `secret-scan.yml` (gitleaks over the full history) | Every PR; pushes to `main` and `develop` |
 | Is the published site current? | `docs.yml` (build and deploy to GitHub Pages) | Pushes to `main` under `website/**`; every 6 hours; manual |
 | Is the artifact fit to publish? | `publish-testpypi.yml`, `publish-pypi.yml` | Manual dispatch on `develop` / a published GitHub Release |
@@ -354,6 +356,41 @@ up (#999):
   app's contract was revoked.
 - *A fixture or shape mismatch.* The gateway's contract really drifted. Track
   it on the `live-contract-drift` issue.
+
+### `rerun-unstarted-jobs.yml`: jobs that never got a runner
+
+GitHub-hosted macOS runners intermittently never get assigned
+([community discussion 211885](https://github.com/orgs/community/discussions/211885),
+no reply from GitHub). The job queues for about 15 minutes and is cancelled with
+`runner_id` 0, no steps and the annotation "The job was not acquired by Runner of
+type hosted even after multiple attempts", and `ci-ok` fails over a test that
+never ran (#1924). `action-self-test` is the only job on a macOS runner. It runs
+on `macos-15`, not `macos-latest`, so the image doesn't move under it (#1966).
+The pin lowers how often a runner doesn't come; the discussion has reports of
+`macos-15` failing too.
+
+This workflow follows a finished `CI` run. When the run's conclusion is
+`failure` and its attempt number is below 4, it runs
+`python/scripts/rerun_unstarted_jobs.py` over the attempt's jobs and reruns the
+failed jobs when:
+
+- at least one job ended `cancelled` or `failure` on no runner, with no steps
+  and the "not acquired by Runner" annotation; and
+- every other failed job is `ci-ok`, whose failure only restates its needs.
+
+So a real test failure, a run cancelled by a person or a newer push (its
+conclusion is `cancelled`), and a `fail-fast` sibling are never rerun. A run
+that has a newer `CI` run on its branch is left alone: rerunning it would
+cancel the newer run through the per-PR concurrency group. At most three
+automatic reruns are made, so a run gets four attempts. The job holds
+`actions: write` and `checks: read`, checks out only the script from `develop`,
+and a fork PR's rerun keeps the fork's read-only token. If a real failure and a
+stuck job fail together, nothing is rerun: fix the failure and push.
+
+When it still fails after four attempts, or you want a run sooner, rerun the
+job by hand with the rerun icon (GitHub allows 50 reruns per run) and spread the
+attempts over the day: allocation was reported better in the morning (CET). Past
+the cap, push an empty commit (`git commit --allow-empty -m "ci: retrigger"`).
 
 ## Scenario maps
 
