@@ -24,6 +24,7 @@ from contextlib import AsyncExitStack
 from .auth import AnypointConnectedApp, AuthProvider, EndpointCheckedAuth
 from .budget import Budget
 from .config import TOKEN_AUTH_MODES, DonkeyConfig
+from .logship import configure_log_export
 from .reactions import RefusalHandlers
 from .telemetry import configure_otlp_export
 from .transport import (
@@ -62,6 +63,8 @@ class Runtime:
         # funnel — every Donkey and the default runtime pass through here — and
         # it is idempotent.
         configure_otlp_export(self._cfg)
+        # Opt-in structured log records over OTLP (#1945); inert unless telemetry_logs is on.
+        configure_log_export(self._cfg)
         self._owned_auth_http: DonkeyAsyncClient | None = None
         if auth is None:
             self._auth, self._owned_auth_http = _default_auth(self._cfg)

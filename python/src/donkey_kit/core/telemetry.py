@@ -568,6 +568,16 @@ class GenAiSpan:
                 continue
             self._span.set_attribute(key, value)
 
+    def as_context(self) -> Any | None:
+        """An OTel context holding this span, for a log record to join it (#1945). A
+        detached streaming span is never the current one, so a record needs this to
+        carry its ids. ``None`` without a live span."""
+        if self._span is None:
+            return None
+        from opentelemetry import trace
+
+        return trace.set_span_in_context(self._span)
+
     def set_error(self) -> None:
         """Mark the span's OTel status as ERROR — a refusal or an exception is a
         failed operation, not a successful-looking span (#193, AC #1/#4). A no-op

@@ -22,6 +22,7 @@ from donkey_kit.core import (
     approvals,
     classifier,
     lastcall,
+    logship,
     runtime,
     spanflush,
     telemetry,
@@ -283,6 +284,7 @@ def _reset_module_state() -> Iterator[None]:
     _base._reset_for_tests()
     classifier._reset_for_tests()
     telemetry._reset_for_tests()
+    logship._reset_for_tests()
     spanflush._reset_for_tests()
     toolspec._reset_for_tests()
     approvals._reset_for_tests()
@@ -297,6 +299,7 @@ def _reset_module_state() -> Iterator[None]:
     _base._reset_for_tests()
     classifier._reset_for_tests()
     telemetry._reset_for_tests()
+    logship._reset_for_tests()
     spanflush._reset_for_tests()
     toolspec._reset_for_tests()
     approvals._reset_for_tests()

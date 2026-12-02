@@ -192,17 +192,35 @@ def _endpoint_detail(url: str, source: ConfigSource) -> str:
     return f"{host_of(url) or 'no host'} ({source})"
 
 
-def _telemetry_endpoint() -> tuple[str, str] | None:
-    """The OTLP endpoint the SDK exports spans to, with the env var it came from.
+def _telemetry_endpoint(signal: str = "TRACES") -> tuple[str, str] | None:
+    """The OTLP endpoint the SDK exports a signal (``TRACES`` or ``LOGS``) to, with the
+    env var it came from.
 
     Reads the same variables and the same blank-is-unset rule as
-    ``core/telemetry.py``, so doctor reports the endpoint the exporter will use.
+    ``core/telemetry.py`` and ``core/logship.py``, so doctor reports the endpoint the
+    exporter will use.
     """
-    for name in ("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "OTEL_EXPORTER_OTLP_ENDPOINT"):
+    for name in (f"OTEL_EXPORTER_OTLP_{signal}_ENDPOINT", "OTEL_EXPORTER_OTLP_ENDPOINT"):
         value = os.environ.get(name, "").strip()
         if value:
             return name, value
     return None
+
+
+def _telemetry_checks(cfg: DonkeyConfig) -> list[DoctorCheck]:
+    """The span endpoint when set, and the log-record endpoint when log export is on
+    (#1945): a second egress destination when it differs."""
+    checks: list[DoctorCheck] = []
+    signals = [("telemetry endpoint", "TRACES")]
+    if cfg.telemetry and cfg.telemetry_logs:
+        signals.append(("telemetry logs endpoint", "LOGS"))
+    for label, signal in signals:
+        found = _telemetry_endpoint(signal)
+        if found is not None:
+            name, url = found
+            detail = f"{host_of(url) or 'no host'} (env {name})"
+            checks.append(DoctorCheck(label, Level.INFO, detail))
+    return checks
 
 
 def _endpoint_checks(cfg: DonkeyConfig) -> list[DoctorCheck]:
@@ -232,16 +250,7 @@ def _endpoint_checks(cfg: DonkeyConfig) -> list[DoctorCheck]:
             remediation,
         )
     )
-    telemetry = _telemetry_endpoint()
-    if telemetry is not None:
-        name, url = telemetry
-        checks.append(
-            DoctorCheck(
-                "telemetry endpoint",
-                Level.INFO,
-                f"{host_of(url) or 'no host'} (env {name})",
-            )
-        )
+    checks.extend(_telemetry_checks(cfg))
     if allow_http_enabled():
         checks.append(
             DoctorCheck(

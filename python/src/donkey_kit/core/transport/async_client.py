@@ -360,6 +360,7 @@ class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
                 attempt=attempt,
                 attempts=attempts,
                 can_refresh=provider is not None and not refreshed_once,
+                gspan=gspan,
             )
             if isinstance(decision, Finish):
                 return await self._finish(request, response, gspan, streaming=stream)

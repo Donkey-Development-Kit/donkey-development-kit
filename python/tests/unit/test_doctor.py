@@ -673,6 +673,26 @@ def test_offline_omits_the_telemetry_line_when_no_endpoint_is_set(
     assert "telemetry endpoint" not in {c.name for c in checks}
 
 
+def test_offline_lists_the_logs_endpoint_only_when_log_export_is_on(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A separate logs endpoint is a second egress destination (#1945): doctor names it
+    while ``telemetry_logs`` is on, and stays quiet about it otherwise."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "http://logs.corp.internal:4318")
+    monkeypatch.delenv("DONKEY_TELEMETRY_LOGS", raising=False)
+    assert "telemetry logs endpoint" not in {
+        c.name for c in run_diagnostics("gpt-4o", offline=True)
+    }
+
+    monkeypatch.setenv("DONKEY_TELEMETRY_LOGS", "1")
+    by_name = {c.name: c for c in run_diagnostics("gpt-4o", offline=True)}
+    line = by_name["telemetry logs endpoint"].detail
+    assert "logs.corp.internal" in line
+    assert "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT" in line
+
+
 def test_offline_flag_reaches_the_cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from typer.testing import CliRunner
 

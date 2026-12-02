@@ -135,6 +135,25 @@ def test_install_global_env_overrides_toml(tmp_path, monkeypatch: pytest.MonkeyP
     assert DonkeyConfig.from_env().telemetry_install_global is False  # env wins
 
 
+# --- telemetry_logs resolution (#1945) ---------------------------------------
+# Log records are a second OTLP signal: off unless the developer opts in.
+
+
+def test_telemetry_logs_defaults_to_false(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _isolate_toml(tmp_path, monkeypatch)
+    monkeypatch.delenv("DONKEY_TELEMETRY_LOGS", raising=False)
+    assert DonkeyConfig().telemetry_logs is False  # dataclass default
+    assert DonkeyConfig.from_env().telemetry_logs is False  # resolved default
+
+
+def test_telemetry_logs_env_overrides_toml(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _isolate_toml(tmp_path, monkeypatch, "[donkey]\ntelemetry_logs = true\n")
+    monkeypatch.delenv("DONKEY_TELEMETRY_LOGS", raising=False)
+    assert DonkeyConfig.from_env().telemetry_logs is True  # toml layer
+    monkeypatch.setenv("DONKEY_TELEMETRY_LOGS", "off")
+    assert DonkeyConfig.from_env().telemetry_logs is False  # env wins
+
+
 def test_a2a_sdk_permission_precedence(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     _isolate_toml(tmp_path, monkeypatch)
     assert DonkeyConfig().allow_a2a_sdk_telemetry is False

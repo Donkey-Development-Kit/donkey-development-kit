@@ -38,6 +38,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any, Literal, TypeAlias, TypeVar
 
+from . import logship
 from .approval_types import (
     Approval,
     ApprovalError,
@@ -479,13 +480,9 @@ def _resume(pending: _Pending) -> object:
 
 
 def _record(approval: Approval, event: str, extra: Mapping[str, Any]) -> None:
-    """One short ``donkey.tool.approval`` span, a child of whatever span is
-    current, carrying ``event``. A no-op without OpenTelemetry or a provider."""
+    """A short ``donkey.tool.approval`` span (child of the current one) and log record (#1945)."""
     from .telemetry import DONKEY_CORRELATION_ID, _tracer
 
-    tracer = _tracer()
-    if tracer is None:
-        return
     attributes: dict[str, Any] = {
         "gen_ai.tool.name": approval.tool,
         "donkey.approval.id": approval.id,
@@ -493,6 +490,9 @@ def _record(approval: Approval, event: str, extra: Mapping[str, Any]) -> None:
     }
     if approval.risk is not None:
         attributes["donkey.approval.risk"] = approval.risk
+    logship.emit_approval(event, {**attributes, **extra})
+    if (tracer := _tracer()) is None:
+        return
     span = tracer.start_span(_SPAN, attributes=attributes)
     try:
         span.add_event(event, attributes={**attributes, **extra})

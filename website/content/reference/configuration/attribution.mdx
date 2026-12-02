@@ -198,7 +198,8 @@ flag, and a value passed in code wins. A flag name that isn't one of
 |---|---|---|
 | `DONKEY_TELEMETRY` | `telemetry` | Emit OTel spans at all (default `true`). |
 | `DONKEY_TELEMETRY_CAPTURE_CONTENT` | `telemetry_capture_content` | Put prompt/completion text on spans; since 0.2.1, also permit outbound A2A quality explanations (default **`false`**). |
-| `DONKEY_TELEMETRY_INSTALL_GLOBAL` | `telemetry_install_global` | Install DDK's OTLP provider as the process-global OpenTelemetry provider (default **`false`**). See [DDK leaves the global provider to you](/telemetry#ddk-leaves-the-global-provider-to-you). |
+| `DONKEY_TELEMETRY_INSTALL_GLOBAL` | `telemetry_install_global` | Install DDK's OTLP providers (spans, and log records when `telemetry_logs` is on) as the process-global OpenTelemetry providers (default **`false`**). See [DDK leaves the global provider to you](/telemetry#ddk-leaves-the-global-provider-to-you). |
+| `DONKEY_TELEMETRY_LOGS` | `telemetry_logs` | New in 0.4.0. Also export DDK's call, retry and approval events as OTLP log records, when an OTLP endpoint is set (default **`false`**). Records never carry prompt or completion text. See [OpenTelemetry log records](/telemetry#opentelemetry-log-records). |
 | `DONKEY_ALLOW_A2A_SDK_TELEMETRY` | `allow_a2a_sdk_telemetry` | Permit outbound A2A calls with enabled SDK tracing (default **`false`**), accepting that it may export sensitive diagnostics. Independent of DDK's `telemetry` setting. |
 
 `telemetry_capture_content` defaults to `false` on purpose: spans are emitted
@@ -254,7 +255,7 @@ request is sent. One error lists every bad field and where each was set:
 |---|---|
 | `timeout_s` | A number greater than `0` |
 | `max_retries`, `registry_cache_ttl_s`, `tool_warn_count`, `tool_warn_tokens` | A whole number, `0` or more |
-| `telemetry`, `telemetry_capture_content`, `telemetry_install_global`, `send_cost_headers`, `retry_model_calls_on_gateway_errors` | `True` or `False` in code; `1`, `true`, `yes`, `on`, `0`, `false`, `no` or `off` (any case) in the environment or a config file |
+| `telemetry`, `telemetry_capture_content`, `telemetry_install_global`, `telemetry_logs`, `send_cost_headers`, `retry_model_calls_on_gateway_errors` | `True` or `False` in code; `1`, `true`, `yes`, `on`, `0`, `false`, `no` or `off` (any case) in the environment or a config file |
 | `region` | `us`, `eu`, `ca` or `jp` |
 | `residency` | `us`, `eu`, `ca` or `jp` (any case in the environment or a config file), or unset |
 | `llm_proxy_region` | `us`, `eu`, `ca` or `jp` (any case in the environment or a config file), or unset |

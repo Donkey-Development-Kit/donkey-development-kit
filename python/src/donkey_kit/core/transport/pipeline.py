@@ -47,7 +47,7 @@ from .headers import (
     credential_headers,
     effective_cost_tags,
 )
-from .observe import _log_finish, _log_retry, _record_response
+from .observe import _log_finish, _log_retry, _record_response, _ship_retry
 from .policy import (
     Finish,
     Retry,
@@ -159,8 +159,10 @@ class _GovernedPipeline(_CheckedEndpoints):
         attempt: int,
         attempts: int,
         can_refresh: bool,
+        gspan: GenAiSpan | None = None,
     ) -> RetryDecision:
-        """The retry decision for one response, logged at DEBUG."""
+        """The retry decision for one response, logged at DEBUG. A retry of a model
+        call is also shipped as a log record joined to ``gspan`` (#1945)."""
         decision = decide_retry(
             self._cfg,
             request,
@@ -171,6 +173,15 @@ class _GovernedPipeline(_CheckedEndpoints):
         )
         if isinstance(decision, Retry):
             _log_retry(request, response, attempt, attempts, decision)
+            if gspan is not None:
+                _ship_retry(
+                    gspan,
+                    request,
+                    response,
+                    attempt,
+                    decision,
+                    correlation_header=self._correlation_header,
+                )
         elif isinstance(decision, Finish):
             _mark_terminal(response, decision)
             _log_finish(request, response, decision, attempts)

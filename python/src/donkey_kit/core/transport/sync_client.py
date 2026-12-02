@@ -243,7 +243,12 @@ class DonkeyClient(_GovernedPipeline, httpx.Client):
                     raise
                 raise typed from exc
             decision = self._decide(
-                request, response, attempt=attempt, attempts=attempts, can_refresh=False
+                request,
+                response,
+                attempt=attempt,
+                attempts=attempts,
+                can_refresh=False,
+                gspan=gspan,
             )
             if isinstance(decision, Finish):
                 return self._finish(request, response, gspan, streaming=stream)

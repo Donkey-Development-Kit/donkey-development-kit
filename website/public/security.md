@@ -24,7 +24,11 @@ user token, whether it is an access token or an ID token:
 - **Log records.** A request is logged by method, scheme, host and path. A
   header value, token, client secret, query string or body is never logged,
   and an auth failure is logged by exception type, not message. See
-  [Debug logging](https://docs.donkey-kit.dev/telemetry.md#debug-logging).
+  [Debug logging](https://docs.donkey-kit.dev/telemetry.md#debug-logging). The opt-in
+  [OTLP log records](https://docs.donkey-kit.dev/telemetry.md#opentelemetry-log-records) carry the span's
+  attributes, never a header value, and pass every string through the same
+  redaction as error text. A test seeds a credential and checks it never
+  reaches the collector.
 - **Span attributes.** The `donkey.*` and `gen_ai.*` attributes on a span
   describe the call, the policy decision, the budget and the cost tags. None
   carries a credential. See [OpenTelemetry spans](https://docs.donkey-kit.dev/telemetry.md).

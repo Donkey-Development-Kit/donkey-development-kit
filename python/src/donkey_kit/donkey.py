@@ -1717,18 +1717,19 @@ class Donkey:
         return self._runtime.sync_http()
 
     def flush_telemetry(self, timeout_s: float = 2.0) -> bool:
-        """Export the spans DDK's own ``TracerProvider`` still holds, waiting up to
-        ``timeout_s``, before a serverless runtime freezes the process or a script
-        exits.
+        """Export the spans DDK's own ``TracerProvider`` still holds, and the log
+        records its ``LoggerProvider`` holds when ``telemetry_logs`` is on, waiting up
+        to ``timeout_s`` for each, before a serverless runtime freezes the process or
+        a script exits.
 
-        DDK's provider is process-wide, shared by every ``Donkey``: the DDK-scoped
-        one built from an OTLP endpoint, or the one installed as the global with
-        ``telemetry_install_global``. Spans riding a provider your process set are
-        yours to flush, so it is left alone. This call blocks; from async code,
-        ``await asyncio.to_thread(donkey.flush_telemetry)``.
+        DDK's providers are process-wide, shared by every ``Donkey``: the DDK-scoped
+        ones built from an OTLP endpoint, or the ones installed as the global with
+        ``telemetry_install_global``. Spans and records riding a provider your
+        process set are yours to flush, so it is left alone. This call blocks; from
+        async code, ``await asyncio.to_thread(donkey.flush_telemetry)``.
 
-        Returns ``True`` once the spans are exported, or when DDK built no
-        provider; ``False`` if the flush timed out or failed. It never raises for
+        Returns ``True`` once everything is exported, or when DDK built no
+        provider; ``False`` if a flush timed out or failed. It never raises for
         an export failure.
 
         Raises:

@@ -103,3 +103,4 @@ is not rewritten.
 | [0029](0029-lock-refresh-patch-only-automerge.md) | A bot merges the lock-refresh PR when every changed pin is a patch bump (amended by 0031) | Accepted | #1925 |
 | [0030](0030-workload-identity-deferred.md) | Workload identity (SPIFFE, Entra Agent ID) is deferred; the bearer seam is the supported path | Proposed | #240 |
 | [0031](0031-lock-refresh-two-lanes.md) | The lock refresh runs in two lanes, and a bot merges the auto lane's patches and 14-day minors (amends 0029) | Accepted | #1941 |
+| [0032](0032-otlp-log-records.md) | The SDK ships its own events as OTLP log records, opt-in, scoped and redacted | Accepted | #1945 |
