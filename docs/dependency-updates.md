@@ -42,6 +42,32 @@ a release works, not that it is safe.
 A bot merges only when `ci-ok` passes, only by squash, and only into
 `develop`. Nothing here changes `main`, the release process or who may publish.
 
+Which mechanism takes a release in depends on the surface it lands on:
+
+```mermaid
+flowchart TD
+  release[New upstream release] --> surface{Which surface?}
+
+  surface -->|"GitHub Actions or website npm"| renovate["Renovate<br/>.github/renovate.json5"]
+  surface -->|"Python lock"| lock["lock-refresh.yml<br/>compile_constraints.py"]
+  surface -->|"One of the eight framework extras"| watch["framework-release-watch.yml<br/>check_framework_releases.py"]
+
+  renovate --> rwait["Waits by update type<br/>patch or digest 7 d, minor 14 d, major 30 d<br/>a security fix does not wait"]
+  rwait --> rpr["Renovate PR"]
+  rpr --> rgate{"Patch, minor or digest<br/>and ci-ok green?"}
+  rgate -->|yes| rmerge["Renovate squash-merges into develop"]
+  rgate -->|"no, or a major"| person["A maintainer reviews and merges"]
+
+  lock --> cutoff["7-day cutoff on every pin<br/>--allow-newer lifts it for one package"]
+  cutoff --> lpr["bot/lock-refresh PR"]
+  lpr --> lgate{"Every changed pin a patch bump<br/>and ci-ok green?"}
+  lgate -->|yes| lmerge["Squash auto-merge into develop"]
+  lgate -->|no| person
+
+  watch --> issue["framework-release issue<br/>marked cooling down until 7 days old"]
+  issue -->|"once aged, the lock refresh may take it"| lock
+```
+
 ## Where each rule lives
 
 | Surface | Rule | Mechanism | Status |
@@ -51,7 +77,7 @@ A bot merges only when `ci-ok` passes, only by squash, and only into
 | GitHub Actions and `website/` npm | 7, 14 and 30 days by update type, bot merge of patch and minor | `.github/renovate.json5` | In place |
 | `website/` npm install | none in the repository; a contributor passes `--min-release-age=7` per command | [ADR 0028](adr/0028-no-repo-npm-cooldown.md) | Decided |
 | Python lock | 7-day cutoff | `--exclude-newer` in `python/scripts/compile_constraints.py` | In place |
-| Python lock | bot merge of a patch-only refresh | `python/scripts/classify_lock_refresh.py` and the lock bot GitHub App in `lock-refresh.yml` | Target: in place once a maintainer configures the app (#1925) |
+| Python lock | bot merge of a patch-only refresh | `python/scripts/classify_lock_refresh.py` and the lock bot GitHub App in `lock-refresh.yml` | In place (#1925). The app is configured and its token step runs; the arming path has not yet run on a real eligible diff |
 | Framework releases | "cooling down" until 7 days old, kept out of the lock | `python/scripts/check_framework_releases.py` | In place |
 | Nightly canary and the fresh-resolve jobs | none, on purpose | [ADR 0007](adr/0007-dependency-policy.md) rule 4 | In place |
 
@@ -84,6 +110,21 @@ A bot PR merges itself when all of these hold:
 4. It does not touch `python/`. Renovate ignores that path. The Python lock
    moves only through `lock-refresh.yml`.
 
+```mermaid
+flowchart TD
+  pr[Renovate PR] --> sec{"Security fix?"}
+  sec -->|yes| major
+  sec -->|no| age{"Aged?<br/>patch or digest 7 d, minor 14 d"}
+  age -->|"not yet"| held["Held until it ages"]
+  held --> age
+  age -->|"no publish date"| person
+  age -->|yes| major{"Major update?"}
+  major -->|yes| person["Waits for a maintainer"]
+  major -->|no| ci{"ci-ok green on a head<br/>up to date with develop?"}
+  ci -->|no| person
+  ci -->|yes| merge["Renovate squash-merges into develop"]
+```
+
 The lock-refresh PR merges itself on the same `ci-ok` gate, by squash into
 `develop`, only when the lock bot GitHub App opened it and
 `python/scripts/classify_lock_refresh.py` approved its commit
@@ -93,6 +134,25 @@ It refuses a minor, any `0.x` minor, `0.0.x`, a calendar or two-part version,
 a pre-release, an added or removed package, and any change to the release
 toolchain lock. The PR body lists its reasons. Most refreshes carry at least
 one of these, so most still wait for a maintainer.
+
+```mermaid
+flowchart TD
+  nightly["Nightly matrix green on develop<br/>or manual dispatch"] --> compile["compile_constraints.py<br/>7-day cutoff, a committed pin younger than it is kept"]
+  compile --> down{"A pin moved backwards?"}
+  down -->|yes| fail["No PR: the run fails and the<br/>lock-refresh-failure issue is opened or updated"]
+  down -->|no| diff{"Did python/constraints/ change?"}
+  diff -->|no| current["The lock is current: nothing to refresh"]
+  diff -->|yes| commit["Regenerate the docs and llms outputs, commit"]
+  commit --> classify["classify_lock_refresh.py<br/>HEAD~1 to HEAD"]
+  classify -->|"exit 2: git error"| fail
+  classify -->|"exit 0 eligible, exit 1 not eligible"| push["Disarm any armed auto-merge, force-push bot/lock-refresh,<br/>open or update the PR with the verdict and its reasons"]
+  push --> arm{"Eligible, and the token<br/>came from the lock bot app?"}
+  arm -->|no| person["A maintainer merges once CI is green"]
+  arm -->|yes| armed["Arm squash auto-merge,<br/>pinned to the pushed commit"]
+  armed --> ci{ci-ok green?}
+  ci -->|yes| merged["Squash-merged into develop"]
+  ci -->|no| person
+```
 
 Anything else waits for a person: a red PR, a major, a lock refresh the
 classifier refuses, a PR whose release has no publish date.

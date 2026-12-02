@@ -218,6 +218,22 @@ changed. A newer release of the same package closes the older issue as
 superseded. Once the lock reaches the release, the next run closes the issue
 with a link to the lock commit.
 
+```mermaid
+flowchart TD
+  daily["Daily 05:30 UTC or manual dispatch"] --> detect["detect: check_framework_releases.py<br/>newest stable release ahead of the lock pin"]
+  detect --> evaluate["evaluate: one leg per release<br/>the adapter-contract line with that one pin moved"]
+  detect --> review["ai-review: advisory, read-only"]
+  evaluate --> alert["alert: one open framework-release issue per release"]
+  review --> alert
+  alert --> age{"Release under 7 days old?"}
+  age -->|yes| cooling["Issue says cooling down<br/>and names the date the lock refresh takes it"]
+  age -->|no| aged["Issue says aged: the lock refresh may take it"]
+  cooling --> lock
+  aged --> lock["lock-refresh.yml moves the pin<br/>(ADR 0027 cutoff, ADR 0029 auto-merge)"]
+  lock --> close["The next run closes the issue<br/>with a link to the lock commit"]
+  alert -->|"a newer release of the same package"| superseded["The older issue is closed as superseded"]
+```
+
 What to do with an issue:
 
 - **All green: safe to bump.** The next `lock-refresh.yml` PR may already
