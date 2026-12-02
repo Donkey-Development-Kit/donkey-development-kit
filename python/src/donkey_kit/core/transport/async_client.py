@@ -308,7 +308,7 @@ class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
         if model is not None and stream:
             gspan = start_genai_span(enabled=enabled, capture_content=capture)
             try:
-                gspan.record(request_model=model)
+                gspan.record(request_model=model, residency=self._cfg.residency)
                 settled = await self._send_with_retries(request, gspan, options)
             except BaseException:
                 # No response settled (a transport error or cancellation), or a
@@ -321,7 +321,7 @@ class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
             # Buffered path: the span is a context manager, so it closes even
             # when the send raises before a response exists (#179/#192).
             with genai_span(enabled=enabled, capture_content=capture) as gspan:
-                gspan.record(request_model=model)
+                gspan.record(request_model=model, residency=self._cfg.residency)
                 settled = await self._send_with_retries(request, gspan, options)
         if self._observe_kill(settled[1]):
             # Off the loop: the flush blocks on the exporter (bounded).

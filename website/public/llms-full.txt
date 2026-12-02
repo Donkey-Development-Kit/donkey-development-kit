@@ -8115,6 +8115,7 @@ donkey.policy.provider      = google-model-armor  # who blocked it (provider-bac
 donkey.policy.categories    = [rai_dangerous]     # why: the provider's flagged categories
 donkey.policy.owasp         = LLM01               # OWASP LLM Top 10 (2025) category, when one fits
 donkey.budget.remaining     = 18450
+donkey.residency            = eu                  # the residency requirement, when one is set
 donkey.correlation_id       = …
 donkey.correlation_id.source = adopted       # adopted | minted, inside donkey.run_from_headers() only
 donkey.cost.team            = support
@@ -8152,6 +8153,12 @@ category of the policy that refused the call, such as `LLM01` for a prompt
 injection block or `LLM10` for a budget refusal. It is the same value as the
 exception's `.owasp`, and it is omitted on a refusal no category fits. Group
 refusals by it to report blocks by risk category instead of by policy.
+
+`donkey.residency` is the region your [residency requirement](https://docs.donkey-kit.dev/reference/configuration/control-plane.md#residency-requirement)
+names, set on every model-call span while `residency` is configured and omitted
+otherwise. The SDK refuses to send while the configured endpoints don't match
+it, so the attribute records that the configuration was checked. It is not
+evidence of where the gateway or the model provider processed the call.
 
 The three `donkey.usage.*` counts carry the cost-relevant detail tokens the
 semantic conventions have no pinned key for — cached / cache-write prompt tokens
@@ -9211,6 +9218,13 @@ lives in two places outside the SDK:
 Before you give an auditor a retention period or a region, get both from the
 owners of your telemetry backend and your gateway. Do not take them from this
 page.
+
+What the SDK can show is its own configuration. With a
+[residency requirement](https://docs.donkey-kit.dev/reference/configuration/control-plane.md#residency-requirement)
+set, it refuses to call a control plane outside that region, or an LLM proxy
+you haven't declared to be in it, and each model-call span records the
+requirement as `donkey.residency`. That is evidence the configuration was
+checked, not of where the gateway or its model provider processed the data.
 
 ## What this page does not claim
 
@@ -16305,6 +16319,8 @@ This table is generated from the field table in `core/config.py`.
 | `DONKEY_ON_MODEL_SUBSTITUTION` | `on_model_substitution` | `on_model_substitution` | `off` |
 | `DONKEY_SEND_COST_HEADERS` | `send_cost_headers` | `send_cost_headers` | `false` |
 | `DONKEY_RETRY_MODEL_CALLS_ON_GATEWAY_ERRORS` | `retry_model_calls_on_gateway_errors` | `retry_model_calls_on_gateway_errors` | `false` |
+| `DONKEY_RESIDENCY` | `residency` | `residency` | unset |
+| `DONKEY_LLM_PROXY_REGION` | `llm_proxy_region` | `llm_proxy_region` | unset |
 
 The other pages in this section explain each setting: [Auth modes](https://docs.donkey-kit.dev/reference/configuration/auth.md),
 [Attribution, telemetry & behaviour](https://docs.donkey-kit.dev/reference/configuration/attribution.md) and
@@ -17145,6 +17161,8 @@ request is sent. One error lists every bad field and where each was set:
 | `max_retries`, `registry_cache_ttl_s`, `tool_warn_count`, `tool_warn_tokens` | A whole number, `0` or more |
 | `telemetry`, `telemetry_capture_content`, `telemetry_install_global`, `send_cost_headers`, `retry_model_calls_on_gateway_errors` | `True` or `False` in code; `1`, `true`, `yes`, `on`, `0`, `false`, `no` or `off` (any case) in the environment or a config file |
 | `region` | `us`, `eu`, `ca` or `jp` |
+| `residency` | `us`, `eu`, `ca` or `jp` (any case in the environment or a config file), or unset |
+| `llm_proxy_region` | `us`, `eu`, `ca` or `jp` (any case in the environment or a config file), or unset |
 | `llm_proxy_auth` | `client-id`, `jwt` or `bearer` (any case in the environment or a config file) |
 | `on_model_substitution` | `off` or `raise` (any case in the environment or a config file) |
 | `cost_dimensions`, `high_cardinality_cost_dimensions` | At most 10 names of 1-32 lowercase letters, digits and underscores, each starting with a letter, none repeated and none a fixed dimension; every `high_cardinality_cost_dimensions` name must also be in `cost_dimensions` |
@@ -17323,6 +17341,50 @@ CrewAI, which gets only a header snapshot, sends the auth headers, the
 attribution headers and, with `send_cost_headers`, the configured cost tags. It
 doesn't send per-run values, a per-request business group or cache controls: it
 always sends the configured `business_group`.
+
+## Residency requirement
+
+Set `residency` to the one region your deployment must stay in, and the SDK
+refuses a configuration whose endpoints point somewhere else. It never
+switches to another region on its own: a mismatch raises `ConfigError`
+before any request is sent.
+
+| Env var | `DonkeyConfig` field | Meaning |
+|---|---|---|
+| `DONKEY_RESIDENCY` | `residency` | The required region: `us`, `eu`, `ca` or `jp`. Unset (the default) means no requirement and no check. |
+| `DONKEY_LLM_PROXY_REGION` | `llm_proxy_region` | The region your LLM proxy runs in, as you declare it. Required for model calls while `residency` is set. |
+
+Each capability is checked before the SDK uses it, by the same validation
+that reports missing fields:
+
+- **Control plane.** With no `base_url`, `region` must equal `residency`. With
+  a `base_url`, its host must be that region's control-plane host (for `eu`,
+  `eu1.anypoint.mulesoft.com`), and `region` is ignored, as it is for the
+  requests themselves.
+- **LLM proxy.** `llm_proxy_region` must be set and equal `residency`. The SDK
+  can't read a gateway's region from its URL, so it checks your declaration
+  instead. That catches a configuration copied between environments without
+  being updated. It doesn't tell you where the gateway runs.
+
+The two are independent, like their credentials: a model call checks only the
+LLM proxy, and a registry call only the control plane.
+
+```python
+cfg = DonkeyConfig.resolve(residency="eu", region="eu", llm_proxy_region="us")
+cfg.validated(need="llm")
+# ConfigError: Residency requirement not met for 'llm': residency is 'eu' (set in code),
+# but llm_proxy_region is 'us' (set in code).
+```
+
+`donkey doctor` runs the same check and shows a mismatch on its `config`
+line. While `residency` is set, every model-call span carries it as
+`donkey.residency` (see [OpenTelemetry spans](https://docs.donkey-kit.dev/telemetry.md)).
+
+  **This checks configuration. It doesn't guarantee where your data goes.**
+  The model provider the gateway routes to, your OTLP collector, A2A peers and
+  MCP servers are outside the check, and so is where the gateway stores logs
+  and analytics. Get those from the owners of each system. See
+  [Retention and residency](https://docs.donkey-kit.dev/audit-evidence.md#retention-and-residency).
 
 ## Next steps
 

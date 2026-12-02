@@ -58,6 +58,7 @@ __all__ = [
     "DONKEY_POLICY_OWASP",
     "DONKEY_POLICY_PROVIDER",
     "DONKEY_POLICY_TYPE",
+    "DONKEY_RESIDENCY",
     "DONKEY_ROUTING_FALLBACK",
     "DONKEY_ROUTING_MATCHED_TOPIC",
     "DONKEY_ROUTING_SCORE",
@@ -156,6 +157,9 @@ DONKEY_POLICY_CATEGORIES = "donkey.policy.categories"
 # The OWASP Top 10 for LLM Applications (2025) category of a refusal (#318); omitted when none fits.
 DONKEY_POLICY_OWASP = "donkey.policy.owasp"
 DONKEY_BUDGET_REMAINING = "donkey.budget.remaining"
+# The region the config's residency requirement named and validated() checked (#239): a
+# configuration fact, not proof of where the data went. Omitted when no requirement is set.
+DONKEY_RESIDENCY = "donkey.residency"
 # Cost-attribution dimensions (docs/verified-apis.md §3, BG §1.7, #196). One
 # donkey.cost.* attribute per fixed dimension; ``enduser.id`` keeps its dotted
 # external name. These carry the full value even while the request-header
@@ -436,6 +440,7 @@ def build_genai_attributes(
     policy_provider: str | None = None,
     policy_categories: list[str] | None = None,
     budget_remaining: int | None = None,
+    residency: str | None = None,
     cost_team: str | None = None,
     cost_project: str | None = None,
     cost_env: str | None = None,
@@ -506,6 +511,8 @@ def build_genai_attributes(
         attrs[DONKEY_POLICY_CATEGORIES] = policy_categories
     if budget_remaining is not None:
         attrs[DONKEY_BUDGET_REMAINING] = budget_remaining
+    if residency is not None:
+        attrs[DONKEY_RESIDENCY] = residency
     fixed = (DONKEY_COST_TEAM, DONKEY_COST_PROJECT, DONKEY_COST_ENV, DONKEY_COST_ENDUSER)
     values = (cost_team, cost_project, cost_env, cost_enduser_id)
     # Custom dimensions (#316) share the namespace: donkey.cost.<declared name>.

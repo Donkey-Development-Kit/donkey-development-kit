@@ -208,7 +208,7 @@ class DonkeyClient(_GovernedPipeline, httpx.Client):
             # telemetry off (see DonkeyAsyncClient.send, #193, #817).
             gspan = start_genai_span(enabled=enabled, capture_content=capture)
             try:
-                gspan.record(request_model=model)
+                gspan.record(request_model=model, residency=self._cfg.residency)
                 settled = self._send_with_retries(request, gspan, options)
             except BaseException:
                 gspan.set_error()
@@ -216,7 +216,7 @@ class DonkeyClient(_GovernedPipeline, httpx.Client):
                 raise
         else:
             with genai_span(enabled=enabled, capture_content=capture) as gspan:
-                gspan.record(request_model=model)
+                gspan.record(request_model=model, residency=self._cfg.residency)
                 settled = self._send_with_retries(request, gspan, options)
         if self._observe_kill(settled[1]):
             spanflush.flush()

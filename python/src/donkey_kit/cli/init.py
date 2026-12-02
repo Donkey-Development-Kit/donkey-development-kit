@@ -66,11 +66,16 @@ _INIT_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "llm_proxy_client_id",
             "llm_proxy_wallet_client_id",
             "llm_proxy_key_header",
+            "llm_proxy_region",
         ),
     ),
     (
         "Attribution",
         ("application_name", "business_group"),
+    ),
+    (
+        "Residency: a region requirement, checked against region and llm_proxy_region",
+        ("residency",),
     ),
 )
 

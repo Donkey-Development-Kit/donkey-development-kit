@@ -117,6 +117,13 @@ Before you give an auditor a retention period or a region, get both from the
 owners of your telemetry backend and your gateway. Do not take them from this
 page.
 
+What the SDK can show is its own configuration. With a
+[residency requirement](https://docs.donkey-kit.dev/reference/configuration/control-plane.md#residency-requirement)
+set, it refuses to call a control plane outside that region, or an LLM proxy
+you haven't declared to be in it, and each model-call span records the
+requirement as `donkey.residency`. That is evidence the configuration was
+checked, not of where the gateway or its model provider processed the data.
+
 ## What this page does not claim
 
 - It does not say any log, span or gateway record is complete. A span exists

@@ -704,7 +704,8 @@ type = "layers"
 # _window (the window state every budget window shares, #1025), and _scope_entry
 # (the scopes' per-entry reset tokens, #1484), and toml_text (the TOML text init and
 # scaffold write, #1747), and _config_values (config's value parsers, #1872);
-# capability_overrides (the llm_capabilities table, #1872) sits beside cost, under config.
+# capability_overrides (the llm_capabilities table, #1872) sits beside cost, under config,
+# and so does residency (the residency assertion validated() runs, #239).
 containers = ["donkey_kit.core"]
 exhaustive = true
 layers = [
@@ -713,7 +714,7 @@ layers = [
     "budget | cache | cachecontrol | identity | telemetry | toolspec",
     "auth | correlation | spanflush",
     "config | runspan",
-    "capability_overrides | classifier | cost | endpoints | header_names | reactions | refusals",
+    "capability_overrides | classifier | cost | endpoints | header_names | reactions | refusals | residency",
     "tool_access",
     "_policy_spec",
     "jsonrpc_refusals",

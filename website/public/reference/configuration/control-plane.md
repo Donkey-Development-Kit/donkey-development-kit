@@ -149,6 +149,50 @@ attribution headers and, with `send_cost_headers`, the configured cost tags. It
 doesn't send per-run values, a per-request business group or cache controls: it
 always sends the configured `business_group`.
 
+## Residency requirement
+
+Set `residency` to the one region your deployment must stay in, and the SDK
+refuses a configuration whose endpoints point somewhere else. It never
+switches to another region on its own: a mismatch raises `ConfigError`
+before any request is sent.
+
+| Env var | `DonkeyConfig` field | Meaning |
+|---|---|---|
+| `DONKEY_RESIDENCY` | `residency` | The required region: `us`, `eu`, `ca` or `jp`. Unset (the default) means no requirement and no check. |
+| `DONKEY_LLM_PROXY_REGION` | `llm_proxy_region` | The region your LLM proxy runs in, as you declare it. Required for model calls while `residency` is set. |
+
+Each capability is checked before the SDK uses it, by the same validation
+that reports missing fields:
+
+- **Control plane.** With no `base_url`, `region` must equal `residency`. With
+  a `base_url`, its host must be that region's control-plane host (for `eu`,
+  `eu1.anypoint.mulesoft.com`), and `region` is ignored, as it is for the
+  requests themselves.
+- **LLM proxy.** `llm_proxy_region` must be set and equal `residency`. The SDK
+  can't read a gateway's region from its URL, so it checks your declaration
+  instead. That catches a configuration copied between environments without
+  being updated. It doesn't tell you where the gateway runs.
+
+The two are independent, like their credentials: a model call checks only the
+LLM proxy, and a registry call only the control plane.
+
+```python
+cfg = DonkeyConfig.resolve(residency="eu", region="eu", llm_proxy_region="us")
+cfg.validated(need="llm")
+# ConfigError: Residency requirement not met for 'llm': residency is 'eu' (set in code),
+# but llm_proxy_region is 'us' (set in code).
+```
+
+`donkey doctor` runs the same check and shows a mismatch on its `config`
+line. While `residency` is set, every model-call span carries it as
+`donkey.residency` (see [OpenTelemetry spans](https://docs.donkey-kit.dev/telemetry.md)).
+
+  **This checks configuration. It doesn't guarantee where your data goes.**
+  The model provider the gateway routes to, your OTLP collector, A2A peers and
+  MCP servers are outside the check, and so is where the gateway stores logs
+  and analytics. Get those from the owners of each system. See
+  [Retention and residency](https://docs.donkey-kit.dev/audit-evidence.md#retention-and-residency).
+
 ## Next steps
 
 - [Overview & all settings](https://docs.donkey-kit.dev/reference/configuration.md): every setting, precedence and the trust rules for config files.
