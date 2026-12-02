@@ -126,8 +126,8 @@ class ExchangeRegistry:
             raise ValueError(f"limit must be at least 1, not {limit}.")
         if domain is not None:
             raise _verify.blocked(
-                "search(domain=): Exchange's assets query has no domain filter, and "
-                "where a domain lives on an asset is unconfirmed. Filter with tags= instead."
+                "search(domain=): Exchange has no domain filter, and its asset types carry no "
+                "domain field (docs/verified-apis.md §7). Filter with tags= instead."
             )
         if governed or environment is not None:
             raise _verify.blocked(

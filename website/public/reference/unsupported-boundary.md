@@ -110,13 +110,80 @@ tool calls.
   proxies stream normal chunks, and a `Format=Gemini` proxy's native
   `streamGenerateContent` route streams correctly.
 
+## Known gaps
+
+Some places in the SDK refuse to run because the platform contract behind
+them is unverified, unsupported, or not built. Each one raises
+`NotImplementedError("blocked on verification: …")` (the hidden
+`donkey status` command prints the same text and exits 3) **before any network
+request**, so none of them can send a guessed call. They are listed here so a
+security or procurement review does not have to read the source to find them.
+A CI test keeps this section in step with the code: a new guard without a row
+here fails the build.
+
+Last re-checked 2026-12-02. "Evidence" names how the fact was established; the
+[verification ledger](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/docs/verified-apis.md)
+has the detail.
+
+### Settled: Exchange does not have it
+
+These two will not lift unless Exchange changes. A read-only introspection of
+the Exchange Graph API on 2026-12-02 re-confirmed both: the v1 `SearchAsset`
+input has no `domain` field, neither the v1 nor the v2 `Asset` type has one,
+and a search for `types: ["a2a-agent"]` returned no assets while
+`types: ["agent"]` returned agents.
+
+| Guard | Source | Why it is refused | Evidence | Lifts when |
+|---|---|---|---|---|
+| `search(domain=)` | `registry/exchange.py` · `ExchangeRegistry.search` | Exchange has no domain filter and no domain field on an asset. | VERIFIED (LIVE) 2026-10-27, re-verified 2026-12-02 (ledger §7, #53). | Exchange adds a domain field. Filter with `tags=` today. |
+| `search(asset_types=["a2a-agent"])` | `registry/exchange.py` · `ExchangeRegistry.search` | `a2a-agent` is not an Exchange asset type: an A2A agent publishes as `agent`. | VERIFIED (LIVE) 2026-10-27, re-verified 2026-12-02 (ledger §7, #53, #1260). | Exchange adds the type. Pass `asset_types=["agent"]` today. |
+
+### Reads verified, feature not built
+
+The platform reads exist and are verified. The SDK has not built the feature on
+top of them, and each has a working alternative today.
+
+| Guard | Source | Why it is refused | Evidence | Lifts when |
+|---|---|---|---|---|
+| `search(governed=, environment=)` | `registry/exchange.py` · `ExchangeRegistry.search` | The governed-state join over API Manager instances is not built into `search()`. | The per-instance policy read is VERIFIED (LIVE) 2026-10-28 (ledger §7, #54). | A maintainer decision to build the join. `donkey.tools.discover()` reads each asset's governed state today. |
+| `ExchangeRegistry.warm()` | `registry/exchange.py` · `ExchangeRegistry.warm` | The environment-wide governed-state index is not built. API Manager has no bulk policy read, so such an index costs one read per instance. | VERIFIED (LIVE) 2026-10-28 (ledger §7, #54). | A maintainer decision to build the index. `donkey.tools.warm()` pre-fills discovery today. |
+| `donkey status` (hidden, exits 3) | `cli/_blocked.py` · `status` | A per-asset "reachable" check has no ledger row. "Published" and "governed" are verified. | Ledger §7. | A verified reachability read. `donkey verify` reports published and governed state today. |
+
+### Waiting on a descriptor or CI format
+
+Publishing scanned MCP servers and A2A agents works today through
+`donkey publish`. These guards cover the general `Publication` object, whose
+descriptor derivation and CI artifact format are not settled.
+
+| Guard | Source | Why it is refused | Evidence | Lifts when |
+|---|---|---|---|---|
+| `Publication.preview()` | `registry/publication.py` · `Publication.preview` | Descriptor derivation for a `Publication` and the Exchange entry render are not verified, per the guard. The framework-level `derive_descriptor()` reads are verified (ledger §10); whether that settles this guard is a maintainer decision. | No ledger row for the render shape. | A maintainer decision on the render shape. `check_description_quality()` runs today. |
+| `Publication.export()` | `registry/publication.py` · `Publication.export` | The CI artifact format is unresolved, so there is nothing to export. | No ledger row: the format is an open design question. | A format is chosen. Run `donkey publish` from CI today. |
+| `publish_if_changed()` | `registry/publication.py` · `publish_if_changed` | Descriptor derivation for a `Publication` is not verified, per the guard (see `Publication.preview()` above). The publish mechanism and digest storage are verified (#218). | Ledger §7. | A maintainer decision, as for `preview()`. `donkey publish` publishes scanned MCP servers today. |
+| `Publication.verify()` for asset types other than MCP servers and A2A agents | `registry/publication.py` · `Publication.verify` | Only the MCP `mcp-metadata` read (#991) and the A2A agent card read (#1354) are verified as drift checks. | VERIFIED (LIVE), ledger §7. | A drift read is verified for the asset type. |
+
+### Upstream version tripwires
+
+The SDK verified the shape of a framework API at a specific version. If an
+installed version differs, the adapter refuses with this message instead of
+leaking an `ImportError` or `TypeError`, or, for ADK, instead of silently
+bypassing the gateway. The nightly framework matrix is what notices an
+upstream rename.
+
+| Guard | Source | Why it is refused | Evidence | Lifts when |
+|---|---|---|---|---|
+| `donkey.adk.gemini()` on an old ADK | `integrations/adk.py` · `ADKAdapter.gemini` | `google.adk.models.Gemini` lacks `base_url` or `client_kwargs`. Below `google-adk` 2.4 ADK drops the governed client without an error. | Ledger §8 and §8.3 (#735). | `pip install -U 'donkey-kit[adk]'`. |
+| Agent Framework `chat_client()`, class import | `integrations/agent_framework.py` · `AgentFrameworkAdapter.chat_client` | `agent_framework.openai.OpenAIChatClient` is not importable, so the installed version renamed it. | VERIFIED (LIVE) on agent-framework 1.19.0 (ledger §8, §8.3). | Install a version that has the class, or the adapter follows a rename. |
+| Agent Framework `chat_client()`, constructor | `integrations/agent_framework.py` · `AgentFrameworkAdapter.chat_client` | The constructor rejects `model=`, `base_url=`, `api_key=` or `default_headers=`, so the installed version renamed a keyword. | VERIFIED (LIVE) on agent-framework 1.19.0 (ledger §8). | As above. |
+| Agent Framework `policy_middleware()` | `integrations/agent_framework.py` · `AgentFrameworkAdapter.policy_middleware` | `agent_framework.chat_middleware` is not importable. | UNVERIFIED: the signature is confirmed on agent-framework 1.19.0, pending a live run and maintainer sign-off (ledger §8). | As above. |
+| Tool introspection for an unlisted framework | `registry/introspect.py` · `_unsupported` | The SDK does not know where that framework keeps the schema it computed, so it cannot derive a descriptor. | The supported readers are VERIFIED (local capture), ledger §10. | A reader for that framework is verified and added to §10. |
+| Tool introspection for an ADK tool without a schema | `registry/introspect.py` · `_adk` | The ADK declaration has no `parameters_json_schema`. The SDK reads ADK's private `_get_declaration()`. | VERIFIED (local capture) on google-adk 2.13.0, a private method (ledger §10). | ADK exposes the schema, or the declaration carries it. |
+
 ## Deliberately outside the boundary
 
 - `Publication.preview()`, `Publication.export()` and
   `donkey.registry.warm()` are Roadmap, not
-  hidden dependencies. Today they raise
-  `NotImplementedError("blocked on verification: …")` before making any
-  network request, so they are not classified above.
+  hidden dependencies. They are three of the [known gaps](#known-gaps) above.
 - `donkey.as_user()` forwards the user's token on model calls and on the MCP
   tool sets bound in its block; the gateway runs the exchange. It adds no
   platform API: the token rides only to the Model Proxy and the governed MCP

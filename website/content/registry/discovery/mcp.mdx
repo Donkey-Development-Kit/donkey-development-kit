@@ -109,8 +109,9 @@ latest version:
   provider; read what one declares with
   [`donkey.registry.llm_metadata()`](/registry/discovery/models#reading-an-llm-assets-metadata). A tag is an Exchange tag.
 - `domain`, `environment`, `governed` and the `"a2a-agent"` type raise
-  `NotImplementedError` for now. Exchange has no domain filter, and
-  `environment` and `governed` need the governed-state join below.
+  `NotImplementedError` for now. Exchange has no domain filter or domain field,
+  and `environment` and `governed` need the governed-state join below. Each is a
+  [known gap](/reference/unsupported-boundary#known-gaps).
 
 ## Resolving an MCP server
 
