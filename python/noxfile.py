@@ -154,6 +154,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
         "-c constraints/openai-agents-demo-py3.11.txt"
     ),
+    "adk-demo": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,adk,local,otel]" --group dev '
+        "-c constraints/adk-demo-py3.11.txt"
+    ),
     "docs-llms-drift": None,
     "docs-site": None,
     "renovate-config": None,
@@ -598,6 +603,26 @@ def openai_agents_demo(session: nox.Session) -> None:
             "-q",
             "--donkey-conformance",
             "--donkey-agent=examples.openai_agents.main:build",
+            f"--donkey-mode={mode}",
+        )
+
+
+@nox.session(name="adk-demo", python="3.11")
+def adk_demo(session: nox.Session) -> None:
+    """The third deep adapter's Scenario A, then through conformance in both modes
+    (#1959, BG §1.8)."""
+    _install(session, "adk-demo")
+    # No mypy step: google.adk.* is follow_imports = "skip", so typecheck-and-lint
+    # already covers examples.adk (unlike langgraph-demo, #721).
+    _bounded(session, 120, "-m", "examples.adk.main")
+    for mode in ("in-process", "server"):
+        session.run(
+            "python",
+            "-m",
+            "pytest",
+            "-q",
+            "--donkey-conformance",
+            "--donkey-agent=examples.adk.main:build",
             f"--donkey-mode={mode}",
         )
 

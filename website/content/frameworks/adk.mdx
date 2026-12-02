@@ -24,7 +24,9 @@ of two ways, depending on the proxy's ingress **Format**:
 - A native `google.adk.models.lite_llm.LiteLlm` or `google.adk.models.Gemini`,
   with the proxy auth and attribution headers set.
 - For `model()`: the `openai/` model prefix and LiteLLM kwarg names handled
-  automatically. Supported at `connection_kwargs()`. LiteLLM gets a pre-built
+  automatically. Google ADK is a conformance-tested adapter, the third after
+  LangGraph and the OpenAI Agents SDK; see
+  [Support triage with Google ADK](/scenarios/support-triage-adk). LiteLLM gets a pre-built
   OpenAI `client` that sends through the SDK's shared HTTP client, so per-run
   correlation, retries, spans, `donkey.last_call` and the `jwt`-mode JWT apply
   (see [Notes](#notes)). Inside `donkey.run()` or `@donkey.governed`, a
@@ -324,6 +326,14 @@ run in `asyncio.run(...)` can build the `Donkey` (or call the module-level
   `litellm` does not install, so an agent with tools fails with "No module
   named 'mcp'". If you install `litellm` yourself rather than through the
   extra, install `litellm[mcp]`.
+
+- **ADK is held to the conformance bar.** CI runs the SDK's `build()` for ADK
+  through the customer-facing conformance plugin on every pull request, and the
+  nightly matrix reruns it against the newest `google-adk`. Three asserted
+  exemptions remain, all on the MCP `ToolSet.adk()` binding; the README's
+  [exemptions table](https://github.com/Donkey-Development-Kit/donkey-development-kit#conformance-exemptions)
+  gives each reason. To grade your own agent the same way, see
+  [Testing & conformance](/testing).
 
 See the [error taxonomy](/errors) for how proxy rejections surface through
 ADK's `LiteLlm` model, and [Native Gemini](#native-gemini) for `gemini()`.

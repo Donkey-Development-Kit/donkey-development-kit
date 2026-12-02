@@ -8,7 +8,11 @@ go on the wire. LiteLLM raises its own errors, so a refusal becomes a **typed
 error** only inside `donkey.run()` or `@donkey.governed`. Script 02 calls the
 agent outside them, so it shows LiteLLM's own error.
 
-Both scripts need a live gateway; there is no offline ADK script.
+Both scripts need a live gateway. For an ADK run with no gateway, use the
+[support-triage demo](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md): `python -m examples.adk.main`
+from the SDK's `python/` directory runs five tickets through an `InMemoryRunner`
+against the [local simulator](https://docs.donkey-kit.dev/simulator.md), and the fifth comes back as a typed
+`PIIDetected`.
 
 | # | Script | Shows | Needs |
 | --- | --- | --- | --- |

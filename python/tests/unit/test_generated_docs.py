@@ -202,6 +202,8 @@ def test_every_adapter_factory_has_a_ledger_status() -> None:
     assert {s.verification for s in rows} == {"live-verified"}
     assert by_call["donkey.langgraph.chat_model()"].conformance_tested
     assert by_call["donkey.openai_agents.model()"].conformance_tested
+    assert by_call["donkey.adk.model()"].conformance_tested
+    assert by_call["donkey.adk.gemini()"].conformance_tested
 
 
 def test_ledger_status_labels_are_never_invented() -> None:

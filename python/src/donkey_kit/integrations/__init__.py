@@ -117,11 +117,12 @@ class AdapterSpec:
     cls: str
     extra: str
     #: Whether this adapter is held to the conformance suite in CI (`BG §1.8`).
-    #: The roster is deliberately "two deep, six shallow": LangGraph and the
-    #: OpenAI Agents SDK are conformance-tested; the other six are supported at
-    #: ``connection_kwargs()`` only. A deep adapter is promoted from demand
-    #: evidence, one at a time (the Agents SDK by Phase 1 demand, #223; #244) —
-    #: never guessed up front. Replaces the retired Tier 1/Tier 2 split (#197).
+    #: The roster is deliberately "three deep, five shallow": LangGraph, the
+    #: OpenAI Agents SDK and Google ADK are conformance-tested; the other five are
+    #: supported at ``connection_kwargs()`` only. A deep adapter is promoted from
+    #: demand evidence, one at a time (the Agents SDK by Phase 1 demand, #223; ADK,
+    #: #1959; #244) — never guessed up front. Replaces the retired Tier 1/Tier 2
+    #: split (#197).
     conformance_tested: bool
     #: The modules the adapter's factories need, probed with
     #: ``importlib.util.find_spec`` so ``Donkey.__getattr__`` can raise the
@@ -190,9 +191,9 @@ def missing_framework_error(extra: str, missing: str | None = None) -> ImportErr
     )
 
 
-# Two deep, six shallow (`BG §1.8`, #197, #223): LangGraph and the OpenAI Agents
-# SDK are conformance-tested; the other six are supported at
-# ``connection_kwargs()`` only. All eight keep their adapter, extra, and
+# Three deep, five shallow (`BG §1.8`, #197, #223, #1959): LangGraph, the OpenAI
+# Agents SDK and Google ADK are conformance-tested; the other five are supported
+# at ``connection_kwargs()`` only. All eight keep their adapter, extra, and
 # module-level factory — this is a support-tier flag, not a removal.
 ADAPTERS: dict[str, AdapterSpec] = {
     "langgraph": AdapterSpec(
@@ -208,7 +209,7 @@ ADAPTERS: dict[str, AdapterSpec] = {
         ".adk",
         "ADKAdapter",
         "adk",
-        conformance_tested=False,
+        conformance_tested=True,
         probe=("google.adk", "litellm"),
     ),
     "strands": AdapterSpec(

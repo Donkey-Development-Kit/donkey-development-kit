@@ -32,6 +32,7 @@ when they may change, is in [API stability](docs/api-stability.md).
   - [Budget headers (not breaking)](#budget-headers-not-breaking)
   - [ADK gemini() and model() return subclasses (not breaking)](#adk-gemini-and-model-return-subclasses-not-breaking)
   - [OpenAI Agents SDK is a conformance-tested adapter (not breaking)](#openai-agents-sdk-is-a-conformance-tested-adapter-not-breaking)
+  - [Google ADK is a conformance-tested adapter (not breaking)](#google-adk-is-a-conformance-tested-adapter-not-breaking)
   - [New public names (not breaking)](#new-public-names-not-breaking)
   - [If you used a 0.2.0 pre-release](#if-you-used-a-020-pre-release)
 - [0.1.3: no breaking changes](#013-no-breaking-changes)
@@ -621,6 +622,20 @@ model inputs and outputs to OpenAI, outside the gateway and its policies. DDK
 doesn't change that global setting for you (ADR 0010). Turn it off with
 `agents.set_tracing_disabled(True)`, `RunConfig(tracing_disabled=True)` or
 `OPENAI_AGENTS_DISABLE_TRACING=1` (#1434).
+
+### Google ADK is a conformance-tested adapter (not breaking)
+
+`donkey.adk` moves to the conformance-tested tier next to LangGraph and the
+OpenAI Agents SDK (#1959). Nothing about `model()`, `gemini()` or
+`connection_kwargs()` changes. CI now runs the ADK example's `build()` through
+the customer conformance kit on every pull request, and the nightly matrix
+re-runs it against the newest `google-adk`. The three asserted exemptions on
+the MCP `ToolSet.adk()` binding stay in the README's exemptions table.
+
+If you drive an ADK `Runner` directly and want a refusal typed where the model
+call failed, add an `on_model_error_callback` that classifies the gateway's
+response, as `examples/adk/main.py` does. Inside `donkey.run()` or
+`@donkey.governed` the typed-refusal bridge already does it for you.
 
 ### New public names (not breaking)
 
