@@ -151,7 +151,9 @@ donkey doctor --offline          # make no network call
 `donkey doctor --offline` reads the configuration and prints every endpoint
 and where it came from, and sends nothing. Use it where the network is closed
 or you want to see what a process would contact before it runs. The telemetry
-endpoint is listed too, when one is set. The `credentials`, `gateway` and
+endpoint is listed too, when one is set. With
+[log records](https://docs.donkey-kit.dev/telemetry.md#opentelemetry-log-records) on, a
+`telemetry logs endpoint` line names where they go. The `credentials`, `gateway` and
 `model` lines show as not checked, and the run exits `0` unless the
 configuration itself is invalid.
 

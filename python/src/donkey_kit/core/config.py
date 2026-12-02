@@ -161,6 +161,7 @@ class ConfigOverrides(TypedDict, total=False):
     telemetry: bool
     telemetry_capture_content: bool
     telemetry_install_global: bool
+    telemetry_logs: bool
     allow_a2a_sdk_telemetry: bool
     on_model_substitution: OnModelSubstitution
     send_cost_headers: bool
@@ -382,6 +383,10 @@ class DonkeyConfig:
     # exports through a DDK-scoped provider and defers to any global one the host sets
     # (#732, docs/adr/0010-no-hidden-global-side-effects.md).
     telemetry_install_global: bool = False
+    # Ship the SDK's structured log records (a call's outcome, a retry, an approval event)
+    # to the OTLP logs endpoint. Default FALSE: a second signal is a second egress path,
+    # so it is opt-in beside the span export (#1945, core/logship.py).
+    telemetry_logs: bool = False
     # SDK tracing may export sensitive diagnostics; independent permission (#1395).
     allow_a2a_sdk_telemetry: bool = False
     # On a model substitution (see ``OnModelSubstitution``, #309): default "off".
@@ -854,6 +859,7 @@ _FIELDS: tuple[_Field, ...] = (
     _Field("telemetry", "DONKEY_TELEMETRY", as_bool, is_bool),
     _Field("telemetry_capture_content", "DONKEY_TELEMETRY_CAPTURE_CONTENT", as_bool, is_bool),
     _Field("telemetry_install_global", "DONKEY_TELEMETRY_INSTALL_GLOBAL", as_bool, is_bool),
+    _Field("telemetry_logs", "DONKEY_TELEMETRY_LOGS", as_bool, is_bool),
     _Field("allow_a2a_sdk_telemetry", "DONKEY_ALLOW_A2A_SDK_TELEMETRY", as_bool, is_bool),
     _Field(
         "on_model_substitution", "DONKEY_ON_MODEL_SUBSTITUTION", as_token, one_of("off", "raise")

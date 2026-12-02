@@ -266,6 +266,13 @@ Approval spans go to the same tracer as DDK's other spans (see
 read, so `DONKEY_TELEMETRY=false` does not stop them reaching a
 `TracerProvider` your process installed itself.
 
+With [log records](/telemetry#opentelemetry-log-records) on (new in 0.4.0,
+`DONKEY_TELEMETRY_LOGS=true`), each event is also sent as an OTLP log record
+named after it, such as `donkey.approval.rejected`, with the same attributes.
+A rejection, a timeout and a refused resume are `WARN`, and the rest are
+`INFO`. Unlike the spans, records need a `Donkey` built with the setting on, so
+`DONKEY_TELEMETRY=false` or `DONKEY_TELEMETRY_LOGS=false` stops them.
+
 ## Pending approvals live in memory
 
 Each client's registry is in-process memory. A restart forgets every pending

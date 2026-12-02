@@ -2874,3 +2874,24 @@ Two findings bound what `as_user()`'s forward-unchanged design covers:
   `GatewayApprovalDenied` (#1320). `ToolSet.wait_for_gateway_approval()` waits on
   `tools/list` (#214); how each framework surfaces the same answers on `tools/call` is in §9.
   The `502` `ciba_initiation_failed` shape is `VERIFIED (LIVE)` too (§4 table, 2026-10-29).
+
+## 14. OpenTelemetry log records (BG §1.6, #1945)
+
+With `telemetry_logs` on, the SDK exports its own events (`donkey.call`,
+`donkey.call.retry`, `donkey.approval.<outcome>`) as OTLP log records through
+the OpenTelemetry Python logs SDK ([ADR 0032](adr/0032-otlp-log-records.md)).
+OTLP is a standard protocol, not an Anypoint surface, so there is no
+`_verify.blocked` guard. What needed checking is the private logs SDK
+(`opentelemetry.sdk._logs`), which changed shape inside the supported range.
+Every row is a local round trip: records decoded as `ExportLogsServiceRequest`
+at a loopback HTTP receiver. **No backend is verified to ingest them**,
+Anypoint Monitoring included.
+
+| Item | Where used | Status | Verified value | Date | Source |
+|---|---|---|---|---|---|
+| `LoggerProvider`, `BatchLogRecordProcessor`, `OTLPLogExporter` (HTTP) | `core/logship.py` `configure_log_export` | VERIFIED (local round-trip) | `opentelemetry.sdk._logs.LoggerProvider()`, `opentelemetry.sdk._logs.export.BatchLogRecordProcessor`, `opentelemetry.exporter.otlp.proto.http._log_exporter.OTLPLogExporter()` (reads `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` / `OTEL_EXPORTER_OTLP_ENDPOINT` itself). Global install: `opentelemetry._logs.set_logger_provider`. A host's provider is detected as anything but the API's `ProxyLoggerProvider` | 2026-12-02 | `tests/unit/test_logship.py` |
+| `Logger.emit` record form | `core/logship.py` `_send` | VERIFIED (local round-trip) | Up to 1.37: `Logger.emit(LogRecord(timestamp, trace_id, span_id, trace_flags, severity_text, severity_number, body, resource, attributes))` with the SDK `LogRecord`; trace and span ids taken from the call's span context | 2026-12-02 | smoke run at `opentelemetry-sdk` 1.24.0, 1.26.0, 1.28.0, 1.30.0–1.37.0 |
+| `Logger.emit` keyword form | `core/logship.py` `_send` | VERIFIED (local round-trip) | From 1.38: `Logger.emit(timestamp=, context=, severity_number=, severity_text=, body=, attributes=)`; the SDK `LogRecord` is gone. The form is chosen by `"body" in inspect.signature(logger.emit).parameters`, once per logger class | 2026-12-02 | smoke run at 1.38.0, 1.39.0, 1.42.0, 1.45.2; `tests/unit/test_logship.py` at the lock |
+| Trace and span id join | `core/telemetry.py` `GenAiSpan.as_context()`, `core/logship.py` | VERIFIED (local round-trip) | The record carries the call span's `trace_id` and `span_id` for an async, a sync and a streamed call (the streamed span is never current, so the context is passed explicitly) | 2026-12-02 | `tests/unit/test_logship.py` |
+| `LoggerProvider.force_flush` return value | `core/spanflush.py` `flush_owned` | DOCUMENTED (upstream) | At 1.33.0 and 1.33.1 the batch processor's `force_flush` returns `None` and the provider reports `False`, so `Donkey.flush_telemetry()` returns `False` although the records were exported. Every other probed release returns `True`. Recorded, not worked around | 2026-12-02 | smoke run |
+| gRPC protocol | `core/logship.py` | NOT SUPPORTED | `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` / `OTEL_EXPORTER_OTLP_PROTOCOL` = `grpc` warns once with `TelemetryExportWarning` and exports nothing; the `[otel]` extra ships only the HTTP exporter | 2026-12-02 | `tests/unit/test_logship.py` |

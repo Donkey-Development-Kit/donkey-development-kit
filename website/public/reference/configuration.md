@@ -83,6 +83,7 @@ This table is generated from the field table in `core/config.py`.
 | `DONKEY_TELEMETRY` | `telemetry` | `telemetry` | `true` |
 | `DONKEY_TELEMETRY_CAPTURE_CONTENT` | `telemetry_capture_content` | `telemetry_capture_content` | `false` |
 | `DONKEY_TELEMETRY_INSTALL_GLOBAL` | `telemetry_install_global` | `telemetry_install_global` | `false` |
+| `DONKEY_TELEMETRY_LOGS` | `telemetry_logs` | `telemetry_logs` | `false` |
 | `DONKEY_ALLOW_A2A_SDK_TELEMETRY` | `allow_a2a_sdk_telemetry` | `allow_a2a_sdk_telemetry` | `false` |
 | `DONKEY_ON_MODEL_SUBSTITUTION` | `on_model_substitution` | `on_model_substitution` | `off` |
 | `DONKEY_SEND_COST_HEADERS` | `send_cost_headers` | `send_cost_headers` | `false` |

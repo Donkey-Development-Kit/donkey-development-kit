@@ -23,6 +23,7 @@ traffic, and it ships no usage reporting of its own.
 | The LLM proxy | Every governed model call | `DONKEY_LLM_PROXY_URL` |
 | The Anypoint control plane | Only the calls that need it: Exchange search, publish, verify, and the token exchange for control-plane credentials | `ANYPOINT_BASE_URL` for an explicit host, or `ANYPOINT_REGION` for one of the four Anypoint cloud regions |
 | Your OTLP collector | Only when you set an OTLP endpoint | `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` |
+| Your OTLP collector, for log records | Only with `DONKEY_TELEMETRY_LOGS=true` and an OTLP endpoint (new in 0.4.0, off by default) | `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, else `OTEL_EXPORTER_OTLP_ENDPOINT` |
 
 **The control-plane default is a cloud host.** With no override, the control
 plane resolves to the `us` region's Anypoint host. That is a deliberate
@@ -35,7 +36,9 @@ works against one.
 
 An unreachable collector does not stall your agent. The span exporter runs on
 a background thread, so ending a span only queues it, and a test holds that
-for a collector that never answers.
+for a collector that never answers. The opt-in
+[log records](https://docs.donkey-kit.dev/telemetry.md#opentelemetry-log-records) leave the same way, and a
+test holds the same for them.
 
 ## See the endpoints before you run
 
@@ -58,7 +61,8 @@ donkey doctor --offline
 ```
 
 A `control plane` line that ends in `(default)` is a cloud host you have not
-overridden. See [the CLI setup page](https://docs.donkey-kit.dev/cli/setup.md#offline-check) for the other
+overridden. With log records on, a `telemetry logs endpoint` line names the
+host they go to. See [the CLI setup page](https://docs.donkey-kit.dev/cli/setup.md#offline-check) for the other
 lines.
 
 ## Prove your own suite makes no outside calls

@@ -9,9 +9,11 @@ value (#717).
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import httpx
 
+from .. import logship
 from .._wire import LLM_MODEL_HEADER, LLM_PROVIDER_HEADER, ROUTING_TYPE_HEADER
 from ..budget import Budget
 from ..correlation import current_correlation_source
@@ -26,7 +28,12 @@ from ..lastcall import (
     usage_from_response,
 )
 from ..runledger import record_call
-from ..telemetry import POLICY_DECISION_REFUSE, GenAiSpan
+from ..telemetry import (
+    GEN_AI_REQUEST_MODEL,
+    POLICY_DECISION_REFUSE,
+    GenAiSpan,
+    build_genai_attributes,
+)
 from .policy import Finish, Retry, _policy_detail, _request_model, _span_decision
 
 __all__: list[str] = []
@@ -59,6 +66,37 @@ def _log_target(request: httpx.Request) -> str:
     and no header is ever read, so a record never carries a credential (#717)."""
     url = request.url
     return f"{request.method} {url.scheme}://{url.host}{url.path}"
+
+
+def _ship_retry(
+    gspan: GenAiSpan,
+    request: httpx.Request,
+    response: httpx.Response,
+    attempt: int,
+    retry: Retry,
+    *,
+    correlation_header: str,
+) -> None:
+    """Ship one retry as a structured record (#1945). Model calls only: the attributes
+    are the call's own, so it joins the call's span and its outcome record."""
+    model = _request_model(request)
+    if model is None or not logship.active():
+        return
+    attributes: dict[str, Any] = {
+        **build_genai_attributes(
+            request_model=model, correlation_id=request.headers.get(correlation_header)
+        ),
+        logship.ATTR_HTTP_STATUS: response.status_code,
+        logship.ATTR_RETRY_ATTEMPT: attempt + 1,
+        logship.ATTR_RETRY_DELAY_MS: round(retry.delay * 1000),
+    }
+    logship.emit(
+        logship.EVENT_RETRY,
+        f"model call returned {response.status_code}; retrying",
+        attributes,
+        severity="WARN",
+        context=gspan.as_context(),
+    )
 
 
 def _log_retry(
@@ -95,6 +133,34 @@ def _log_finish(
         _log.debug("%s returned %d; giving up after %d attempt(s)", target, status, attempts)
 
 
+def _ship_call(
+    gspan: GenAiSpan,
+    request: httpx.Request,
+    response: httpx.Response,
+    fields: dict[str, Any],
+    decision: str | None,
+) -> None:
+    """Ship a model call's outcome as a structured record (#1945): the span's own
+    attributes, so the two join without a mapping. A streamed call's token usage lands
+    later and stays on its span. Never raises (``emit`` catches)."""
+    model = _request_model(request)
+    if model is None or not logship.active():
+        return
+    attributes = {
+        **build_genai_attributes(**fields),
+        GEN_AI_REQUEST_MODEL: model,
+        logship.ATTR_HTTP_STATUS: response.status_code,
+    }
+    refused = decision == POLICY_DECISION_REFUSE
+    logship.emit(
+        logship.EVENT_CALL,
+        f"model call {'refused' if refused else 'allowed'} ({response.status_code})",
+        attributes,
+        severity="WARN" if refused else "INFO",
+        context=gspan.as_context(),
+    )
+
+
 def _record_response(
     gspan: GenAiSpan,
     request: httpx.Request,
@@ -122,7 +188,7 @@ def _record_response(
         usage = usage_from_response(response)
         matched_topic, routing_score = semantic_routing(response)
         cache_status, cache_score = semantic_cache(response)
-        gspan.record(
+        fields: dict[str, Any] = dict(
             # OTel's gen_ai.system is a bare system name: the vendor of a qualified
             # groupId:vendor provider (#1405); last_call.served_provider keeps it raw.
             system=provider_vendor(response.headers.get(LLM_PROVIDER_HEADER)),
@@ -163,6 +229,8 @@ def _record_response(
             # (#196 AC #4). Merged config⊕run tags, so a run-scope override shows.
             **cost_tags.span_kwargs(),
         )
+        gspan.record(**fields)
+        _ship_call(gspan, request, response, fields, decision)
         # A refusal is a failed operation, not just a refuse attribute: mark the
         # span ERROR so a trace reads it as such (#193, AC #1). One place covers
         # both a buffered refusal and a refused stream request.
