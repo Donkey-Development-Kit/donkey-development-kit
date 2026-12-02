@@ -38,10 +38,12 @@ command rather than a separate capture manifest. The wheel takes nothing from
 - Response JSON-RPC IDs remain the captured string `"1393"`, even for a different
   incoming ID. The loader does not reserialize bodies or invent a gateway ID
   guarantee. This is fault replay, not a request-correlating protocol emulator.
-- With the stock v1 `a2a-sdk` 1.2.2 JSON-RPC transport, send and stream generate UUID
-  request IDs. The tested client raises `A2AClientError` caused by
-  `httpx.HTTPStatusError` on these HTTP 403/429 responses before parsing the
-  JSON-RPC error or checking response IDs. This establishes HTTP refusal
+- With the stock v1 `a2a-sdk` JSON-RPC transport, send and stream generate UUID
+  request IDs. The tested client (1.2.0 to 1.4.0) raises an error caused by
+  `httpx.HTTPStatusError` on these HTTP 403/429 responses before checking
+  response IDs: `A2AClientError` through 1.3, and from 1.4 the A2A error that
+  the body's JSON-RPC code maps to (`InvalidRequestError` for the 403s; the bare
+  429 stays `A2AClientError`). This establishes HTTP refusal
   handling only, not successful ID correlation, typed DDK refusals in a stock
   client, or compatibility with clients that require matching IDs.
 - `replay_headers` applies its existing semantic allow-list, dropping transport

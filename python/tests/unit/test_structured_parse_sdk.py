@@ -26,6 +26,10 @@ from donkey_kit.core import telemetry  # noqa: E402
 from donkey_kit.simulator import build_app  # noqa: E402
 
 _MESSAGES = [{"role": "user", "content": "make a ticket"}]
+# openai moved `.parse()` from `beta.chat.completions` to `chat.completions` in 1.92.0, above
+# the `llm` extra's floor (1.66.5). The SDK adds nothing to `.parse()`; the test needs a client
+# that has it.
+_NO_PARSE = "openai < 1.92 has no chat.completions.parse()"
 
 
 class Ticket(BaseModel):
@@ -54,6 +58,8 @@ def _donkey_on_simulator() -> Donkey:
 async def _call(donkey: Donkey, method: str) -> Any:
     client = donkey.openai()
     if method == "parse":
+        if not hasattr(client.chat.completions, "parse"):
+            pytest.skip(_NO_PARSE)  # the `llm` floor predates the GA `.parse()` (#1864)
         return await client.chat.completions.parse(
             model="gpt-4o", messages=_MESSAGES, response_format=Ticket
         )

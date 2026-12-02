@@ -124,6 +124,9 @@ def _stock_client() -> openai.AsyncOpenAI:
 
 async def test_stock_parse_returns_the_typed_model_and_keeps_the_honesty_stamp() -> None:
     client = _stock_client()
+    if not hasattr(client.chat.completions, "parse"):
+        # openai moved `.parse()` out of `beta` in 1.92.0, above the `llm` floor (#1864).
+        pytest.skip("openai < 1.92 has no chat.completions.parse()")
     async with client:
         raw = await client.chat.completions.with_raw_response.parse(
             model="gpt-4o",

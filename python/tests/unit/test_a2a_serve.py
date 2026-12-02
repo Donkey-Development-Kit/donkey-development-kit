@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import builtins
+import importlib
 import logging
 import subprocess
 import sys
@@ -20,6 +21,13 @@ import httpx
 import pytest
 
 pytest.importorskip("a2a", reason="needs the [a2a] extra")
+
+# a2a-sdk 1.4 warns once, on the first import of `a2a.utils.telemetry` (when OpenTelemetry is
+# installed), that its legacy tracing is deprecated. Whichever test builds the first app would
+# catch it, so the tests that assert on or forbid warnings would depend on the run order (#1864).
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore", DeprecationWarning)
+    importlib.import_module("a2a.utils.telemetry")
 
 from donkey_kit import A2AResult, A2ATask, Donkey
 from donkey_kit.a2a import _server as a2a_server
