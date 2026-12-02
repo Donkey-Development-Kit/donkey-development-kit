@@ -1,47 +1,47 @@
 {
   "repo": "Donkey-Development-Kit/donkey-development-kit",
-  "generatedAt": "2026-12-01T10:38:08.920Z",
+  "generatedAt": "2026-12-02T07:58:43.797Z",
   "milestones": [
     {
       "number": 14,
       "title": "Phase 4 — Enterprise readiness (0.4.0)",
       "state": "open",
       "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/milestone/14",
-      "open": 16,
-      "closed": 3,
+      "open": 7,
+      "closed": 19,
       "issues": [
         {
           "number": 233,
           "title": "security: independent security review and supply-chain hardening",
-          "state": "open",
+          "state": "closed",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/233",
           "epic": false
         },
         {
           "number": 234,
           "title": "perf: a latency and overhead budget enforced in CI",
-          "state": "open",
+          "state": "closed",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/234",
           "epic": false
         },
         {
           "number": 235,
           "title": "errors: a full pass over every remediation string and error message",
-          "state": "open",
+          "state": "closed",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/235",
           "epic": false
         },
         {
           "number": 236,
           "title": "docs: migration guide, deprecation policy, and the public API contract",
-          "state": "open",
+          "state": "closed",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/236",
           "epic": false
         },
         {
           "number": 237,
           "title": "compliance: map correlation and span data to EU AI Act Art. 12 and ISO 42001 evidence",
-          "state": "open",
+          "state": "closed",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/237",
           "epic": false
         },
@@ -69,7 +69,7 @@
         {
           "number": 241,
           "title": "ops: support model, issue templates and release cadence",
-          "state": "open",
+          "state": "closed",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/241",
           "epic": false
         },
@@ -83,14 +83,14 @@
         {
           "number": 318,
           "title": "refusals: map the typed refusal taxonomy to the OWASP LLM Top 10",
-          "state": "open",
+          "state": "closed",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/318",
           "epic": false
         },
         {
           "number": 319,
           "title": "provisioning: state the boundary against the platform's LLM Gateway IaC",
-          "state": "open",
+          "state": "closed",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/319",
           "epic": false
         },
@@ -132,15 +132,64 @@
         {
           "number": 1896,
           "title": "Trim the Roadmap page to future plans and drop delivered phases",
-          "state": "open",
+          "state": "closed",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1896",
           "epic": false
         },
         {
           "number": 1897,
           "title": "Make the MCP error-cleanup deadline test tolerate scheduler delay",
-          "state": "open",
+          "state": "closed",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1897",
+          "epic": false
+        },
+        {
+          "number": 1900,
+          "title": "Dependency cooldown and safe bot auto-merge into develop",
+          "state": "open",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1900",
+          "epic": true
+        },
+        {
+          "number": 1901,
+          "title": "Document the dependency cooldown policy (ADR 0027)",
+          "state": "closed",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1901",
+          "epic": false
+        },
+        {
+          "number": 1902,
+          "title": "Add a release-age cooldown to the Python lock and framework watch",
+          "state": "closed",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1902",
+          "epic": false
+        },
+        {
+          "number": 1903,
+          "title": "Replace Dependabot version updates with Renovate and gated auto-merge",
+          "state": "closed",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1903",
+          "epic": false
+        },
+        {
+          "number": 1916,
+          "title": "Remove the npm min-release-age from website/.npmrc so Renovate security fixes are not blocked",
+          "state": "closed",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1916",
+          "epic": false
+        },
+        {
+          "number": 1928,
+          "title": "Lock refresh refuses releases whose files upload over several seconds (cutoff uses the first upload)",
+          "state": "closed",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1928",
+          "epic": false
+        },
+        {
+          "number": 1930,
+          "title": "ci: skip the action self-test before it asks for a runner",
+          "state": "closed",
+          "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/1930",
           "epic": false
         }
       ]
@@ -275,8 +324,8 @@
       "title": "Verification",
       "state": "open",
       "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/milestone/16",
-      "open": 19,
-      "closed": 54,
+      "open": 17,
+      "closed": 56,
       "issues": [
         {
           "number": 1,
@@ -337,14 +386,14 @@
         {
           "number": 79,
           "title": "Verify Exchange publication mechanics: metadata/tags for the digest, lifecycle states, docs pages",
-          "state": "open",
+          "state": "closed",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/79",
           "epic": false
         },
         {
           "number": 88,
           "title": "Verify the MCP Bridge provisioning API, or confirm the Terraform/CLI fallback",
-          "state": "open",
+          "state": "closed",
           "url": "https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/88",
           "epic": false
         },
