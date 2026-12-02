@@ -7,6 +7,7 @@ when they may change, is in [API stability](docs/api-stability.md).
 <!-- toc -->
 **Contents**
 
+- [0.4.0: the hidden donkey status command is removed](#040-the-hidden-donkey-status-command-is-removed)
 - [0.3.0: the 0.2.0 CLI forms are removed, and a spent wallet is WalletExhausted](#030-the-020-cli-forms-are-removed-and-a-spent-wallet-is-walletexhausted)
   - [1. The 0.2.0 donkey expose and donkey preflight forms are removed](#1-the-020-donkey-expose-and-donkey-preflight-forms-are-removed)
   - [2. A spent model wallet raises WalletExhausted](#2-a-spent-model-wallet-raises-walletexhausted)
@@ -79,6 +80,22 @@ when they may change, is in [API stability](docs/api-stability.md).
   - [16. An Agent Kill Switch block raises AgentKilled](#16-an-agent-kill-switch-block-raises-agentkilled)
   - [17. donkey-kit[all] leaves out the seven connection_kwargs() frameworks](#17-donkey-kitall-leaves-out-the-seven-connection_kwargs-frameworks)
 <!-- tocstop -->
+
+## 0.4.0: the hidden `donkey status` command is removed
+
+One change since `0.3.0` can affect a script.
+
+**Who:** scripts and CI jobs that run `donkey status`. It was hidden from
+`donkey --help`, and every call exited `3` with `blocked on verification`,
+because no reachability read behind its "reachable" column was ever verified
+(#1962).
+
+**Symptom:** `No such command 'status'.` and exit status `2`, where it used to
+exit `3`.
+
+**Fix:** remove the call. `donkey verify` reports published and governed state
+for each published MCP server and A2A agent, and `donkey doctor` reports whether
+the gateway answers.
 
 ## 0.3.0: the 0.2.0 CLI forms are removed, and a spent wallet is WalletExhausted
 

@@ -83,8 +83,7 @@ linear stack:
   also registers `preflight`). It is a front end over the library: it may import
   any layer, and an import-linter contract forbids every library module from
   importing it back, so typer (the `[cli]` extra) never reaches the base
-  `import donkey_kit` path. One hidden command, `status`, is `_verify.blocked`
-  and exits 3.
+  `import donkey_kit` path. It has no hidden command.
 - **`donkey_kit.experimental`** re-exports the types outside the stable
   namespace (`AssetRef`, `Publication`, `STRICT`, `RegistryError`, …). Most
   serve a surface still blocked on verification, such as `Publication` or the
@@ -594,7 +593,7 @@ publication of scanned MCP servers and agents with `donkey publish` and
 and the `as_user()` user-token header (`docs/verified-apis.md` §13). Still
 blocked: a `Publication`'s descriptor derivation (`preview()`, `export()`,
 BG §2.5), the governed-state search filters (`search(governed=, environment=,
-domain=)`) and the hidden `donkey status`. The framework adapters are not
+domain=)`). The framework adapters are not
 blocked. They build their native object directly, and an adapter refuses with
 `blocked(...)` only when the installed framework version lacks the class or
 field it depends on. Their status, generated from the ledger's §8 rows (the

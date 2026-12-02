@@ -52,9 +52,9 @@ its own flag, `--agent-version`.
 Every command exits non-zero on failure, so any of them drops into CI as a
 preflight. A command that needs an optional extra (`donkey mock` → `[local]`,
 `donkey test` → `[test]`, `donkey doctor` → `[llm]`) prints the exact
-`pip install` line and exits `1` — never a stack trace. The one command still
-blocked, the hidden `donkey status`, exits `3` with `blocked on verification`,
-so a script can tell "blocked" from "failed".
+`pip install` line and exits `1` — never a stack trace. No command is blocked
+on verification: the hidden `donkey status` was removed (#1962), and typer now
+rejects it as an unknown command (exit `2`).
 
 The CLI lives in the `donkey_kit.cli` package. Earlier releases also shipped
 hidden provisioning commands (`validate`, `plan`, `apply`, `drift`, `lint`,
