@@ -53,16 +53,27 @@ def test_ci_ok_reports_even_when_a_dependency_failed() -> None:
     assert _workflow("ci.yml")["jobs"]["ci-ok"]["if"] == "always()"
 
 
-def test_the_action_self_test_is_a_ci_job_that_no_ops_off_its_paths() -> None:
+def test_the_action_self_test_is_a_ci_job_that_skips_off_its_paths() -> None:
     # #1442: a workflow with a `paths:` filter reports nothing when it is
-    # filtered out, so the self-test is a ci.yml job (ci-ok needs it, above)
-    # whose steps no-op when the PR leaves the action and the SDK alone.
+    # filtered out, so the self-test is a ci.yml job (ci-ok needs it, above).
+    # #1930: a step-level no-op still made its macOS cell wait for a runner,
+    # and one that never came failed ci-ok, so an ubuntu job decides first and
+    # the self-test is skipped, requesting no runner, when the PR leaves the
+    # action and the SDK alone. A skipped job passes ci-ok.
     assert not (_WORKFLOWS / "action-self-test.yml").exists()
-    scope, *gated = _workflow("ci.yml")["jobs"]["action-self-test"]["steps"][1:]
-    assert scope["id"] == "scope"
-    for path in ("action/", "python/src/", "python/pyproject"):
-        assert path in scope["run"]
-    assert {step.get("if") for step in gated} == {"steps.scope.outputs.run == 'true'"}
+    jobs = _workflow("ci.yml")["jobs"]
+    scope, test = jobs["action-self-test-scope"], jobs["action-self-test"]
+    assert scope["runs-on"] == "ubuntu-latest"
+    assert scope["outputs"] == {"run": "${{ steps.scope.outputs.run }}"}
+    check = next(step for step in scope["steps"] if step.get("id") == "scope")
+    for path in ("action/", "python/src/", "python/pyproject", "workflows/ci"):
+        assert path in check["run"]
+    assert "pull_request" in check["run"]  # pushes always run it
+    assert _needs(test) == {"action-self-test-scope"}
+    assert test["if"] == "needs.action-self-test-scope.outputs.run == 'true'"
+    # No step re-checks the scope: the job is skipped whole, or it all runs.
+    assert not [s for s in test["steps"] if "if" in s or s.get("id") == "scope"]
+    assert test["strategy"]["matrix"]["os"] == ["ubuntu-latest", "macos-latest", "windows-latest"]
 
 
 def test_ci_runs_on_pushes_to_develop() -> None:

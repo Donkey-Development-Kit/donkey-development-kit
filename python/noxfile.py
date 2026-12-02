@@ -33,7 +33,9 @@ list with pypa/gh-action-pip-audit, so locally the session runs pip-audit
 itself. dependency-review is GitHub's dependency-graph diff, with no checkout
 and nothing to run locally, so its job calls no session and its session only
 skips, saying so. action-self-test runs the scan-and-publish action
-(``uses: ./action``), which only a runner can do, so the same holds for it.
+(``uses: ./action``), which only a runner can do, so the same holds for it, and
+so for action-self-test-scope, the one-step ubuntu job that decides whether
+that self-test applies to a PR (#1930).
 
 In CI the job installs into the runner's Python itself (that is where its cache
 and lock steps live) and then runs ``nox --no-venv --no-install -s <job>``: the
@@ -158,6 +160,7 @@ CI_INSTALLS: dict[str, str | None] = {
     "pip-audit": "python -m pip install --upgrade pip",
     "dependency-review": None,
     "workflow-lint": None,
+    "action-self-test-scope": None,
     "action-self-test": None,
 }
 
@@ -745,6 +748,18 @@ def workflow_lint(session: nox.Session) -> None:
     session.chdir(_PYTHON_DIR.parent)
     session.run("actionlint", "-color", env={"GH_TOKEN": None}, external=True)
     session.run("zizmor", "--format=github", ".github/", "action/", external=True)
+
+
+@nox.session(name="action-self-test-scope", venv_backend="none")
+def action_self_test_scope(session: nox.Session) -> None:
+    """Runner-only: whether a PR touches what the action self-test covers (#1930).
+
+    The job reads the PR's merge commit (``HEAD^1`` against ``HEAD``) and sets the
+    output that gates ``action-self-test``, so that a PR that leaves the action
+    alone never requests a macOS or Windows runner. There is no PR locally. The
+    session exists so every ci.yml job has one; ``nox`` lists it and skips it.
+    """
+    session.skip("Runner-only: action-self-test-scope reads the PR's merge commit")
 
 
 @nox.session(name="action-self-test", venv_backend="none")
