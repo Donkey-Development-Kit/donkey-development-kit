@@ -622,8 +622,12 @@ into a `run:` body. In place:
   noxfile or `ci.yml` changes, and `ci-ok` requires it.
 - `.github/CODEOWNERS` covers `.github/`, `python/pyproject.toml`,
   `python/scripts/`, `python/src/donkey_kit/core/` and `python/tests/fixtures/`.
-  The owners' review is required once the branch rules turn on
-  "Require review from Code Owners".
+  GitHub requests the owners' review, but nothing requires it: the `develop`
+  and `main` rulesets leave "Require review from Code Owners" off and ask for
+  no approvals, so the dependency bots can merge once `ci-ok` passes
+  ([ADR 0027](adr/0027-dependency-cooldown-and-bot-automerge.md)). Turning it
+  on would stop Renovate's Actions PRs, which touch `.github/`, from merging
+  themselves.
 - `ci.yml`'s `workflow-lint` runs actionlint and zizmor over `.github/`, and zizmor
   over `action/` (#219).
 - `tests/unit/test_workflow_supply_chain.py` fails on an unpinned `uses:`, a
