@@ -8,6 +8,9 @@ that silently merges too much, or silently stops, is the failure ADR 0027 rule 7
 guards against. These checks read the file and hold it to the policy:
 
 * a patch waits 7 days, a minor 14 and a major 30, and only a major never merges;
+* an action that runs with a credential never merges itself either (#1980,
+  ADR 0036), and every action a workflow hands a secret or an OIDC token is
+  on that list;
 * a security fix skips the wait and says nothing about merging, so it merges
   or not by its update type;
 * Renovate runs only the Actions and npm managers and never reaches ``python/``;
@@ -236,3 +239,77 @@ def test_the_repository_sets_no_npm_cooldown_so_a_security_fix_is_not_held() -> 
     # refuse a security fix younger than the cooldown. The wait lives in
     # renovate.json5; a contributor applies --min-release-age per command.
     assert not (_REPO / "website" / ".npmrc").exists()
+
+
+#: The actions a bot may not merge an update of (#1980): each is handed a
+#: credential, runs in a job that mints an OIDC token, or builds what such a job
+#: publishes. Keep equal to the github-actions-privileged rule in renovate.json5.
+PRIVILEGED_ACTIONS = frozenset(
+    {
+        "actions/create-github-app-token",
+        "anthropics/claude-code-action",
+        "pypa/gh-action-pypi-publish",
+        "actions/download-artifact",
+        "actions/configure-pages",
+        "actions/upload-pages-artifact",
+        "actions/deploy-pages",
+    }
+)
+
+
+def _action(step: dict[str, Any]) -> str | None:
+    uses = step.get("uses")
+    if not isinstance(uses, str) or uses.startswith("./"):
+        return None
+    return "/".join(uses.split("@", 1)[0].split("/")[:2])
+
+
+def _credentialed_actions() -> set[str]:
+    """Every action handed a secret, or run in a job with ``id-token: write``."""
+    found: set[str] = set()
+    for path in sorted((_GITHUB / "workflows").glob("*.yml")):
+        jobs = yaml.safe_load(path.read_text(encoding="utf-8")).get("jobs", {})
+        for job in jobs.values():
+            mints = (job.get("permissions") or {}).get("id-token") == "write"
+            for step in job.get("steps", []):
+                action = _action(step)
+                if action is None:
+                    continue
+                handed = "secrets." in str(step.get("with", {})) + str(step.get("env", {}))
+                if mints or handed:
+                    found.add(action)
+    return found
+
+
+def _privileged_rule() -> dict[str, Any]:
+    rules = [r for r in _rules() if r.get("groupName") == "github-actions-privileged"]
+    assert len(rules) == 1
+    return rules[0]
+
+
+def test_a_bot_never_merges_an_action_that_runs_with_a_credential() -> None:
+    rule = _privileged_rule()
+    assert rule["matchManagers"] == ["github-actions"]
+    assert set(rule["matchPackageNames"]) == PRIVILEGED_ACTIONS
+    assert rule["automerge"] is False
+    # Renovate applies rules in order, a later one winning: none after it may
+    # turn merging back on for these packages.
+    later = _rules()[_rules().index(rule) + 1 :]
+    for other in later:
+        names = set(other.get("matchPackageNames", PRIVILEGED_ACTIONS))
+        if names & PRIVILEGED_ACTIONS and other.get("matchManagers", ["github-actions"]) == [
+            "github-actions"
+        ]:
+            assert other.get("automerge") is not True, other
+
+
+def test_the_privileged_group_covers_every_action_handed_a_credential() -> None:
+    # A new step that passes a secret to an action, or a new action in a job
+    # that mints an OIDC token, must be added to the held group too.
+    missing = _credentialed_actions() - PRIVILEGED_ACTIONS
+    assert not missing, f"add to github-actions-privileged in renovate.json5: {sorted(missing)}"
+
+
+def test_the_privileged_group_is_not_the_major_rule() -> None:
+    # A major stays its own PR (and never merges itself); the group holds the rest.
+    assert "major" not in _privileged_rule()["matchUpdateTypes"]

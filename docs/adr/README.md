@@ -102,9 +102,14 @@ is not rewritten.
 | [0024](0024-tool-lockfile-drift-detection.md) | The tool lockfile pins gateway-visible tool descriptors and detects drift; it never controls access | Accepted | #1646 |
 | [0025](0025-simulate-a2a-declared-agents.md) | `Donkey.simulate_a2a()` resolves declared agents offline and lazily imports the simulator | Accepted | #1652 |
 | [0026](0026-approval-snapshots-and-requester-loss.md) | Approval snapshots are isolated; missing native requesters fail closed (supersedes ADR 0018 decision 4's fallback) | Accepted | #1693 |
-| [0027](0027-dependency-cooldown-and-bot-automerge.md) | Dependencies age before adoption, and a bot merges the patch and minor PRs that pass `ci-ok` (`website/.npmrc` removed by 0028; lock-refresh merge amended by 0029) | Accepted | #1901 |
+| [0027](0027-dependency-cooldown-and-bot-automerge.md) | Dependencies age before adoption, and a bot merges the patch and minor PRs that pass `ci-ok` (`website/.npmrc` removed by 0028; lock-refresh merge amended by 0029; credentialed actions held by 0036) | Accepted | #1901 |
 | [0028](0028-no-repo-npm-cooldown.md) | The repository sets no npm cooldown; the bot's wait and its security exemption come from Renovate | Accepted | #1916 |
-| [0029](0029-lock-refresh-patch-only-automerge.md) | A bot merges the lock-refresh PR when every changed pin is a patch bump (amended by 0031) | Accepted | #1925 |
+| [0029](0029-lock-refresh-patch-only-automerge.md) | A bot merges the lock-refresh PR when every changed pin is a patch bump (amended by 0031, 0034) | Accepted | #1925 |
 | [0030](0030-workload-identity-deferred.md) | Workload identity (SPIFFE, Entra Agent ID) is deferred; the bearer seam is the supported path | Proposed | #240 |
 | [0031](0031-lock-refresh-two-lanes.md) | The lock refresh runs in two lanes, and a bot merges the auto lane's patches and 14-day minors (amends 0029) | Accepted | #1941 |
 | [0032](0032-otlp-log-records.md) | The SDK ships its own events as OTLP log records, opt-in, scoped and redacted | Accepted | #1945 |
+| [0033](0033-locked-sets-bind-per-tool-only.md) | A locked tool set binds only through a per-tool binding; a whole-server binding refuses it | Accepted | #1981 |
+| [0034](0034-lock-refresh-privilege-split.md) | The lock refresh runs the new lock without a write token, and checks what it regenerates by content (amends 0029) | Accepted | #1979 |
+| [0035](0035-governance-headers-follow-credentials.md) | Attribution, cost and cache headers go only where the credentials go, and a run id must be header-safe | Proposed | #1994 |
+| [0036](0036-no-bot-merge-of-credentialed-actions.md) | A bot never merges an update of an action that runs with a credential (amends 0027) | Accepted | #1980 |
+| [0037](0037-inbound-correlation-is-untrusted-by-default.md) | A served agent does not adopt its caller's correlation ID or trace by default | Accepted | #1988 |

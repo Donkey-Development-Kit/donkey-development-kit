@@ -2,7 +2,7 @@
   "captured_on": "2026-11-30",
   "environment": "Anypoint sandbox",
   "gateway": {"target": "shared-omni-gateway", "version": "1.15.0"},
-  "instance": {"label": "ddk-langgraph-mcp", "id": 21261437},
+  "instance": {"label": "ddk-langgraph-mcp", "id": 90446919},
   "upstream": {"type": "framework-built MCP server (LangGraph)", "tool": "lookup_proxy", "approval": "elicitation/create, form mode"},
   "client": {"protocol": "2025-06-18", "capabilities": {"elicitation": {"form": {}, "url": {}}}},
   "definition": {"assetId": "mcp-pii-detector", "version": "1.0.1"},

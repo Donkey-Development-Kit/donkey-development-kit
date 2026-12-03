@@ -779,7 +779,7 @@ async def test_adk_gemini_real_round_trip_is_governed_by_our_transport() -> None
                     "thoughtsTokenCount": 21,
                 },
             },
-            headers={"x-envoy-decorator-operation": "api-instance-21193369.env.svc"},
+            headers={"x-envoy-decorator-operation": "api-instance-90363882.env.svc"},
         )
 
     cfg = _cfg()

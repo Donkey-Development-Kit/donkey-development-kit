@@ -15,15 +15,17 @@ import pytest
 from donkey_kit import Donkey, DonkeyConfig
 from donkey_kit.core.auth import StaticToken
 from donkey_kit.experimental import Publication, PublicationAssetType
-from donkey_kit.registry.publication import publish_if_changed
 
-_PUBLICATION = Publication(
-    asset_type=PublicationAssetType.MCP_SERVER,
+# Publication.verify() is verified for MCP servers and A2A agents (§7). An API asset has no
+# verified drift read, so it stays blocked on verification. preview(), export() and
+# publish_if_changed() are declined, not blocked: see test_registry_shapes.py (#1963).
+_API_PUBLICATION = Publication(
+    asset_type=PublicationAssetType.API,
     group_id="com.example",
     asset_id="blocked-asset",
     version="1.0.0",
     name="Blocked asset",
-    description="An asset whose publication surface remains verification-blocked.",
+    description="An API asset whose drift read remains verification-blocked.",
 )
 _CONFIG = DonkeyConfig(
     telemetry=False,
@@ -34,8 +36,8 @@ _CONFIG = DonkeyConfig(
 
 _ASYNC_BLOCKED_SURFACES: tuple[tuple[str, Callable[[Donkey], Awaitable[object]]], ...] = (
     (
-        "publish_if_changed",
-        lambda donkey: publish_if_changed(_PUBLICATION, donkey),
+        "publication.verify (api)",
+        lambda donkey: _API_PUBLICATION.verify(donkey),
     ),
 )
 

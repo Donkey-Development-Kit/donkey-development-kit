@@ -28,6 +28,12 @@ response, so the request and response `x-correlation-id` are the same value.
 Both header names are overridable (`correlation_header` / `call_id_header`) for a
 gateway that expects different ones.
 
+The run id is sent as a request header, so an `id` you pass must be 1 to 128
+characters of letters, digits and `.` `_` `:` `-`, the same rule an inbound
+`X-Correlation-Id` must meet to be adopted. Any other value, including an empty
+string or a non-string, raises `ConfigError` when the block is created. Without
+an `id`, the SDK mints one that meets the rule.
+
 Propagation is contextvar-based, so it reaches through framework nodes (every
 LangGraph node, for instance) without threading an argument through every
 function, and concurrent runs never leak into each other. It works with or
@@ -77,8 +83,20 @@ async with donkey.run(id=ticket.id):
 
 The sub-agent's spans and the gateway's record then share one id end to end. The
 GenAI span inside `run_from_headers()` records `donkey.correlation_id.source`:
-`adopted` when the caller supplied the id, `minted` when it did not. A served
-[A2A task](https://docs.donkey-kit.dev/a2a/call.md) applies the same rule on its own.
+`adopted` when the caller supplied the id, `minted` when it did not.
+
+`run_from_headers()` trusts the headers you pass it unconditionally. The
+`trust_inbound_correlation` setting doesn't govern it, so call it only on a
+request whose caller you trust to choose the run, such as one that came through
+the gateway. For any other request, use `donkey.run()` and keep the caller's id
+as an attribute if you need it.
+
+A served [A2A task](https://docs.donkey-kit.dev/registry/serve.md#governed-inbound) is different: there DDK
+runs the server, so the `trust_inbound_correlation` setting decides. By default
+the task mints a fresh id and records the caller's as
+`donkey.correlation_id.caller`, because any client that can reach the agent can
+send the header. Turn the setting on when the gateway is the one caller that can
+reach the agent.
 
 ## Run ledger
 

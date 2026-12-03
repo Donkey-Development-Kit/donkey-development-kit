@@ -105,8 +105,6 @@ export const MOVED_ANCHORS = {
   },
   // #1834: the CI recipes and the Publication object moved off the publishing page.
   '/publishing': {
-    'derivation-modes': '/registry/publish/publication',
-    'descriptorauto--deriving-the-spec-from-code-roadmap': '/registry/publish/publication',
     'from-bitbucket-pipelines': '/registry/publish/ci',
     'from-github-actions': '/registry/publish/ci',
     'from-gitlab-ci': '/registry/publish/ci',

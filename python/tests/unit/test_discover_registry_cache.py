@@ -28,7 +28,7 @@ ANYPOINT = Path(__file__).resolve().parents[1] / "fixtures" / "anypoint"
 ORG = "00000000-0000-4000-8000-4256cc8e6f68"
 ENV = "00000000-0000-4000-8000-5c4fd1a49fc3"
 GATEWAY = "00000000-0000-4000-8000-d4b0d8dad526"
-INSTANCE = 21261048
+INSTANCE = 90961852
 _CFG = DonkeyConfig(client_id="client", client_secret="secret", org_id=ORG, telemetry=False)
 _APIM = f"/apimanager/api/v1/organizations/{ORG}/environments/{ENV}"
 _GRAPHQL = "/graph/api/v1/graphql"

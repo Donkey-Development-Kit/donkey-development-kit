@@ -1,5 +1,5 @@
 """Pins the native Gemini ingress contract to LIVE captures from a real
-``Format=Gemini`` proxy (``ddk-gemini-inbound``, instance 21193369) — see
+``Format=Gemini`` proxy (``ddk-gemini-inbound``, instance 90363882) — see
 tests/fixtures/anypoint/gemini_inbound/README.md and docs/verified-apis.md §2
 (#540, #691).
 
@@ -59,7 +59,7 @@ def test_passthrough_carries_no_served_model_routing_headers() -> None:
         assert h["x-llm-proxy-model-based-routing-success"].startswith("Request passed through")
         assert "x-llm-proxy-llm-model" not in h
         assert "x-llm-proxy-routing-type" not in h
-        assert h["x-envoy-decorator-operation"].startswith("api-instance-21193369.")
+        assert h["x-envoy-decorator-operation"].startswith("api-instance-90363882.")
 
 
 def test_stream_is_sse_with_cumulative_usage_per_event() -> None:
@@ -113,7 +113,7 @@ async def test_buffered_gemini_call_populates_last_call() -> None:
     record = current_last_call()
     assert record is not None and record.status is LastCallStatus.OBSERVED
     assert record.requested_model == "gemini-3.8-flash"
-    assert record.api_instance_id == "21193369"
+    assert record.api_instance_id == "90363882"
     assert (record.input_tokens, record.output_tokens, record.total_tokens) == (9, 2, 32)
     assert record.reasoning_tokens == 21
     assert record.served_model is None and record.routing_type is None

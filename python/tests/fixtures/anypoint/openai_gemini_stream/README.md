@@ -6,10 +6,10 @@ Gemini upstream (`gemini/gemini-2.5-flash`) through model-based routing, on the
 `00000000-0000-4000-8000-5c4fd1a49fc3`, from the `x-envoy-decorator-operation`
 header):
 
-- `ddk-model-wallet` (API Manager instance **`21189395`**, JWT ingress, the proxy
+- `ddk-model-wallet` (API Manager instance **`90442484`**, JWT ingress, the proxy
   #830 was reported on): `request.stream.http`, `request.stream-tool-call.http`
   and their `responses.stream.*` / `responses.stream-tool-call.*`.
-- `ddk-request-compression` (instance **`21194432`**, `client_id`/`client_secret`
+- `ddk-request-compression` (instance **`90422040`**, `client_id`/`client_secret`
   ingress, single Gemini route): `request.stream.request-compression.http` +
   `responses.stream.request-compression.*`.
 

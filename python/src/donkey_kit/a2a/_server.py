@@ -28,6 +28,7 @@ from ..core.errors import ConfigWarning, DonkeyError, PolicyViolation
 from ..core.inbound import InboundRun, inbound_task
 from ..core.refusals import TypedRefusals
 from ..core.toolspec import AgentSpec, agent_spec
+from .limits import BodyLimit
 from .protocol import matches_protocol_version
 from .types import A2AResult, A2ATask
 
@@ -179,6 +180,7 @@ def build_app(
     telemetry: bool = True,
     correlation_header: str | None = None,
     refusals: TypedRefusals | None = None,
+    trust_inbound_correlation: bool = False,
 ) -> _ASGIApp:
     """Build the A2A server for a ``@donkey.agent`` handler as an ASGI app.
 
@@ -190,11 +192,14 @@ def build_app(
     or an :class:`~donkey_kit.a2a.A2AResult`; a sync handler runs in a worker
     thread.
 
-    Each task is governed (#225): it runs in a ``donkey.run()`` scope whose
-    correlation ID is the caller's ``X-Correlation-Id`` when it sent one and a
-    fresh ID when not (:attr:`A2ATask.correlation_id`), so every downstream call
-    sends it along with the configured cost tags. A ``donkey.a2a.task`` span wraps
-    the handler, parenting its calls' spans. If the handler raises, the task fails
+    Each task is governed (#225): it runs in a ``donkey.run()`` scope with its
+    own fresh correlation ID (:attr:`A2ATask.correlation_id`), so every
+    downstream call sends it along with the configured cost tags. A caller's
+    ``X-Correlation-Id`` is recorded on the task span as
+    ``donkey.correlation_id.caller``, and its ``traceparent`` as a span link;
+    with ``trust_inbound_correlation`` both are adopted instead (#1988, ADR
+    0037). A ``donkey.a2a.task`` span wraps the handler, parenting its calls'
+    spans. If the handler raises, the task fails
     with a text part naming the exception type and an ``error`` data part
     (``type``, ``refusal``, ``correlation_id``, and the failed call's ``call_id``
     for a ``DonkeyError``); a governance refusal is re-raised as its typed
@@ -206,6 +211,9 @@ def build_app(
     most recently finished ones (completed, failed, canceled or rejected) stay
     readable with ``GetTask``; an older one is dropped, so a long-running server
     does not grow without bound. A running task is never dropped.
+
+    A request body over 4 MiB (:data:`~donkey_kit.a2a.limits.MAX_BODY_BYTES`)
+    is answered with a ``413`` before the ``a2a-sdk`` reads it.
 
     The app authenticates no caller: the gateway in front of it does. Tasks are
     scoped to the verified caller the ASGI scope carries (``scope["user"]``, set
@@ -231,6 +239,10 @@ def build_app(
         refusals: The typed-refusal bridge applied to a handler's exception.
             ``Donkey.serve()`` passes ``donkey_kit.typed_refusals()``, which knows
             every imported framework's wrapper; ``None`` applies the core bridge.
+        trust_inbound_correlation: Adopt the caller's ``X-Correlation-Id`` and
+            ``traceparent``. Turn it on only when the gateway is the one caller
+            that can reach the app; ``Donkey.serve()`` passes the
+            ``trust_inbound_correlation`` setting.
 
     Returns:
         A Starlette application serving the agent card at
@@ -265,6 +277,7 @@ def build_app(
         from a2a.types import AgentCard, ListTasksRequest, ListTasksResponse, TaskState
         from a2a.utils.errors import UnsupportedOperationError, VersionNotSupportedError
         from starlette.applications import Starlette
+        from starlette.middleware import Middleware
     except ImportError as exc:
         raise _missing_extra(exc) from exc
 
@@ -323,6 +336,7 @@ def build_app(
                     telemetry=telemetry,
                     refusals=bridge,
                     header=correlation_header,
+                    trust_correlation=trust_inbound_correlation,
                     attributes={
                         "donkey.a2a.agent": spec.name,
                         "donkey.a2a.task_id": context.task_id,
@@ -403,7 +417,9 @@ def build_app(
         yield
         await handler_.aclose()
 
-    app: _ASGIApp = Starlette(routes=routes, lifespan=lifespan)
+    # The a2a-sdk dispatcher reads the whole body (`await request.json()`), so
+    # the cap answers an oversized one with a 413 before the SDK sees it (#1984).
+    app: _ASGIApp = Starlette(routes=routes, lifespan=lifespan, middleware=[Middleware(BodyLimit)])
     return app
 
 
@@ -417,6 +433,7 @@ def serve(
     telemetry: bool = True,
     correlation_header: str | None = None,
     refusals: TypedRefusals | None = None,
+    trust_inbound_correlation: bool = False,
 ) -> None:
     """Serve a ``@donkey.agent`` handler over A2A on ``host:port`` via uvicorn,
     blocking until the server stops. ``Donkey.serve()`` documents the first four
@@ -440,6 +457,7 @@ def serve(
         telemetry=telemetry,
         correlation_header=correlation_header,
         refusals=refusals,
+        trust_inbound_correlation=trust_inbound_correlation,
     )
     try:
         import uvicorn

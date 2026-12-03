@@ -3,7 +3,7 @@
 Captured **2026-10-07** from the real deployed proxy `ddk-request-rate-limit` in
 the DDK sandbox, env **Sandbox** (svc id `00000000-0000-4000-8000-5c4fd1a49fc3`,
 from the `x-envoy-decorator-operation` header). API Manager instance
-**`21188400`**, deployed to the `private-space-omni-gateway` Flex Gateway, routed
+**`90217907`**, deployed to the `private-space-omni-gateway` Flex Gateway, routed
 model-based to `azureopenai`/`gpt-5-mini`. The policy is the stock
 `rate-limiting` **1.5.1** (Flex implementation `rate-limiting-flex` 1.2.2):
 **3 requests per `client_id` per 60000 ms**, `exposeHeaders: true`. Consumer auth

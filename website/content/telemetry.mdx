@@ -36,6 +36,7 @@ donkey.budget.remaining     = 18450
 donkey.residency            = eu                  # the residency requirement, when one is set
 donkey.correlation_id       = …
 donkey.correlation_id.source = adopted       # adopted | minted, inside donkey.run_from_headers() only
+donkey.correlation_id.caller = …             # a served A2A task's untrusted caller id (new in 0.4.0)
 donkey.cost.team            = support
 donkey.cost.project         = triage-v2
 donkey.cost.env             = prod
@@ -150,8 +151,9 @@ model token usage. The shared transport still observes budget headers,
 
 The span preserves the enclosing run's correlation ID/source or temporarily
 mints one for the operation. It injects W3C `traceparent` and, when present,
-`tracestate`, without baggage. A remote DDK inbound `donkey.a2a.task` span can
-adopt that parent. Team/project/environment cost tags may be recorded, with
+`tracestate`, without baggage. A remote DDK inbound `donkey.a2a.task` span links to
+that span, and adopts it as its parent only when the remote agent sets
+`trust_inbound_correlation`. Team/project/environment cost tags may be recorded, with
 run overrides winning; end-user IDs and raw diagnostics are not recorded on
 this span. No LLM cost headers are
 sent on the scoped A2A plane.

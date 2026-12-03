@@ -37,6 +37,11 @@ Targets:
   ``adapter-contract`` leg tests from its lock in ``python/constraints/``, and
   the open ``docs/verified-apis.md`` §8.1 rows that name it. An unknown §8.1
   status, a requirement with no ``>=`` floor, or a missing lock or pin fails.
+* ``docs/dependencies.md`` — every direct dependency and why the SDK uses it, written
+  whole from ``python/pyproject.toml`` (which extra or group declares it) and
+  ``python/dependency_allowlist.toml`` (the reason). It never prints a version, so it
+  moves only when a dependency or extra is added or removed. An extra or group with
+  no purpose in ``_EXTRA_PURPOSE`` / ``_GROUP_PURPOSE`` fails the render.
 * ``website/content/errors.mdx`` — the Next-step cell of every cookbook row,
   from that exception's ``.remediation`` and its ``*_remediation`` variants
   (#235). Every public ``DonkeyError`` needs a row; the other cells are prose.
@@ -1638,6 +1643,160 @@ def errors_cookbook() -> str:
     return "".join(lines)
 
 
+# --- dependency inventory ----------------------------------------------------------
+
+DEPENDENCIES = REPO / "docs" / "dependencies.md"
+ALLOWLIST = REPO / "python" / "dependency_allowlist.toml"
+_REQUIREMENT_NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
+_REQUIREMENT_EXTRAS = re.compile(r"\[([^\]]*)\]")
+#: The tag an allowlist reason opens with (``[llm] and [a2a]:``, ``dev:``). The section
+#: heading already says it, so the table drops it. ``The one transport: ...`` is not a tag.
+_TAG = r"(?:\[[A-Za-z0-9_-]+\]|dev|release|lock|contract-[A-Za-z0-9_-]+)"
+_REASON_TAG = re.compile(rf"^{_TAG}(?:(?: and |, ){_TAG})*:\s+")
+
+#: What each published extra is for. A new extra with no entry here fails the render.
+_EXTRA_PURPOSE: dict[str, str] = {
+    "llm": "The raw, framework-free OpenAI-compatible client (`donkey.llm.client()`).",
+    "langgraph": "The LangGraph adapter, one of the deep, conformance-tested adapters.",
+    "adk": "The Google ADK adapter.",
+    "agent_framework": "The Microsoft Agent Framework adapter.",
+    "openai-agents": "The OpenAI Agents SDK adapter, a deep, conformance-tested adapter.",
+    "anthropic": "The Anthropic client adapter.",
+    "crewai": "The CrewAI adapter.",
+    "llamaindex": "The LlamaIndex adapter.",
+    "strands": "The Strands Agents adapter.",
+    "mcp": "Governed MCP tool binding (`ToolSet`).",
+    "local": "The local gateway simulator behind `donkey mock`.",
+    "a2a": "The inbound A2A listener, `donkey.serve()`.",
+    "otel": "GenAI spans and zero-config OpenTelemetry export.",
+    "cli": "The `donkey` command line.",
+    "test": "The public conformance pytest plugin.",
+    "all": "Everything a user runs, together.",
+}
+#: What each contributor-only dependency group is for. Groups are never published.
+_GROUP_PURPOSE: dict[str, str] = {
+    "dev": "Everything a contributor needs to run the tests and the blocking CI checks.",
+    "release": "The locked toolchain that builds and checks the published distributions.",
+    "lock": "The tool that regenerates the PR-CI constraints files.",
+}
+_CONTRACT_PURPOSE = (
+    "The MCP binding packages the `adapter-contract` CI leg for the `{extra}` extra installs, "
+    "kept out of the published extras."
+)
+
+
+def _requirement_name(raw: str) -> str:
+    match = _REQUIREMENT_NAME.match(raw)
+    if match is None:
+        raise GenerationError(f"pyproject.toml: not a requirement: {raw!r}")
+    return _canonical(match.group(1))
+
+
+def _reason_text(reason: str) -> str:
+    """An allowlist reason without its leading tag.
+
+    The first letter keeps its case: it is often a package or tool name (``mypy``).
+    """
+    return _REASON_TAG.sub("", reason.strip())
+
+
+def _dependency_table(requirements: list[str], reasons: dict[str, str]) -> str:
+    rows: list[tuple[str, str]] = []
+    for raw in requirements:
+        name = _requirement_name(raw)
+        if name not in reasons:
+            raise GenerationError(
+                f"{ALLOWLIST.name}: no entry for {name!r}; add a [packages.{name}] table"
+            )
+        rows.append((f"`{name}`", _reason_text(reasons[name])))
+    return _table(("Package", "Why we use it"), rows)
+
+
+def _bundled_extras(requirements: list[str]) -> list[str]:
+    """The extras of this package that ``requirements`` pull in, like ``all``'s."""
+    out: list[str] = []
+    for raw in requirements:
+        found = _REQUIREMENT_EXTRAS.search(raw)
+        if found:
+            out += [name.strip() for name in found.group(1).split(",") if name.strip()]
+    return out
+
+
+def dependencies_md() -> str:
+    """``docs/dependencies.md``: every direct dependency and why, generated whole."""
+    pyproject = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
+    allowlist = tomllib.loads(ALLOWLIST.read_text(encoding="utf-8")).get("packages", {})
+    reasons = {_canonical(name): str(entry.get("reason", "")) for name, entry in allowlist.items()}
+    project = pyproject["project"]
+    extras: dict[str, list[str]] = project.get("optional-dependencies", {})
+    groups: dict[str, list[Any]] = pyproject.get("dependency-groups", {})
+
+    lines = [
+        "# Dependencies",
+        "",
+        "<!-- GENERATED FILE: do not edit by hand. Refresh with",
+        "     `python scripts/generate_docs.py` from python/. -->",
+        "",
+        "Every direct dependency of `donkey-kit` and why the SDK needs it. This page",
+        "deliberately carries no versions, so it only changes when a dependency or an",
+        "extra is added or removed. The minimum version of each is in",
+        "`python/pyproject.toml` (floors, never ceilings:",
+        "[ADR 0007](adr/0007-dependency-policy.md)), and the exact versions CI tests are in",
+        "`python/constraints/`. How new releases are adopted is in",
+        "[`dependency-updates.md`](dependency-updates.md).",
+        "",
+        "It is written from `python/pyproject.toml` (where each package is declared) and",
+        "`python/dependency_allowlist.toml` (the reason, reviewed when the dependency is",
+        "added) by `python/scripts/generate_docs.py`. `tests/unit/test_generated_docs.py`",
+        "fails when this page is stale, so adding or removing a dependency means adding or",
+        "removing its allowlist entry and regenerating this page.",
+        "",
+        "## Base install",
+        "",
+        "Installed with `pip install donkey-kit`. `core/` has no agent-framework dependency.",
+        "",
+        _dependency_table(list(project.get("dependencies", [])), reasons),
+        "",
+        "## Optional extras",
+        "",
+        'Installed with `pip install "donkey-kit[<extra>]"`.',
+        "",
+    ]
+    for extra, requirements in extras.items():
+        purpose = _EXTRA_PURPOSE.get(extra)
+        if purpose is None:
+            raise GenerationError(f"extra {extra!r} has no purpose; add it to _EXTRA_PURPOSE")
+        lines += [f"### `{extra}`", "", purpose, ""]
+        bundled = _bundled_extras([r for r in requirements if _requirement_name(r) == "donkey-kit"])
+        if bundled:  # an extra that bundles other extras, like `all`
+            left_out = [name for name in extras if name not in bundled and name != extra]
+            lines += [
+                "Bundles the extras " + ", ".join(f"`{name}`" for name in bundled) + ". "
+                "Not bundled: " + ", ".join(f"`{name}`" for name in left_out) + ".",
+                "",
+            ]
+            continue
+        lines += [_dependency_table(requirements, reasons), ""]
+    lines += [
+        "## Contributor-only groups",
+        "",
+        "Dependency groups ([PEP 735](https://peps.python.org/pep-0735/)). They stay out of",
+        "the published metadata, so a user never installs them.",
+        "",
+    ]
+    for group, items in groups.items():
+        requirements = [item for item in items if isinstance(item, str)]
+        purpose = _GROUP_PURPOSE.get(group)
+        if group.startswith("contract-"):
+            purpose = _CONTRACT_PURPOSE.format(extra=group.removeprefix("contract-"))
+        if purpose is None:
+            raise GenerationError(f"group {group!r} has no purpose; add it to _GROUP_PURPOSE")
+        if not requirements:
+            continue
+        lines += [f"### `{group}`", "", purpose, "", _dependency_table(requirements, reasons), ""]
+    return "\n".join(lines)
+
+
 _README = REPO / "README.md"
 _ARCHITECTURE = REPO / "ARCHITECTURE.md"
 
@@ -1724,6 +1883,7 @@ TARGETS: tuple[Target, ...] = (
         feature_overview,
     ),
     Target("framework-support", FRAMEWORK_SUPPORT, None, framework_support_md),
+    Target("dependencies", DEPENDENCIES, None, dependencies_md),
     Target("framework-compatibility", COMPATIBILITY_PAGE, None, compatibility_page),
     Target("errors-cookbook", ERRORS_PAGE, None, errors_cookbook),
 )
