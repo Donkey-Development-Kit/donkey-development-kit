@@ -153,3 +153,32 @@ def test_images_are_marked_binary() -> None:
     }
     for ext in ("png", "jpg", "jpeg", "gif", "ico", "webp"):
         assert (f"*.{ext}", "binary") in rules, f"*.{ext} is not marked binary"
+
+
+_PRE_COMMIT = _REPO / ".pre-commit-config.yaml"
+_FROZEN_REV = re.compile(r"^\s+rev:\s+[0-9a-f]{40}\s+#\s+frozen:\s+v\d+(?:\.\d+)+\s*$")
+#: Hook repos still on a tag. The lock refresh rewrites ruff-pre-commit's rev
+#: from the lint lock (compile_constraints.sync_pre_commit_pins), which has no
+#: SHA to write (#1980). Remove it here once the sync resolves one.
+_TAG_REV_REPOS = {"https://github.com/astral-sh/ruff-pre-commit"}
+
+
+def test_pre_commit_hook_repos_are_pinned_to_a_sha_with_a_frozen_comment() -> None:
+    # A hook runs on every maintainer's machine at commit time, so a moved tag
+    # would run unreviewed code there (#1980).
+    if not _PRE_COMMIT.is_file():
+        pytest.skip("not a repo checkout (no .pre-commit-config.yaml)")
+    lines = _PRE_COMMIT.read_text(encoding="utf-8").splitlines()
+    repos = yaml.safe_load("\n".join(lines))["repos"]
+    remote = [r["repo"] for r in repos if r["repo"] not in {"local", "meta"}]
+    assert remote, "no remote hook repos found"
+    bad = []
+    for index, line in enumerate(lines):
+        match = re.match(r"^\s*- repo:\s*(\S+)\s*$", line)
+        if not match or match[1] in {"local", "meta"} or match[1] in _TAG_REV_REPOS:
+            continue
+        rev = lines[index + 1]
+        if not _FROZEN_REV.match(rev):
+            bad.append(f"{match[1]}: {rev.strip()}")
+    assert not bad, "rev: not pinned as <40-hex sha>  # frozen: vX.Y.Z:\n" + "\n".join(bad)
+    assert _TAG_REV_REPOS <= set(remote), "a tag exception names a repo that is gone"
