@@ -48,7 +48,10 @@ things for you:
 - **Connection lifecycle.** `donkey.tools.discover()` never opens a
   connection. The first binding call lists each server's tools (`tools/list`)
   after the [governance check](#only-governed-servers-are-bound), and the
-  framework's own MCP client connects when the agent uses the tools.
+  framework's own MCP client connects when the agent uses the tools. The
+  listing follows `nextCursor` for at most 100 pages and 10,000 tools; a
+  server past either, or one that repeats a cursor, raises
+  `ToolInvocationError` instead of being followed.
 - **Multi-server aggregation.** `ToolSet` wraps N `McpServerHandle`s. When two
   servers expose a tool with the same name, the collision is resolved by
   prefixing the server's short name — for example `hr__get_employee` — and the

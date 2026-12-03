@@ -1766,7 +1766,10 @@ things for you:
 - **Connection lifecycle.** `donkey.tools.discover()` never opens a
   connection. The first binding call lists each server's tools (`tools/list`)
   after the [governance check](#only-governed-servers-are-bound), and the
-  framework's own MCP client connects when the agent uses the tools.
+  framework's own MCP client connects when the agent uses the tools. The
+  listing follows `nextCursor` for at most 100 pages and 10,000 tools; a
+  server past either, or one that repeats a cursor, raises
+  `ToolInvocationError` instead of being followed.
 - **Multi-server aggregation.** `ToolSet` wraps N `McpServerHandle`s. When two
   servers expose a tool with the same name, the collision is resolved by
   prefixing the server's short name — for example `hr__get_employee` — and the
@@ -2790,7 +2793,10 @@ latest version:
 - A `query` with `*`, `?` or `[` is a glob, matched by the SDK against the
   asset ID, name and description, ignoring case. Exchange does not match
   inside words, so a glob query reads the group's assets that pass the other
-  filters, 250 at a time, until it has `limit` matches.
+  filters, 250 at a time, until it has `limit` matches. It reads at most 40
+  pages; a search with more to scan, or a page Exchange answers with assets
+  it already returned, raises `RegistryError`. Narrow it with `asset_types=`
+  or `tags=`.
 - `asset_types` and `tags` are applied by Exchange. `"api"` covers Exchange's
   REST, HTTP and SOAP API types. `"llm"` is an LLM proxy or a custom LLM
   provider; read what one declares with
