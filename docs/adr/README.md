@@ -104,7 +104,8 @@ is not rewritten.
 | [0026](0026-approval-snapshots-and-requester-loss.md) | Approval snapshots are isolated; missing native requesters fail closed (supersedes ADR 0018 decision 4's fallback) | Accepted | #1693 |
 | [0027](0027-dependency-cooldown-and-bot-automerge.md) | Dependencies age before adoption, and a bot merges the patch and minor PRs that pass `ci-ok` (`website/.npmrc` removed by 0028; lock-refresh merge amended by 0029) | Accepted | #1901 |
 | [0028](0028-no-repo-npm-cooldown.md) | The repository sets no npm cooldown; the bot's wait and its security exemption come from Renovate | Accepted | #1916 |
-| [0029](0029-lock-refresh-patch-only-automerge.md) | A bot merges the lock-refresh PR when every changed pin is a patch bump (amended by 0031) | Accepted | #1925 |
+| [0029](0029-lock-refresh-patch-only-automerge.md) | A bot merges the lock-refresh PR when every changed pin is a patch bump (amended by 0031, 0034) | Accepted | #1925 |
 | [0030](0030-workload-identity-deferred.md) | Workload identity (SPIFFE, Entra Agent ID) is deferred; the bearer seam is the supported path | Proposed | #240 |
 | [0031](0031-lock-refresh-two-lanes.md) | The lock refresh runs in two lanes, and a bot merges the auto lane's patches and 14-day minors (amends 0029) | Accepted | #1941 |
 | [0032](0032-otlp-log-records.md) | The SDK ships its own events as OTLP log records, opt-in, scoped and redacted | Accepted | #1945 |
+| [0034](0034-lock-refresh-privilege-split.md) | The lock refresh runs the new lock without a write token, and checks what it regenerates by content (amends 0029) | Accepted | #1979 |

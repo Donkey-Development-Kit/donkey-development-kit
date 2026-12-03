@@ -2,7 +2,9 @@
 
 A bot arms auto-merge on the lock-refresh PR only when
 ``scripts/classify_lock_refresh.py`` approves its commit. Approving too much
-merges a major with nobody reading it, so every way out is tested here.
+merges a major with nobody reading it, so every way out is tested here. The
+files regenerated from the lock ride along only when their content is what the
+moved lock implies, never because of their path (#1979).
 """
 
 from __future__ import annotations
@@ -102,21 +104,161 @@ def test_the_toolchain_files_exist_so_the_guard_is_not_stale() -> None:
         assert (_PYTHON_ROOT.parent / path).is_file(), path
 
 
+# --- the regenerated files are checked on content, not trusted by path (#1979) -------
+
+_PAGE_OLD = "| Strands | `[strands]` | `strands-agents` | 1.57.1 | 1.66.0 | None known |\n"
+_PAGE_NEW = "| Strands | `[strands]` | `strands-agents` | 1.57.1 | 1.67.0 | None known |\n"
+
+
+def _with_page(
+    path: str, old: str, new: str, *, lock_new: str = "strands-agents==1.67.0"
+) -> clr.Verdict:
+    return clr.classify(
+        [_LOCK, path],
+        {_LOCK: _file("strands-agents==1.66.0"), path: old},
+        {_LOCK: _file(lock_new), path: new},
+        allow_minor=True,
+    )
+
+
 @pytest.mark.parametrize(
     "path",
     [
         "python/README.md",
         "README.md",
         "ARCHITECTURE.md",
-        ".pre-commit-config.yaml",
-        "docs/frameworks/openai.md",
-        "website/content/frameworks/openai.mdx",
-        "website/public/llms.txt",
+        "docs/framework-support.md",
+        "website/content/frameworks/compatibility.mdx",
+        "website/public/frameworks/compatibility.md",
+        "website/public/llms-full.txt",
     ],
 )
-def test_the_files_the_workflow_regenerates_ride_along(path: str) -> None:
-    verdict = clr.classify([_LOCK, path], {_LOCK: _file("a==1.0.0")}, {_LOCK: _file("a==1.0.1")})
+def test_a_regenerated_page_that_only_moves_to_a_new_pin_rides_along(path: str) -> None:
+    verdict = _with_page(path, "# Page\n" + _PAGE_OLD, "# Page\n" + _PAGE_NEW)
     assert verdict.eligible, verdict.reasons
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "why"),
+    [
+        # Prose, a link, a script tag: anything but a version is not regenerated.
+        (
+            _PAGE_OLD,
+            _PAGE_OLD.replace("None known", "See https://example.test"),
+            "more than a version",
+        ),
+        (_PAGE_OLD, _PAGE_NEW + "<script src=x></script>\n", "gained or lost lines"),
+        ("a\n", "b\n", "more than a version"),
+        # A version, but not one any lock pin moved to.
+        (_PAGE_OLD, _PAGE_OLD.replace("1.66.0", "9.9.9"), "no lock pin moved to"),
+        (_PAGE_OLD, _PAGE_OLD.replace("1.57.1", "1.67.0").replace("1.66.0", "1.67.0"), ""),
+    ],
+)
+def test_a_regenerated_page_that_says_anything_else_is_not_eligible(
+    old: str, new: str, why: str
+) -> None:
+    verdict = _with_page("docs/framework-support.md", old, new)
+    if not why:  # both columns moved to a moved pin: still only versions
+        assert verdict.eligible, verdict.reasons
+        return
+    assert not verdict.eligible
+    assert any(why in reason for reason in verdict.reasons), verdict.reasons
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "website/public/CNAME",
+        "website/public/img/ddk-team.jpg",
+        "website/public/index.html",
+        "website/content/_meta.js",
+        "docs/evil.sh",
+    ],
+)
+def test_a_non_page_under_a_derived_directory_is_not_eligible(path: str) -> None:
+    verdict = _with_page(path, "1.66.0\n", "1.67.0\n")
+    assert verdict.reasons == [f"`{path}` is not a page the lock refresh regenerates"]
+
+
+def test_a_regenerated_page_that_is_added_or_removed_is_not_eligible() -> None:
+    path = "website/public/frameworks/new.md"
+    added = clr.classify(
+        [_LOCK, path], {_LOCK: _file("a==1.0.0"), path: None}, {_LOCK: _file("a==1.0.1"), path: "x"}
+    )
+    removed = clr.classify(
+        [_LOCK, path], {_LOCK: _file("a==1.0.0"), path: "x"}, {_LOCK: _file("a==1.0.1"), path: None}
+    )
+    assert added.reasons == [f"`{path}` was added, not regenerated"]
+    assert removed.reasons == [f"`{path}` was removed, not regenerated"]
+
+
+_LINT = clr.LINT_LOCK
+_CONFIG = """repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.5
+    hooks:
+      - id: ruff-check
+
+  - repo: local
+    hooks:
+      - id: lint-imports
+        additional_dependencies: [import-linter==2.17]
+"""
+
+
+def _pre_commit(new_config: str, *, ruff: str = "0.17.6") -> clr.Verdict:
+    return clr.classify(
+        [_LINT, clr.PRE_COMMIT],
+        {_LINT: _file("import-linter==2.17", "ruff==0.17.5"), clr.PRE_COMMIT: _CONFIG},
+        {_LINT: _file("import-linter==2.17", f"ruff=={ruff}"), clr.PRE_COMMIT: new_config},
+    )
+
+
+def test_the_pre_commit_config_rides_along_when_it_is_exactly_the_lock_sync() -> None:
+    verdict = _pre_commit(_CONFIG.replace("rev: v0.17.5", "rev: v0.17.6"))
+    assert verdict.eligible, verdict.reasons
+
+
+@pytest.mark.parametrize(
+    "new_config",
+    [
+        # Another hook's rev, or a new hook repository, is never the lock's.
+        _CONFIG.replace("rev: v0.17.5", "rev: v0.17.6").replace("v8.30.1", "v8.30.2"),
+        _CONFIG.replace("rev: v0.17.5", "rev: v0.17.6").replace(
+            "https://github.com/gitleaks/gitleaks", "https://example.test/hooks"
+        ),
+        _CONFIG.replace("rev: v0.17.5", "rev: v0.17.6") + "  - repo: https://example.test/x\n",
+        # The ruff rev, but not the one the lint lock pins.
+        _CONFIG.replace("rev: v0.17.5", "rev: v0.17.7"),
+    ],
+)
+def test_a_pre_commit_change_beyond_the_lock_sync_is_not_eligible(new_config: str) -> None:
+    verdict = _pre_commit(new_config)
+    assert not verdict.eligible
+    assert "beyond the ruff and import-linter pins" in verdict.reasons[0]
+
+
+def test_a_pre_commit_change_without_a_lint_lock_is_not_eligible() -> None:
+    new = _CONFIG.replace("rev: v0.17.5", "rev: v0.17.6")
+    verdict = clr.classify(
+        [_LOCK, clr.PRE_COMMIT],
+        {_LOCK: _file("a==1.0.0"), clr.PRE_COMMIT: _CONFIG},
+        {_LOCK: _file("a==1.0.1"), clr.PRE_COMMIT: new},
+    )
+    assert not verdict.eligible
+    assert "no `python/constraints/typecheck-and-lint-py3.11.txt`" in verdict.reasons[0]
+
+
+def test_moved_versions_are_the_new_side_of_each_moved_pin() -> None:
+    other = "python/constraints/test-py3.12.txt"
+    before = {_LOCK: _file("a==1.0.0", "b==2.0.0"), other: _file("a==1.0.0")}
+    after = {_LOCK: _file("a==1.0.1", "b==2.0.0"), other: _file("a==1.1.0"), "docs/x.md": "1.9"}
+    assert clr.moved_versions(before, after) == frozenset({"1.0.1", "1.1.0"})
 
 
 @pytest.mark.parametrize(
@@ -148,7 +290,7 @@ def test_no_moved_pin_is_not_eligible() -> None:
     header_only = clr.classify(
         [_LOCK], {_LOCK: _file("a==1.0.0")}, {_LOCK: "# x\n" + _file("a==1.0.0")}
     )
-    docs_only = clr.classify(["docs/x.md"], {}, {})
+    docs_only = clr.classify(["docs/x.md"], {"docs/x.md": "a 1.0\n"}, {"docs/x.md": "a 1.0\n"})
     assert header_only.reasons == ["no pin moved"]
     assert docs_only.reasons == ["no pin moved"]
 
@@ -193,8 +335,8 @@ def test_the_cli_reads_the_commit_from_git_and_exits_by_verdict(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    _commit(tmp_path, {_LOCK: _file("a==1.0.0"), "docs/x.md": "a\n"}, "base")
-    _commit(tmp_path, {_LOCK: _file("a==1.0.1"), "docs/x.md": "b\n"}, "patch")
+    _commit(tmp_path, {_LOCK: _file("a==1.0.0"), "docs/x.md": "a 1.0.0\n"}, "base")
+    _commit(tmp_path, {_LOCK: _file("a==1.0.1"), "docs/x.md": "a 1.0.1\n"}, "patch")
     # The workflow runs it from python/: paths still resolve from the root.
     monkeypatch.chdir(tmp_path / "python")
     assert clr.main([]) == 0
@@ -204,6 +346,13 @@ def test_the_cli_reads_the_commit_from_git_and_exits_by_verdict(
     assert clr.main(["--base", "HEAD~1", "--head", "HEAD"]) == 1
     assert "a major bump" in capsys.readouterr().out
     assert clr.main(["--base", "no-such-rev"]) == 2
+
+    # The derived page is read from git, so prose in it is refused (#1979).
+    _commit(
+        tmp_path, {_LOCK: _file("a==2.0.1"), "docs/x.md": "a 2.0.1, see example.test\n"}, "prose"
+    )
+    assert clr.main([]) == 1
+    assert "changed more than a version number" in capsys.readouterr().out
 
 
 # --- the auto lane's minor rule (ADR 0031, #1941) ------------------------------------

@@ -4,7 +4,9 @@
 - **Date:** 2026-12-01
 - **Amended by:** [ADR 0031](0031-lock-refresh-two-lanes.md) (2026-12-02, #1941):
   the refresh runs in two lanes, and the auto lane also takes stable minors that
-  have aged 14 days.
+  have aged 14 days. [ADR 0034](0034-lock-refresh-privilege-split.md)
+  (2026-12-03, #1979): the files regenerated from the lock ride along on their
+  content, not their path.
 - **Issue:** #1925 (part of #1900). Amends
   [ADR 0027](0027-dependency-cooldown-and-bot-automerge.md) rule 4 and
   [ADR 0011](0011-nightly-lock-refresh-pr.md) (who merges the refresh PR).
