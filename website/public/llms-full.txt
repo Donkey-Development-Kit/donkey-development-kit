@@ -4192,6 +4192,18 @@ recently finished tasks (completed, failed, canceled or rejected) stay readable
 with `GetTask`. Older ones are dropped, so a long-running server doesn't grow
 without bound. A task that is still running is never dropped.
 
+Each task belongs to the caller that created it. The server reads the caller
+from the ASGI scope's `user`, which only an authentication middleware sets,
+for example Starlette's `AuthenticationMiddleware` wrapped around
+`build_app(handle)`. It never reads a request header for this, so a caller
+can't claim to be someone else. With a middleware, a caller lists, reads,
+continues and cancels only its own tasks. Without one, every caller counts as
+anonymous: `ListTasks` is refused with `-32004` (`UNSUPPORTED_OPERATION`), and a
+task can be reached only by its server-generated id, which only its creator
+gets back. The gateway authenticates consumers but doesn't separate their
+tasks, so serve one consumer per agent, or add a middleware, when consumers
+must not see each other's tasks.
+
 Request bodies are capped at 4 MiB, the same cap as `donkey dev` and the
 simulator. A larger `POST` gets a plain-text `413` before the `a2a-sdk` reads
 it, so one large request can't make the server buffer it in memory.
