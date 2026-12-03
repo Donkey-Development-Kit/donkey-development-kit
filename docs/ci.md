@@ -11,7 +11,9 @@ For the commands to run before opening a PR, see the
 [pre-PR gate in `CONTRIBUTING.md`](../CONTRIBUTING.md#the-pre-pr-gate). For how
 a release reaches PyPI, see [`releasing.md`](releasing.md). For the dependency
 policy behind the locks and the nightly run, see
-[ADR 0007](adr/0007-dependency-policy.md).
+[ADR 0007](adr/0007-dependency-policy.md). For how new releases are aged
+before we take them and which bot PRs merge themselves, see
+[`dependency-updates.md`](dependency-updates.md).
 
 <!-- toc -->
 **Contents**
@@ -22,6 +24,7 @@ policy behind the locks and the nightly run, see
   - [lock-refresh.yml: the lock bump](#lock-refreshyml-the-lock-bump)
   - [framework-release-watch.yml: one release at a time](#framework-release-watchyml-one-release-at-a-time)
   - [live-contract-check.yml: the gateway contract](#live-contract-checkyml-the-gateway-contract)
+  - [rerun-unstarted-jobs.yml: jobs that never got a runner](#rerun-unstarted-jobsyml-jobs-that-never-got-a-runner)
 - [Scenario maps](#scenario-maps)
   - [Feature or fix (normal path)](#feature-or-fix-normal-path)
   - [Hotfix (into main, then back to develop)](#hotfix-into-main-then-back-to-develop)
@@ -50,13 +53,16 @@ should be split.
 | --- | --- | --- |
 | Did this change break something? | `ci.yml` (PR-gating jobs, resolving from the committed lock) | Every PR; pushes to `main` and `develop` |
 | Did an upstream release break us? | `nightly-matrix.yml`, plus the fresh-resolve jobs in `ci.yml` (`all-extra-resolves`, `anthropic-stacks`, `adk-stacks`) | Daily 06:00 UTC; every PR for the `ci.yml` jobs |
-| Can the lock move to the newest releases? | `lock-refresh.yml` (opens one bump PR; its CI answers) | After each green nightly on `develop`; manual |
+| Can the lock move to the newest releases? | `lock-refresh.yml` (opens a full bump PR and a smaller auto PR; their CI answers) | After each green nightly on `develop`; manual |
 | Which new framework release breaks which adapter? | `framework-release-watch.yml` (one `framework-release` issue per release ahead of the lock) | Daily 05:30 UTC; manual, optionally for one package or a replay of one past release; a dry run on PRs that change it |
 | Did the live gateway's contract drift? | `live-contract-check.yml` (the `openai-model-routing` proxy only) | Mondays 07:00 UTC |
+| Did a dependency-bot PR stay open too long? | `stale-bot-prs.yml` (one `stale-bot-pr` tracking issue, listing each stuck PR and its likely cause, #1951) | Mondays 08:00 UTC; manual |
+| Did a `CI` job fail only because no runner came for it? | `rerun-unstarted-jobs.yml` (reruns that run, at most three times, #1966) | After every failed `CI` run |
 | Did a secret get committed? | `secret-scan.yml` (gitleaks over the full history) | Every PR; pushes to `main` and `develop` |
 | Is the published site current? | `docs.yml` (build and deploy to GitHub Pages) | Pushes to `main` under `website/**`; every 6 hours; manual |
 | Is the artifact fit to publish? | `publish-testpypi.yml`, `publish-pypi.yml` | Manual dispatch on `develop` / a published GitHub Release |
 | Does the PR carry its issue's labels? | `pr-labels.yml` | PR events (`pull_request_target`) |
+| Did the PR answer "ADR needed?" where it must? | `adr-reminder.yml` (advisory: a warning, never a failure, not in `ci-ok`) | PRs that change `ARCHITECTURE.md`, the dependency-policy files or `python/pyproject.toml` |
 
 ### `ci.yml`: the PR gate
 
@@ -81,15 +87,20 @@ The jobs, grouped by what they protect:
   (`anthropic-stacks`, `adk-stacks`, `agent-framework-middleware`,
   `llamaindex-transport`, `agents-strands-last-call`) cover tests that only
   mean something with that framework present.
-- **Promises made in the docs.** `benchmark` enforces the < 1 ms span overhead
-  (BG §1.6) and trends it across runs. `quickstart`, `langgraph-demo` and
-  `openai-agents-demo` run the documented examples against the local simulator. `docs-llms-drift`
+- **Promises made in the docs.** `benchmark` enforces a fixed latency budget for
+  the transport, `classify()`, budget parsing and the span (BG §1.6, #234), against the
+  local simulator, prints the numbers on the job summary, and trends them across runs. `quickstart`, `langgraph-demo`,
+  `openai-agents-demo`, `adk-demo` and `strands-demo` run the documented examples against the local simulator. `docs-llms-drift`
   regenerates `llms.txt` and fails on any diff. `docs-site` builds the site
   and checks its internal links and anchors (#759). `action-self-test` dry-runs
   the scan-and-publish action from the checkout on Linux, macOS and Windows
-  (#219). Like `docs-site`, it has a job-level path test (convention 8): its
-  steps no-op on a PR that leaves `action/**`, `python/src/**`,
-  `python/pyproject.toml` and `ci.yml` alone (#1442).
+  (#219). Its scope is decided first, by `action-self-test-scope`, one step on
+  one ubuntu runner: when a PR leaves `action/**`, `python/src/**`,
+  `python/pyproject.toml` and `ci.yml` alone, `action-self-test` is skipped
+  whole, so no macOS or Windows runner is requested and `ci-ok` counts the
+  skip as a pass (#1930). A step-level test, as `docs-site` uses (convention
+  8), still made every cell wait for a runner, and a macOS cell that never got
+  one failed `ci-ok` (#1442). Pushes to `main` and `develop` always run it.
 - **Supply chain.** `pip-audit` audits a fresh resolve of the base install
   and of `.[all]` for known vulnerabilities, blocking (#757).
   `dependency-review` flags a PR that adds a vulnerable dependency or one
@@ -102,7 +113,7 @@ The jobs, grouped by what they protect:
 
 The nightly run resolves fresh against the newest upstream releases, with no
 constraints (ADR 0007 rule 4). `matrix` re-verifies the conformance-tested
-adapters (LangGraph, the OpenAI Agents SDK) against the [`verified-apis.md` §8](verified-apis.md) signatures, and `framework-legs` runs every
+adapters (LangGraph, the OpenAI Agents SDK, Google ADK, Strands Agents) against the [`verified-apis.md` §8](verified-apis.md) signatures, and `framework-legs` runs every
 `ADAPTERS` entry (#748). `lowest-direct` installs base, the framework-free
 extras and each framework extra at their declared floors (`uv pip install
 --resolution lowest-direct`, Python 3.10), runs their suites, and fails a leg
@@ -129,12 +140,32 @@ doesn't fail `tests/unit/test_noxfile.py` on the bump PR (#1206). When any file 
 `python/constraints/` changed, it regenerates the docs that restate the lock
 (`python scripts/generate_docs.py`, which writes the
 [framework version pages](framework-support.md), #1068) and the site's llms
-outputs, force-pushes the result to `bot/lock-refresh` and opens one PR to
-`develop`, or updates the body of the one already open. Merge it once its CI is green. A red bump PR is an upstream
+outputs, force-pushes the result and opens a PR to `develop`, or updates the
+body of the one already open. It does this in two lanes, one matrix leg each
+(#1941, [ADR 0031](adr/0031-lock-refresh-two-lanes.md)): the full refresh on
+`bot/lock-refresh` (the manual lane), and a smaller one on
+`bot/lock-refresh-auto` (the auto lane). Merge the manual PR once its CI is
+green. The auto PR merges itself when auto-merge is armed (below). A red bump PR is an upstream
 change the lock can't take yet: fix the code, or leave the PR open until the
 next refresh replaces it. Never add a ceiling (`§8.4`). The branch belongs to
 the workflow, so don't push to it by hand. A failed run opens or updates one
 issue labelled `lock-refresh-failure`.
+
+**The job that runs the new lock holds no write token (#1979).** Each lane is
+two jobs. `resolve` compiles the lock, installs it, regenerates the docs and
+writes the result as a patch artifact. It has `contents: read`, no secret and
+no persisted credentials. `publish` checks out `develop`, installs nothing,
+and runs only `python scripts/apply_lock_refresh.py`, which applies the patch
+only when it edits text in `python/constraints/*.txt`, `.pre-commit-config.yaml`
+and the `.md`, `.mdx` and `.txt` pages the refresh regenerates. It refuses
+binary hunks, mode changes, symlinks, other paths and a lock that no longer
+parses. A patch built on an older `develop` tip is dropped, and the next run
+rebuilds it. Only after that does `publish` mint the lock bot token, commit,
+push and open the PR. The classifier then checks the regenerated files by
+their content, not their path: `.pre-commit-config.yaml` must equal the
+ruff and import-linter sync of the new lint lock, and a regenerated page may
+change only version numbers, each to a version some lock pin moved to.
+Anything else makes the auto PR wait for a maintainer.
 
 The script refuses a refresh that moves any pin backwards (#1880). `uv` backtracks
 to older releases when a new one can't resolve, for instance when a framework caps
@@ -145,15 +176,47 @@ nothing and exits non-zero, so the run opens no PR and files the
 upstream cap lifts. For a downgrade you want, such as a yanked release, run the
 script by hand with `--allow-downgrade <package>` (repeatable).
 
+**The refresh waits (#1902).** `compile_constraints.py` passes a rolling 7-day
+cutoff to `uv pip compile`, so a release younger than a week cannot enter the
+lock, and `--allow-newer <package>` lifts it for one package, for a security
+fix. The nightly stays fresh. See
+[`dependency-updates.md`](dependency-updates.md).
+
+**The auto lane merges itself (#1925, #1941,
+[ADR 0029](adr/0029-lock-refresh-patch-only-automerge.md),
+[ADR 0031](adr/0031-lock-refresh-two-lanes.md)).** The auto leg runs
+`python scripts/compile_constraints.py --auto-lane`, which keeps only the pins
+that are a patch aged 7 days or a stable minor aged 14 days (a `1.x` or later
+release; no added or removed package; never the release toolchain lock) and
+holds every other pin at its committed version. A file it cannot settle stays
+as committed, with a `::notice::`. After the commit, the job runs
+`python scripts/classify_lock_refresh.py --base HEAD~1 --head HEAD --allow-minor`,
+which exits 0 only when every changed pin is a patch or a stable minor and every
+regenerated file matches the lock (above), and puts
+its verdict in the PR body. Before the force-push it disarms any auto-merge on
+the open PR. When the classifier approved and the token came from the lock bot
+app, it then arms squash auto-merge pinned to the commit it pushed, so `ci-ok`
+decides. With any other token it arms nothing. The manual leg is never
+classified and never arms a merge. Run the classifier locally on an auto commit
+to see why it was refused. Nothing the auto lane skips is lost: the manual PR
+carries it.
+
 **One-time setup.** A PR opened with the default `github.token` doesn't start
 `pull_request` workflows, so its CI never runs on its own. A maintainer with
-admin rights on the repository picks one:
+admin rights on the repository picks one; the workflow uses the first that
+exists:
 
-1. Add a `LOCK_REFRESH_TOKEN` repository secret: a fine-grained token, or a
-   GitHub App installation token, with **Contents** and **Pull requests**
-   write access to this repository only. The workflow uses it when it
-   exists, and CI runs on the bump PR like on any other.
-2. Or, with no secret, allow the default token to open PRs: **Settings →
+1. **The lock bot GitHub App (recommended; the only option that auto-merges).**
+   Create a GitHub App owned by the organization with **Contents** and **Pull
+   requests** read and write and no webhook. Install it on this repository
+   only. Add its client ID as the repository *variable* `LOCK_BOT_CLIENT_ID`
+   and a private key as the repository *secret* `LOCK_BOT_PRIVATE_KEY`. The PR
+   is then authored by the app and its CI starts.
+2. A `LOCK_REFRESH_TOKEN` repository secret: a fine-grained token with
+   **Contents** and **Pull requests** write access to this repository only.
+   CI runs on the bump PR, but the PR shows as that person's and never
+   auto-merges. Remove the secret once the app works.
+3. Or, with neither, allow the default token to open PRs: **Settings →
    Actions → General → Workflow permissions → Allow GitHub Actions to create
    and approve pull requests**. Then close and reopen each bump PR to start
    its CI.
@@ -185,6 +248,22 @@ the next action. A rerun refreshes the body and comments only when the results
 changed. A newer release of the same package closes the older issue as
 superseded. Once the lock reaches the release, the next run closes the issue
 with a link to the lock commit.
+
+```mermaid
+flowchart TD
+  daily["Daily 05:30 UTC or manual dispatch"] --> detect["detect: check_framework_releases.py<br/>newest stable release ahead of the lock pin"]
+  detect --> evaluate["evaluate: one leg per release<br/>the adapter-contract line with that one pin moved"]
+  detect --> review["ai-review: advisory, read-only"]
+  evaluate --> alert["alert: one open framework-release issue per release"]
+  review --> alert
+  alert --> age{"Release under 7 days old?"}
+  age -->|yes| cooling["Issue says cooling down<br/>and names the date the lock refresh takes it"]
+  age -->|no| aged["Issue says aged: the lock refresh may take it"]
+  cooling --> lock
+  aged --> lock["lock-refresh.yml moves the pin<br/>(ADR 0027 cutoff, ADR 0031 two lanes)"]
+  lock --> close["The next run closes the issue<br/>with a link to the lock commit"]
+  alert -->|"a newer release of the same package"| superseded["The older issue is closed as superseded"]
+```
 
 What to do with an issue:
 
@@ -294,6 +373,41 @@ up (#999):
   app's contract was revoked.
 - *A fixture or shape mismatch.* The gateway's contract really drifted. Track
   it on the `live-contract-drift` issue.
+
+### `rerun-unstarted-jobs.yml`: jobs that never got a runner
+
+GitHub-hosted macOS runners intermittently never get assigned
+([community discussion 211885](https://github.com/orgs/community/discussions/211885),
+no reply from GitHub). The job queues for about 15 minutes and is cancelled with
+`runner_id` 0, no steps and the annotation "The job was not acquired by Runner of
+type hosted even after multiple attempts", and `ci-ok` fails over a test that
+never ran (#1924). `action-self-test` is the only job on a macOS runner. It runs
+on `macos-15`, not `macos-latest`, so the image doesn't move under it (#1966).
+The pin lowers how often a runner doesn't come; the discussion has reports of
+`macos-15` failing too.
+
+This workflow follows a finished `CI` run. When the run's conclusion is
+`failure` and its attempt number is below 4, it runs
+`python/scripts/rerun_unstarted_jobs.py` over the attempt's jobs and reruns the
+failed jobs when:
+
+- at least one job ended `cancelled` or `failure` on no runner, with no steps
+  and the "not acquired by Runner" annotation; and
+- every other failed job is `ci-ok`, whose failure only restates its needs.
+
+So a real test failure, a run cancelled by a person or a newer push (its
+conclusion is `cancelled`), and a `fail-fast` sibling are never rerun. A run
+that has a newer `CI` run on its branch is left alone: rerunning it would
+cancel the newer run through the per-PR concurrency group. At most three
+automatic reruns are made, so a run gets four attempts. The job holds
+`actions: write` and `checks: read`, checks out only the script from `develop`,
+and a fork PR's rerun keeps the fork's read-only token. If a real failure and a
+stuck job fail together, nothing is rerun: fix the failure and push.
+
+When it still fails after four attempts, or you want a run sooner, rerun the
+job by hand with the rerun icon (GitHub allows 50 reruns per run) and spread the
+attempts over the day: allocation was reported better in the morning (CET). Past
+the cap, push an empty commit (`git commit --allow-empty -m "ci: retrigger"`).
 
 ## Scenario maps
 
@@ -476,7 +590,8 @@ updates one labelled tracking issue (never one issue per run), using
 `nightly-failure` label (#755), `lock-refresh.yml`, which follows the
 nightly, with the `lock-refresh-failure` label (#763), and
 `framework-release-watch.yml` with the `framework-release-watch-failure` label
-(#1066). `docs.yml`'s cron still needs the same step.
+(#1066). `stale-bot-prs.yml` reports through its own `stale-bot-prs-failure`
+label (#1951). `docs.yml`'s cron still needs the same step.
 
 ### 5. One task runner mirrors CI. **In place** (#765)
 
@@ -502,7 +617,8 @@ exceptions are named in that test and in the noxfile's docstring:
   graph diff it reads exists only on GitHub, so its job calls no session. The
   session of the same name only skips, saying so. `action-self-test` is the
   same: its point is running the composite action (`uses: ./action`), which
-  only a runner can do, so its session skips too (#1442).
+  only a runner can do, so its session skips too (#1442). So does
+  `action-self-test-scope`, which reads the PR's merge commit (#1930).
 - **The site's `npm ci`.** `docs-site` installs nothing through
   `CI_INSTALLS`: its session runs `npm ci` itself, under `--no-install` too,
   so the job keeps only its Node setup.
@@ -547,16 +663,28 @@ into a `run:` body. In place:
 
 - Every `uses:` is pinned to a full commit SHA with a `# vX.Y.Z` comment, and
   every checkout sets `persist-credentials: false`.
-- `.github/dependabot.yml` sends weekly, grouped version updates for actions
-  and for `website/` npm, all targeting `develop`, with a 7-day cooldown on new
-  releases. pip version updates stay off: `lock-refresh.yml` moves the lock
-  (#763, [ADR 0011](adr/0011-nightly-lock-refresh-pr.md)), and the floors in
-  `pyproject.toml` are never raised on a schedule (`§8.4`). Security updates
-  are on for every ecosystem.
+- `.github/dependabot.yml` no longer opens version updates
+  (`open-pull-requests-limit: 0`). It keeps Dependabot security updates routed to
+  `develop` for every ecosystem. Renovate (`.github/renovate.json5`, #1903)
+  opens the version updates for GitHub Actions and `website/` npm, with a 7, 14
+  and 30 day wait for patch and digest, minor and major. It merges patch, minor
+  and digest PRs once `ci-ok` passes
+  ([ADR 0027](adr/0027-dependency-cooldown-and-bot-automerge.md),
+  [`dependency-updates.md`](dependency-updates.md)). Majors and the manual
+  lock-refresh PR stay with a maintainer; the auto lane's PR merges itself. pip version updates stay off: `lock-refresh.yml`
+  moves the lock (#763, [ADR 0011](adr/0011-nightly-lock-refresh-pr.md)), and the
+  floors in `pyproject.toml` are never raised on a schedule (`§8.4`).
+- `ci.yml`'s `renovate-config` job runs Renovate's own validator on
+  `.github/renovate.json5` (#1903). It runs when the config, its validator, the
+  noxfile or `ci.yml` changes, and `ci-ok` requires it.
 - `.github/CODEOWNERS` covers `.github/`, `python/pyproject.toml`,
   `python/scripts/`, `python/src/donkey_kit/core/` and `python/tests/fixtures/`.
-  The owners' review is required once the branch rules turn on
-  "Require review from Code Owners".
+  GitHub requests the owners' review, but nothing requires it: the `develop`
+  and `main` rulesets leave "Require review from Code Owners" off and ask for
+  no approvals, so the dependency bots can merge once `ci-ok` passes
+  ([ADR 0027](adr/0027-dependency-cooldown-and-bot-automerge.md)). Turning it
+  on would stop Renovate's Actions PRs, which touch `.github/`, from merging
+  themselves.
 - `ci.yml`'s `workflow-lint` runs actionlint and zizmor over `.github/`, and zizmor
   over `action/` (#219).
 - `tests/unit/test_workflow_supply_chain.py` fails on an unpinned `uses:`, a

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import builtins
+import importlib
 import logging
 import subprocess
 import sys
@@ -20,6 +21,13 @@ import httpx
 import pytest
 
 pytest.importorskip("a2a", reason="needs the [a2a] extra")
+
+# a2a-sdk 1.4 warns once, on the first import of `a2a.utils.telemetry` (when OpenTelemetry is
+# installed), that its legacy tracing is deprecated. Whichever test builds the first app would
+# catch it, so the tests that assert on or forbid warnings would depend on the run order (#1864).
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore", DeprecationWarning)
+    importlib.import_module("a2a.utils.telemetry")
 
 from donkey_kit import A2AResult, A2ATask, Donkey
 from donkey_kit.a2a import _server as a2a_server
@@ -279,7 +287,21 @@ def test_donkey_serve_delegates_with_its_governance_settings(
         "version": "0.0.0",
         "telemetry": False,
         "correlation_header": "X-Run-Id",
+        "trust_inbound_correlation": False,
     }
+
+
+def test_donkey_serve_forwards_trust_inbound_correlation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1988: the setting reaches ``serve()``; it is off unless configured."""
+    import donkey_kit.a2a
+    from donkey_kit.core.config import DonkeyConfig
+
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(donkey_kit.a2a, "serve", lambda h, **kw: calls.append(kw))
+    Donkey(DonkeyConfig(telemetry=False, trust_inbound_correlation=True)).serve(_echo())
+    assert calls[0]["trust_inbound_correlation"] is True
 
 
 def test_importing_donkey_kit_does_not_load_the_a2a_sdk() -> None:
@@ -354,3 +376,262 @@ async def test_legacy_server_rejects_wrong_or_malformed_header_before_handler(he
 def test_build_app_rejects_unknown_protocol_before_loading_handler() -> None:
     with pytest.raises(ValueError, match="unsupported A2A protocol version"):
         build_app(lambda: None, protocol_version="2.0")
+
+
+# --- Task ownership (GHSA-mp47-jqh9-fgxf) ---------------------------------------------------
+
+
+def _rpc(method: str, params: dict[str, Any]) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": 9, "method": method, "params": params}
+
+
+def _bearer_auth(app: Any) -> Any:
+    """Wrap ``app`` in Starlette's AuthenticationMiddleware: the bearer token is the user name.
+
+    It stands in for whatever verified-identity middleware a deployment puts in front.
+    """
+    from starlette.authentication import (
+        AuthCredentials,
+        AuthenticationBackend,
+        SimpleUser,
+    )
+    from starlette.middleware.authentication import AuthenticationMiddleware
+
+    class _Bearer(AuthenticationBackend):
+        async def authenticate(self, conn: Any) -> Any:
+            scheme, _, token = conn.headers.get("authorization", "").partition(" ")
+            if scheme.lower() != "bearer" or not token:
+                return None
+            return AuthCredentials(["authenticated"]), SimpleUser(token)
+
+    return AuthenticationMiddleware(app, backend=_Bearer())
+
+
+async def _post(client: httpx.AsyncClient, body: dict[str, Any], who: str | None) -> Any:
+    headers = {"A2A-Version": "1.0"}
+    if who is not None:
+        headers["Authorization"] = f"Bearer {who}"
+    response = await client.post("/", json=body, headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_an_authenticated_caller_never_sees_another_callers_task() -> None:
+    release = asyncio.Event()
+    started: list[str] = []
+
+    @Donkey.agent(name="private")
+    async def private(task: A2ATask) -> str:
+        """Holds the "wait" task open so it can be cancelled."""
+        if task.input == "wait":
+            started.append(task.task_id)
+            await release.wait()
+        return f"for the caller: {task.input}"
+
+    inner: Any = build_app(private, telemetry=False)
+    app = _bearer_auth(inner)
+    async with (
+        inner.router.lifespan_context(inner),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c,
+    ):
+        done = (await _post(c, _send("alice's secret"), "alice"))["result"]["task"]["id"]
+        waiting = asyncio.create_task(_post(c, _send("wait"), "alice"))
+        while not started:
+            await asyncio.sleep(0)
+        running = started[0]
+        # The SDK saves the task just after the handler starts: wait until its owner sees it.
+        for _ in range(200):
+            if "result" in await _post(c, _rpc("GetTask", {"id": running}), "alice"):
+                break
+            await asyncio.sleep(0.005)
+
+        listed = await _post(c, _rpc("ListTasks", {"includeArtifacts": True}), "bob")
+        got = await _post(c, _rpc("GetTask", {"id": done}), "bob")
+        cancelled = await _post(c, _rpc("CancelTask", {"id": running}), "bob")
+        follow_up = _send("bob continues")
+        follow_up["params"]["message"]["taskId"] = done
+        continued = await _post(c, follow_up, "bob")
+        anonymous = await _post(c, _rpc("GetTask", {"id": done}), None)
+        own = await _post(c, _rpc("ListTasks", {}), "alice")
+        own_get = await _post(c, _rpc("GetTask", {"id": running}), "alice")
+        release.set()
+        await waiting
+
+    assert listed["result"].get("tasks", []) == []
+    assert "alice" not in str(listed)
+    for refused in (got, cancelled, continued, anonymous):
+        assert "error" in refused, refused
+        assert "alice" not in str(refused)
+    # Bob's cancel did not reach Alice's running task.
+    assert own_get["result"]["status"]["state"] == "TASK_STATE_WORKING"
+    assert {t["id"] for t in own["result"]["tasks"]} == {done, running}
+
+
+async def test_list_tasks_is_refused_without_an_authenticated_caller() -> None:
+    app: Any = build_app(_echo(), telemetry=False)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c,
+    ):
+        task_id = (await _post(c, _send("first caller"), None))["result"]["task"]["id"]
+        listed = await _post(c, _rpc("ListTasks", {"includeArtifacts": True}), "anyone")
+        subscribed = await c.post(
+            "/", json=_rpc("SubscribeToTask", {"id": task_id}), headers={"A2A-Version": "1.0"}
+        )
+        # The creator, who was sent the server-generated id, can still read its task.
+        own = await _post(c, _rpc("GetTask", {"id": task_id}), None)
+    assert listed["error"]["code"] == -32004, listed
+    assert "authenticated caller" in listed["error"]["message"]
+    assert "first caller" not in str(listed)
+    assert "first caller" not in subscribed.text
+    assert "error" in subscribed.text
+    assert own["result"]["id"] == task_id
+
+
+def test_only_a_named_authenticated_user_gets_its_own_owner() -> None:
+    from a2a.auth.user import User
+    from a2a.server.context import ServerCallContext
+
+    class _User(User):
+        def __init__(self, name: str, authenticated: bool = True) -> None:
+            self._name, self._authenticated = name, authenticated
+
+        @property
+        def is_authenticated(self) -> bool:
+            return self._authenticated
+
+        @property
+        def user_name(self) -> str:
+            return self._name
+
+    def owner(user: User | None = None) -> str:
+        context = ServerCallContext() if user is None else ServerCallContext(user=user)
+        return a2a_server._task_owner(context)
+
+    anonymous = owner()
+    assert owner(_User("")) == anonymous  # authenticated but nameless: never a shared name
+    assert owner(_User("alice", authenticated=False)) == anonymous
+    assert owner(_User("alice")) != anonymous
+    assert owner(_User("alice")) != owner(_User("bob"))
+
+
+async def test_a_declared_body_over_the_cap_is_a_413_before_the_sdk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1984: the a2a-sdk reads a whole body with ``request.json()``, so the cap
+    answers first and the handler never runs."""
+    from donkey_kit.a2a import limits
+
+    @Donkey.agent(name="must-not-run")
+    async def agent(task: A2ATask) -> str:
+        """Fails if an oversized body reaches the handler."""
+        pytest.fail("an oversized body reached the handler")
+
+    monkeypatch.setattr(limits, "MAX_BODY_BYTES", 64)
+    app: Any = build_app(agent)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c,
+    ):
+        response = await c.post(
+            "/",
+            content=b"x" * 65,
+            headers={"A2A-Version": "1.0", "content-type": "application/json"},
+        )
+        card = await c.get(_CARD)
+    assert response.status_code == 413
+    assert response.headers["connection"] == "close"
+    assert response.content == b"request body over the donkey.serve() limit of 64 bytes\n"
+    assert card.status_code == 200  # a GET with no body is untouched
+
+
+async def test_a_body_at_the_cap_reaches_the_handler(monkeypatch: pytest.MonkeyPatch) -> None:
+    from donkey_kit.a2a import limits
+
+    body = httpx.Request("POST", "http://agent/", json=_send("hi")).content
+    monkeypatch.setattr(limits, "MAX_BODY_BYTES", len(body))
+    app: Any = build_app(_echo())
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c,
+    ):
+        response = await c.post(
+            "/",
+            content=body,
+            headers={"A2A-Version": "1.0", "content-type": "application/json"},
+        )
+    assert response.status_code == 200, response.text
+    assert response.json()["result"]["task"]["artifacts"][0]["parts"] == [{"text": "echo: hi"}]
+
+
+async def test_a_streamed_body_stops_being_read_at_the_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No ``content-length``: the cap counts the chunks and stops reading at it."""
+    from donkey_kit.a2a import limits
+
+    monkeypatch.setattr(limits, "MAX_BODY_BYTES", 10)
+    chunks = [b"x" * 6, b"x" * 6, b"never read"]
+    read = 0
+
+    async def receive() -> dict[str, Any]:
+        nonlocal read
+        read += 1
+        return {"type": "http.request", "body": chunks[read - 1], "more_body": True}
+
+    sent: list[dict[str, Any]] = []
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    app: Any = build_app(_echo())
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/",
+        "raw_path": b"/",
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"host", b"agent"), (b"content-type", b"application/json")],
+        "client": ("127.0.0.1", 1),
+        "server": ("agent", 80),
+        "app": app,
+    }
+    async with app.router.lifespan_context(app):
+        await app(scope, receive, send)
+    assert read == 2
+    assert sent[0]["status"] == 413
+
+
+def test_serve_runs_the_capped_app(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``serve()`` hands uvicorn the same capped app ``build_app`` returns."""
+    import uvicorn
+
+    from donkey_kit.a2a.limits import BodyLimit
+
+    ran: list[Any] = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **_: ran.append(app))
+    serve(_echo())
+    (app,) = ran
+    assert any(m.cls is BodyLimit for m in app.user_middleware)
+
+
+async def test_serve_answers_a_body_one_byte_over_the_real_cap_with_a_413() -> None:
+    """The acceptance case at the shipped 4 MiB cap, not a monkeypatched one."""
+    from donkey_kit.a2a.limits import MAX_BODY_BYTES
+
+    assert MAX_BODY_BYTES == 4 * 1024 * 1024
+    app: Any = build_app(_echo())
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c,
+    ):
+        response = await c.post(
+            "/",
+            content=b"x" * (MAX_BODY_BYTES + 1),
+            headers={"A2A-Version": "1.0", "content-type": "application/json"},
+        )
+    assert response.status_code == 413

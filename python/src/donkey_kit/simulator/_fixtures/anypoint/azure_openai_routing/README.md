@@ -3,7 +3,7 @@
 Captured **2026-10-07** from the real deployed proxy `ddk-azure-openai-model-routing`
 in the DDK sandbox, env **Sandbox** (svc id `00000000-0000-4000-8000-5c4fd1a49fc3`,
 from the `x-envoy-decorator-operation` header). API Manager instance
-**`21188199`**, deployed to the `private-space-omni-gateway` Flex Gateway (the
+**`90111406`**, deployed to the `private-space-omni-gateway` Flex Gateway (the
 Azure resource is VNet-firewalled). One OpenAI-format route, model-based,
 `azureopenai`/`gpt-5-mini`. Consumer auth is the `client_id`/`client_secret`
 pair. UUIDs keep their last 12 hex digits behind the `00000000-0000-4000-8000-`

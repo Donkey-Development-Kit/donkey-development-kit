@@ -49,7 +49,9 @@ access — from your own agent framework, in your own IDE, without adopting Mule
 > and pull requests on a **best-effort basis, with no SLA**. Because it ships
 > under a distinct, org-scoped name, only the descriptive form ("an SDK for
 > MuleSoft Agent Fabric") appears in prose — the package does not represent itself
-> as a first-party, official-status SDK.
+> as a first-party, official-status SDK. What the maintainers aim for, how
+> releases are paced and what to put in a report are on the
+> [support and maintenance page](https://docs.donkey-kit.dev/community/support).
 >
 > Licensed under [Apache-2.0](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/LICENSE). See
 > the [unsupported boundary](https://docs.donkey-kit.dev/reference/unsupported-boundary) for exactly
@@ -128,9 +130,9 @@ with the scopes listed per operation in [`docs/scopes.md`](https://github.com/Do
 
 ## Framework support
 
-The roster is deliberately **two deep, six shallow** (`BG §1.8`): LangGraph and
-the OpenAI Agents SDK are held to the full conformance bar, the rest supported
-through the three-line `connection_kwargs()` escape hatch. Every framework below returns its framework's
+The roster is deliberately **four deep, four shallow** (`BG §1.8`): LangGraph,
+the OpenAI Agents SDK, Google ADK and Strands Agents are held to the full conformance bar, the
+rest supported through the three-line `connection_kwargs()` escape hatch. Every framework below returns its framework's
 **own native object** — never a wrapper.
 
 <!-- BEGIN GENERATED: framework-status (edit docs/verified-apis.md §8, then run python/scripts/generate_docs.py) -->
@@ -140,9 +142,9 @@ depth is the adapter roster's `conformance_tested`.
 | Framework | Factory | Depth | Ledger status |
 |---|---|---|---|
 | LangGraph | `donkey.langgraph.chat_model()` | **Conformance-tested** | **Live-verified** |
-| Google ADK | `donkey.adk.model()` | `connection_kwargs()` | **Live-verified** |
-| Google ADK | `donkey.adk.gemini()` | `connection_kwargs()` | **Live-verified** |
-| Strands | `donkey.strands.model()` | `connection_kwargs()` | **Live-verified** |
+| Google ADK | `donkey.adk.model()` | **Conformance-tested** | **Live-verified** |
+| Google ADK | `donkey.adk.gemini()` | **Conformance-tested** | **Live-verified** |
+| Strands | `donkey.strands.model()` | **Conformance-tested** | **Live-verified** |
 | MS Agent Framework | `donkey.agent_framework.chat_client()` | `connection_kwargs()` | **Live-verified** |
 | OpenAI Agents SDK | `donkey.openai_agents.model()` | **Conformance-tested** | **Live-verified** |
 | Anthropic SDK | `donkey.anthropic.client()` | `connection_kwargs()` | **Live-verified** |
@@ -157,7 +159,8 @@ client (`donkey.llm.client()`) is conformance-tested too.
 
 `connection_kwargs()` works for all eight; a deep adapter is promoted from demand
 evidence, one at a time — never guessed up front. The OpenAI Agents SDK was the
-second, on Phase 1 demand (#223); the next is #244. See the
+second, on Phase 1 demand (#223), and Google ADK the third (#1959); the next is
+#244. See the
 [framework pages](https://docs.donkey-kit.dev/frameworks/)
 for each. Which framework versions are supported and tested is on the site's
 [version compatibility](https://docs.donkey-kit.dev/frameworks/compatibility)
@@ -172,7 +175,7 @@ conformance-tested against the simulator. For the adapters (each factory is
 listed under [Framework support](#framework-support)):
 
 <!-- BEGIN GENERATED: framework-status-summary (edit docs/verified-apis.md §8, then run python/scripts/generate_docs.py) -->
-LangGraph and OpenAI Agents SDK are conformance-tested against the simulator in CI.
+LangGraph, Google ADK, Strands and OpenAI Agents SDK are conformance-tested against the simulator in CI.
 Each adapter factory's constructor row in §8 of the ledger reads **live-verified**.
 <!-- END GENERATED: framework-status-summary -->
 
@@ -180,8 +183,7 @@ Everything still gated raises `NotImplementedError("blocked on verification: …
 rather than guessing at an unverified endpoint, header, or class name. That
 currently covers a `Publication`'s descriptor derivation (`preview()`, `export()`),
 the governed-state
-search filters (`search(governed=, environment=, domain=)`) and the hidden
-`donkey status` command. Exchange search and the publication of scanned MCP
+search filters (`search(governed=, environment=, domain=)`). Exchange search and the publication of scanned MCP
 servers and agents (`donkey publish`, `donkey verify`) are verified against a
 live sandbox. MCP tool discovery and every framework's `ToolSet` binding are
 verified through the governed gateway: behind Client ID Enforcement all eight

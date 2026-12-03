@@ -28,14 +28,13 @@ successful ``main`` run's result and fails at or past ``--alert-threshold``.
 
 from __future__ import annotations
 
-import json
-import os
 import time
-from pathlib import Path
 
 import pytest
 
 pytest.importorskip("opentelemetry.sdk")
+
+from _results import record_result
 
 from donkey_kit.core import telemetry
 
@@ -117,18 +116,9 @@ def test_genai_span_overhead_under_1ms_per_call(monkeypatch: pytest.MonkeyPatch)
         "regressed — export I/O must stay on the BatchSpanProcessor thread, not the call path."
     )
 
-    # #753: record the result for cross-run trending when CI asks for it (see
-    # scripts/compare_benchmark_trend.py). The fixed budget alone has ~55x
-    # headroom and would not catch a 10x regression.
-    result_path = os.environ.get("DONKEY_BENCHMARK_JSON")
-    if result_path:
-        Path(result_path).write_text(
-            json.dumps(
-                {
-                    "name": "genai_span_overhead_us_per_call",
-                    "value": overhead_per_call * 1e6,
-                    "unit": "us/call",
-                }
-            ),
-            encoding="utf-8",
-        )
+    # #753, #234: record the result for cross-run trending and the release notes
+    # (see tests/benchmark/_results.py). The fixed budget alone has ~55x headroom
+    # and would not catch a 10x regression.
+    record_result(
+        "genai_span_overhead_us_per_call", overhead_per_call * 1e6, _OVERHEAD_BUDGET_S * 1e6
+    )

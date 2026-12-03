@@ -403,7 +403,7 @@ addopts = """
 markers = [
     "local_gateway: boots the pure-Python local gateway simulator (BG §1.4) on a real TCP port; off by default",
     "sandbox: requires a real Anypoint sandbox (DONKEY_SANDBOX_TESTS=1); off by default",
-    "benchmark: measures per-call span overhead against the <1ms bar (BG §1.6, #194); off by default, run with `pytest -m benchmark` in its own CI job",
+    "benchmark: measures the per-call overhead of the transport, classify(), budget parsing and the GenAI span against fixed budgets (BG §1.6, #194, #234); off by default, run with `pytest -m benchmark` in its own CI job",
 ]
 # Every test is capped at 60s (#747): a test that stalls on a dead proxy or an
 # unreachable OTLP collector fails fast with a traceback instead of hanging CI
@@ -508,6 +508,7 @@ ignore-variadic-names = true
 "src/donkey_kit/conformance/**" = ["ANN401"]
 "src/donkey_kit/simulator/app.py" = ["ANN401"]
 "src/donkey_kit/core/telemetry.py" = ["ANN401"]
+"src/donkey_kit/core/logship.py" = ["ANN401"]
 "src/donkey_kit/core/inbound.py" = ["ANN401"]
 "src/donkey_kit/registry/introspect.py" = ["ANN401"]
 # White-box tests inspect and swap private state by design (#719); docstring
@@ -704,16 +705,24 @@ type = "layers"
 # _window (the window state every budget window shares, #1025), and _scope_entry
 # (the scopes' per-entry reset tokens, #1484), and toml_text (the TOML text init and
 # scaffold write, #1747), and _config_values (config's value parsers, #1872);
-# capability_overrides (the llm_capabilities table, #1872) sits beside cost, under config.
+# capability_overrides (the llm_capabilities table, #1872) sits beside cost, under config,
+# and so does residency (the residency assertion validated() runs, #239).
+# listener (the local listeners' Host/Origin/content-type guard) sits beside
+# config: it reads endpoints only, and a2a and simulator import it.
+# logship (the opt-in OTLP log records, #1945) sits under transport and approvals,
+# which emit through it, and over telemetry and spanflush, which it reads.
+# bodies (the capped read of an upstream's response body, #1983) imports
+# nothing from core, so it sits at the bottom too.
 containers = ["donkey_kit.core"]
 exhaustive = true
 layers = [
     "runtime",
     "transport | approvals | inbound",
+    "logship",
     "budget | cache | cachecontrol | identity | telemetry | toolspec",
     "auth | correlation | spanflush",
-    "config | runspan",
-    "capability_overrides | classifier | cost | endpoints | header_names | reactions | refusals",
+    "config | runspan | listener",
+    "capability_overrides | classifier | cost | endpoints | header_names | reactions | refusals | residency",
     "tool_access",
     "_policy_spec",
     "jsonrpc_refusals",
@@ -722,7 +731,7 @@ layers = [
     "errors",
     "_refusal_body | lastcall | masking",
     "_verify",
-    "_wire | _response | _budget_headers | _window | _policy_sample | _scope_entry | toml_text | _config_values",
+    "_wire | _response | _budget_headers | _window | _policy_sample | _scope_entry | toml_text | _config_values | excerpt | bodies",
 ]
 
 [[tool.importlinter.contracts]]

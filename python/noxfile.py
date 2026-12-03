@@ -17,8 +17,9 @@ Each session that installs something builds its own virtualenv and installs
 exactly what its CI job installs (``CI_INSTALLS`` below, with the job's
 ``-c constraints/...`` lock), so a session's result is the job's result. The
 ones that install nothing (new-dependencies, commit-identities,
-docs-llms-drift, docs-site, workflow-lint) run git, npm, node, stdlib-only
-scripts and the workflow linters on the current interpreter and PATH instead;
+docs-llms-drift, docs-site, renovate-config, workflow-lint) run git, npm, node,
+stdlib-only scripts and the workflow linters on the current interpreter and
+PATH instead;
 docs-site's ``npm ci`` is one of its checks, in CI too. A Python that is not
 on your machine is skipped, not failed, unless you pass
 ``--error-on-missing-interpreters``.
@@ -32,7 +33,9 @@ list with pypa/gh-action-pip-audit, so locally the session runs pip-audit
 itself. dependency-review is GitHub's dependency-graph diff, with no checkout
 and nothing to run locally, so its job calls no session and its session only
 skips, saying so. action-self-test runs the scan-and-publish action
-(``uses: ./action``), which only a runner can do, so the same holds for it.
+(``uses: ./action``), which only a runner can do, so the same holds for it, and
+so for action-self-test-scope, the one-step ubuntu job that decides whether
+that self-test applies to a PR (#1930).
 
 In CI the job installs into the runner's Python itself (that is where its cache
 and lock steps live) and then runs ``nox --no-venv --no-install -s <job>``: the
@@ -151,11 +154,23 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
         "-c constraints/openai-agents-demo-py3.11.txt"
     ),
+    "adk-demo": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,adk,local,otel]" --group dev '
+        "-c constraints/adk-demo-py3.11.txt"
+    ),
+    "strands-demo": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,strands,local,otel]" --group dev '
+        "-c constraints/strands-demo-py3.11.txt"
+    ),
     "docs-llms-drift": None,
     "docs-site": None,
+    "renovate-config": None,
     "pip-audit": "python -m pip install --upgrade pip",
     "dependency-review": None,
     "workflow-lint": None,
+    "action-self-test-scope": None,
     "action-self-test": None,
 }
 
@@ -309,6 +324,8 @@ def base_only(session: nox.Session) -> None:
         wheel = str(wheels[0])
         # #821: the wheel ships fixtures; none may carry a tenant identifier.
         session.run("python", "scripts/scrub_fixtures.py", "--check", wheel)
+        # #233: nothing of ours runs, or lands outside the package, at install time.
+        session.run("python", "scripts/check_wheel_install_hooks.py", wheel, "--project", ".")
         session.run("python", "-m", "venv", venv_dir)
         bindir = Path(venv_dir) / ("Scripts" if os.name == "nt" else "bin")
         session.run(str(bindir / "pip"), "install", wheel, external=True)
@@ -543,7 +560,7 @@ def adapter_contract(session: nox.Session, extra: str) -> None:
 
 @nox.session(name="benchmark", python="3.11")
 def benchmark(session: nox.Session) -> None:
-    """The GenAI span adds < 1 ms per governed call (BG §1.6, #194)."""
+    """The request path stays inside its latency budgets (BG §1.6, #194, #234)."""
     _install(session, "benchmark")
     session.run("pytest", "-q", "-m", "benchmark", "-s")
 
@@ -591,6 +608,46 @@ def openai_agents_demo(session: nox.Session) -> None:
             "-q",
             "--donkey-conformance",
             "--donkey-agent=examples.openai_agents.main:build",
+            f"--donkey-mode={mode}",
+        )
+
+
+@nox.session(name="adk-demo", python="3.11")
+def adk_demo(session: nox.Session) -> None:
+    """The third deep adapter's Scenario A, then through conformance in both modes
+    (#1959, BG §1.8)."""
+    _install(session, "adk-demo")
+    # No mypy step: google.adk.* is follow_imports = "skip", so typecheck-and-lint
+    # already covers examples.adk (unlike langgraph-demo, #721).
+    _bounded(session, 120, "-m", "examples.adk.main")
+    for mode in ("in-process", "server"):
+        session.run(
+            "python",
+            "-m",
+            "pytest",
+            "-q",
+            "--donkey-conformance",
+            "--donkey-agent=examples.adk.main:build",
+            f"--donkey-mode={mode}",
+        )
+
+
+@nox.session(name="strands-demo", python="3.11")
+def strands_demo(session: nox.Session) -> None:
+    """The fourth deep adapter's Scenario A, then through conformance in both modes
+    (#1960, BG §1.8)."""
+    _install(session, "strands-demo")
+    # No mypy step: strands.* is follow_imports = "skip", so typecheck-and-lint
+    # already covers examples.strands (unlike langgraph-demo, #721).
+    _bounded(session, 120, "-m", "examples.strands.main")
+    for mode in ("in-process", "server"):
+        session.run(
+            "python",
+            "-m",
+            "pytest",
+            "-q",
+            "--donkey-conformance",
+            "--donkey-agent=examples.strands.main:build",
             f"--donkey-mode={mode}",
         )
 
@@ -644,6 +701,37 @@ def docs_site(session: nox.Session) -> None:
         "run",
         "check:links",
         env={"DOCS_BASE_PATH": _DOCS_BASE_PATH, **_NO_GITHUB_TOKEN},
+        external=True,
+    )
+
+
+# The directory that pins the Renovate release whose validator checks the config.
+# Outside .github/: zizmor audits every file under .github/, and the validator's
+# node_modules carries other projects' workflow files.
+_RENOVATE_VALIDATOR_DIR = _PYTHON_DIR.parent / "tools" / "renovate-validator"
+
+
+@nox.session(name="renovate-config", venv_backend="none")
+def renovate_config(session: nox.Session) -> None:
+    """``.github/renovate.json5`` is a valid Renovate config (#1903, ADR 0027).
+
+    Installs the Renovate release pinned in ``tools/renovate-validator``
+    from its lockfile (``npm ci --ignore-scripts``: integrity-checked, and no
+    install script runs), then runs ``renovate-config-validator --strict
+    --no-global`` over the config. The validator checks the shape of the file,
+    not what it means: tests/unit/test_renovate_config.py asserts the policy.
+    ``--ignore-scripts`` skips RE2's native build, so the validator warns that
+    it falls back to JavaScript regular expressions; the result is the same.
+    """
+    session.chdir(_RENOVATE_VALIDATOR_DIR)
+    session.run("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", external=True)
+    session.run(
+        "npx",
+        "--no-install",
+        "renovate-config-validator",
+        "--strict",
+        "--no-global",
+        "../../.github/renovate.json5",
         external=True,
     )
 
@@ -710,6 +798,18 @@ def workflow_lint(session: nox.Session) -> None:
     session.chdir(_PYTHON_DIR.parent)
     session.run("actionlint", "-color", env={"GH_TOKEN": None}, external=True)
     session.run("zizmor", "--format=github", ".github/", "action/", external=True)
+
+
+@nox.session(name="action-self-test-scope", venv_backend="none")
+def action_self_test_scope(session: nox.Session) -> None:
+    """Runner-only: whether a PR touches what the action self-test covers (#1930).
+
+    The job reads the PR's merge commit (``HEAD^1`` against ``HEAD``) and sets the
+    output that gates ``action-self-test``, so that a PR that leaves the action
+    alone never requests a macOS or Windows runner. There is no PR locally. The
+    session exists so every ci.yml job has one; ``nox`` lists it and skips it.
+    """
+    session.skip("Runner-only: action-self-test-scope reads the PR's merge commit")
 
 
 @nox.session(name="action-self-test", venv_backend="none")

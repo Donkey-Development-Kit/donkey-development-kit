@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
+import math
 import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
@@ -44,6 +45,9 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 _EXPIRY_SAFETY_MARGIN_S = 60.0
+#: The longest a token is cached, whatever ``expires_in`` says: a token endpoint
+#: (or anything between) that claims a far-off expiry cannot pin a token forever.
+_MAX_TOKEN_LIFETIME_S = 24 * 60 * 60.0
 
 
 @runtime_checkable
@@ -217,23 +221,22 @@ class AnypointConnectedApp(AuthProvider):
             raise AuthError(
                 "Anypoint token request rejected. Verify the connected-app "
                 "client_id/secret and that the app has the scopes the operation "
-                "needs (see docs/scopes.md).",
+                "needs (https://docs.donkey-kit.dev/reference/scopes).",
                 remediation=AuthError.connected_app_remediation,
                 response=resp,
             )
         if resp.status_code >= 400:
             raise AuthError(
                 f"Anypoint token endpoint returned {resp.status_code} for "
-                f"{self._token_path!r}. Check that the control-plane host is reachable, "
-                "that any token_path override is correct, and that connected-app "
-                "requirements are met (see docs/verified-apis.md §1 and §12.1).",
+                f"{self._token_path!r}. Check that the control-plane host is reachable "
+                "and that any token_path override is correct.",
                 remediation=AuthError.connected_app_remediation,
                 response=resp,
             )
         try:
             body = resp.json()
             token = body.get("access_token")
-            expires_in = float(body.get("expires_in", 3600))
+            expires_in = _token_lifetime(body.get("expires_in", 3600))
             if token is not None and not isinstance(token, str):
                 raise TypeError("access_token is not a string")
         except (ValueError, TypeError, AttributeError) as exc:
@@ -243,23 +246,38 @@ class AnypointConnectedApp(AuthProvider):
             raise AuthError(
                 f"Anypoint token endpoint returned a malformed token response "
                 f"({type(exc).__name__}). The expected response is a JSON object "
-                "with a string access_token and a numeric expires_in (see "
-                "docs/verified-apis.md §1 and §12.1); capture the unexpected "
-                "response as a fixture (BG §1.5).",
+                "with a string access_token and a numeric expires_in. Check that "
+                "ANYPOINT_BASE_URL names the Anypoint control plane and that no proxy "
+                "between rewrites the response.",
                 remediation=AuthError.connected_app_remediation,
                 response=resp,
             ) from None
         if not token:
             raise AuthError(
                 "Token endpoint returned no access_token. The expected response shape "
-                "includes access_token and expires_in (see docs/verified-apis.md §1 and "
-                "§12.1); capture the unexpected response as a fixture (BG §1.5).",
+                "includes access_token and expires_in. Check that ANYPOINT_BASE_URL names "
+                "the Anypoint control plane and that no proxy between rewrites the response.",
                 remediation=AuthError.connected_app_remediation,
                 response=resp,
             )
         self._cached = token
         self._expires_at = self._clock() + max(0.0, expires_in - _EXPIRY_SAFETY_MARGIN_S)
         return token
+
+
+def _token_lifetime(value: object) -> float:
+    """``expires_in`` as seconds, capped at :data:`_MAX_TOKEN_LIFETIME_S`.
+
+    Raises:
+        TypeError: ``value`` is a boolean, or not a number or numeric string.
+        ValueError: ``value`` is not finite, or is negative.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise TypeError("expires_in is not a number")
+    seconds = float(value)
+    if not math.isfinite(seconds) or seconds < 0:
+        raise ValueError("expires_in is not a finite, non-negative number")
+    return min(seconds, _MAX_TOKEN_LIFETIME_S)
 
 
 class EndpointCheckedAuth(AuthProvider):

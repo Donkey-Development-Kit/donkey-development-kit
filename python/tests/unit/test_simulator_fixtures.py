@@ -114,7 +114,7 @@ def test_empty_body_shapes_load_as_empty_bytes() -> None:
 
 def test_injection_protection_loads_the_live_captured_body() -> None:
     # #669: the honest empty placeholder was replaced with a live 79-byte
-    # capture against ddk-injection-protection (instance 21200898).
+    # capture against ddk-injection-protection (instance 90240972).
     f = fx.load("injection-protection")
     assert f.body == (
         b'{"message":"Injection attack detected - Rule: \'SQL Injection\', Location: Body"}'

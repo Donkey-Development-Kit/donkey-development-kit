@@ -65,7 +65,6 @@ class Unverified:
 
     key: str
     placeholder: str
-    doc_ref: str
 
     def get(self) -> str:
         if self.key not in _warned:
@@ -73,23 +72,34 @@ class Unverified:
             warnings.warn(
                 f"Using UNVERIFIED placeholder for {self.key!r} "
                 f"({self.placeholder!r}). This has NOT been confirmed against a "
-                f"real Anypoint sandbox — see {self.doc_ref}. Override it via "
-                f"config/env, or verify it and flip the row in "
-                f"docs/verified-apis.md.",
+                f"real Anypoint sandbox. If your gateway expects another value, "
+                f"override it via config or the environment.",
                 UnverifiedValueWarning,
                 stacklevel=2,
             )
         return self.placeholder
 
 
-def blocked(what: str) -> NotImplementedError:
+#: The docs page listing the surfaces that are not available yet.
+UNSUPPORTED_DOC = "https://docs.donkey-kit.dev/reference/unsupported-boundary"
+
+
+def blocked(what: str, *, declined: bool = False) -> NotImplementedError:
     """Construct the standard verification-blocked error.
 
     Use for surfaces where we have no defensible placeholder at all (e.g. the
-    Exchange entry render behind ``Publication.preview()``, BG §2.5).
+    drift read for an API asset behind ``Publication.verify()``, docs/verified-apis.md §7).
+
+    Pass ``declined=True`` for a surface whose platform reads are verified but
+    which the SDK decided not to build (#1961): the message then says so instead
+    of "blocked on verification". Such a guard is still a known gap
+    (``tests/unit/test_known_gaps.py``) and still refuses a live docs page.
     """
 
-    return NotImplementedError(f"blocked on verification: {what}")
+    reason = "not built, by decision" if declined else "blocked on verification"
+    return NotImplementedError(
+        f"{reason}: {what} This surface is not available in this release; see {UNSUPPORTED_DOC}."
+    )
 
 
 # --- Attribution headers (docs/verified-apis.md §3, the single most important unknown) ---
@@ -97,12 +107,10 @@ def blocked(what: str) -> NotImplementedError:
 ATTRIBUTION_APP_HEADER = Unverified(
     key="attribution.application_header",
     placeholder=_wire.ATTRIBUTION_APP_HEADER_PLACEHOLDER,
-    doc_ref="docs/verified-apis.md §3",
 )
 ATTRIBUTION_BUSINESS_GROUP_HEADER = Unverified(
     key="attribution.business_group_header",
     placeholder=_wire.ATTRIBUTION_BUSINESS_GROUP_HEADER_PLACEHOLDER,
-    doc_ref="docs/verified-apis.md §3",
 )
 
 # --- Cost-attribution tag headers (docs/verified-apis.md §3, #196) ---
@@ -115,7 +123,7 @@ ATTRIBUTION_BUSINESS_GROUP_HEADER = Unverified(
 # ``X-Anypoint-Cost-Team/Project/Env/Enduser-Id`` saw none of them echoed, and
 # none of the names appears in ANY of the 10 platform-managed system policies
 # applied to the proxy (checked via ``view_api_instance_policies`` on instance
-# 21179672, DDK / Sandbox, and against the ``ddk-create-llm-proxy-*`` provisioning
+# 90960352, DDK / Sandbox, and against the ``ddk-create-llm-proxy-*`` provisioning
 # skills' system-policy set). Cost/usage is collected by the ``llm-proxy-core``
 # system policy from token usage (the ``x-llm-proxy-*-tokens-cost-per-1m``
 # response headers) and attributed by API instance + consuming client application
@@ -135,7 +143,7 @@ COST_DIMENSION_HEADER_PREFIX = _wire.COST_DIMENSION_HEADER_PREFIX
 
 # --- Correlation / call-id request headers (BG §1.1, #195) ------------------
 # VERIFIED (LIVE 2026-09-22, #522) against the deployed Omni Gateway proxy
-# ``ddk-multi-route-fallback`` (API instance 21179672, DDK / Sandbox):
+# ``ddk-multi-route-fallback`` (API instance 90960352, DDK / Sandbox):
 #   * X-Correlation-Id (request) — POSITIVE: the gateway READS the inbound value
 #     and echoes it verbatim on the response ``x-correlation-id`` (probe sent
 #     ``X-Correlation-Id: ddk522-corr``; the response echoed ``ddk522-corr`` on
@@ -157,7 +165,7 @@ CALL_ID_HEADER = _wire.CALL_ID_HEADER
 
 # --- Semantic caching (docs/verified-apis.md §2 "Semantic caching", #587/#588) —
 # VERIFIED (LIVE 2026-09-24) ------------
-# Captured against ``ddk-semantic-cache`` (API instance 21195392, DDK / Sandbox),
+# Captured against ``ddk-semantic-cache`` (API instance 90536459, DDK / Sandbox),
 # fixtures in tests/fixtures/anypoint/semantic_cache/. The gateway's
 # semantic-caching policy takes five REQUEST steering headers and reports its
 # outcome on the RESPONSE. The SDK caches nothing and computes no embeddings — it
@@ -203,7 +211,7 @@ LLM_PROXY_CLIENT_SECRET_HEADER = _wire.LLM_PROXY_CLIENT_SECRET_HEADER
 # by an IdP-issued JWT + a client ID, with NO `client_secret`. The default
 # DataWeave Headers Transformation + Client ID Enforcement policies are disabled;
 # JWT Validation identifies the caller instead. These are confirmed names, not
-# placeholders — captured live against `ddk-model-wallet` (instance 21186246,
+# placeholders — captured live against `ddk-model-wallet` (instance 90729692,
 # Sandbox), fixtures in tests/fixtures/anypoint/model_wallet/. The transport
 # emits this path when ``llm_proxy_auth = "jwt"`` (#509).
 #   * the wallet-selector REQUEST header (value = the wallet's generated clientId);

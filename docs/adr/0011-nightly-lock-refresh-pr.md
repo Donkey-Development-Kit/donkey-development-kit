@@ -4,6 +4,14 @@
 - **Date:** 2026-10-10
 - **Issue:** #763 (part of #711). Amends [ADR 0007](0007-dependency-policy.md)
   rule 3's refresh clause.
+- **Amended by:** [ADR 0027](0027-dependency-cooldown-and-bot-automerge.md)
+  (2026-12-01, #1902): the refresh no longer carries a release younger than 7
+  days. `--allow-newer <package>` lifts that for a security fix.
+- **Amended by:** [ADR 0029](0029-lock-refresh-patch-only-automerge.md)
+  (2026-12-01, #1925): a GitHub App opens the refresh PR and arms auto-merge
+  when every changed pin is a patch bump.
+- **Amended by:** [ADR 0031](0031-lock-refresh-two-lanes.md) (2026-12-02,
+  #1941): the refresh opens two PRs, one per lane.
 
 ## Context
 
@@ -80,3 +88,16 @@
   optional extras is a type-checking setting, not dependency policy.
   `tests/unit/test_house_style_config.py` keeps every extra the typecheck job
   doesn't install in that override.
+
+## Amendment (2026-12-01, ADR 0029, #1925)
+
+The refresh PR can be opened by a GitHub App instead of a personal token, and
+when every changed pin is a patch bump the workflow arms squash auto-merge on
+`ci-ok`. A refresh with anything larger is merged by a maintainer, as before.
+
+## Amendment (2026-12-02, ADR 0031, #1941)
+
+The nightly refresh now opens up to two PRs: the full refresh on
+`bot/lock-refresh`, which a maintainer merges, and a smaller one on
+`bot/lock-refresh-auto` that carries only the pins safe to merge unread. Rule 3
+holds: the auto lane never touches the release toolchain lock.

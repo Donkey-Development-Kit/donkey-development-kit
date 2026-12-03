@@ -90,10 +90,14 @@ This table is generated from the field table in `core/config.py`.
 | `DONKEY_TELEMETRY` | `telemetry` | `telemetry` | `true` |
 | `DONKEY_TELEMETRY_CAPTURE_CONTENT` | `telemetry_capture_content` | `telemetry_capture_content` | `false` |
 | `DONKEY_TELEMETRY_INSTALL_GLOBAL` | `telemetry_install_global` | `telemetry_install_global` | `false` |
+| `DONKEY_TELEMETRY_LOGS` | `telemetry_logs` | `telemetry_logs` | `false` |
 | `DONKEY_ALLOW_A2A_SDK_TELEMETRY` | `allow_a2a_sdk_telemetry` | `allow_a2a_sdk_telemetry` | `false` |
+| `DONKEY_TRUST_INBOUND_CORRELATION` | `trust_inbound_correlation` | `trust_inbound_correlation` | `false` |
 | `DONKEY_ON_MODEL_SUBSTITUTION` | `on_model_substitution` | `on_model_substitution` | `off` |
 | `DONKEY_SEND_COST_HEADERS` | `send_cost_headers` | `send_cost_headers` | `false` |
 | `DONKEY_RETRY_MODEL_CALLS_ON_GATEWAY_ERRORS` | `retry_model_calls_on_gateway_errors` | `retry_model_calls_on_gateway_errors` | `false` |
+| `DONKEY_RESIDENCY` | `residency` | `residency` | unset |
+| `DONKEY_LLM_PROXY_REGION` | `llm_proxy_region` | `llm_proxy_region` | unset |
 {/* END GENERATED: settings-index */}
 
 The other pages in this section explain each setting: [Auth modes](/reference/configuration/auth),
@@ -152,6 +156,10 @@ its keys would be treated as the working directory's:
 ```text
 ConfigError: /home/me/my-agent/.donkey-kit.toml links to /home/me/shared/donkey.toml, outside the working directory. Replace the link with a regular file in the working directory, or set those values in the environment.
 ```
+
+A file with more than one hard link is refused too, because one of its other
+names could be outside the working directory (your user file, for instance).
+Copy it instead of hard-linking it.
 
 ### Precedence
 

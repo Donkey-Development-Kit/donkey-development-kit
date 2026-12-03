@@ -1,0 +1,19 @@
+{
+  "name": "renovate-validator",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pins the Renovate release whose renovate-config-validator checks .github/renovate.json5 in CI (#1903).",
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "devDependencies": {
+    "renovate": "44.251.0"
+  },
+  "overrides": {
+    "renovate": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.9",
+      "tar": "8.0.2"
+    }
+  }
+}

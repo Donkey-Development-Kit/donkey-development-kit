@@ -34,6 +34,7 @@ from collections.abc import Awaitable, Callable, MutableMapping
 from dataclasses import dataclass, replace
 from typing import Any, Protocol, cast
 
+from ..core.listener import guard_listener
 from .fixtures import (
     RATELIMIT_HEADER,
     Fixture,
@@ -452,10 +453,15 @@ def build_app(config: SimulatorConfig | None = None) -> ASGIApp:
 
     The app is wrapped in :class:`_HonestyStamp` so the ``x-donkey-simulator``
     header lands on framework-generated ``405``/``500`` responses too.
+
+    A request that arrived over loopback with a ``Host`` that is not loopback
+    (or ``host.docker.internal``) gets a ``400``, and a cross-origin ``POST`` a
+    ``403`` (``core/listener.py``), so a web page cannot read fixtures through
+    DNS rebinding or advance a scenario counter.
     """
     from starlette.applications import Starlette
     from starlette.routing import Route
 
     sim = _Simulator(config or SimulatorConfig())
     routes = [Route("/{path:path}", sim.dispatch, methods=["GET", "POST"])]
-    return _HonestyStamp(cast(ASGIApp, Starlette(routes=routes)))
+    return _HonestyStamp(guard_listener(cast(ASGIApp, Starlette(routes=routes))))

@@ -24,6 +24,7 @@ from ..core.cache import TTLCache
 from ..core.config import DonkeyConfig
 from ..core.endpoints import require_secure_url
 from ..core.errors import AuthError, ConfigError, RegistryError
+from ..core.excerpt import excerpt
 from ..core.transport import DonkeyAsyncClient
 from . import _scopes
 from .criteria import Check, GovernanceCriteria, GovernanceReport, evaluate
@@ -41,6 +42,8 @@ _SEARCH_QUERY = (
 )
 # One page of ``assets``.
 _PAGE_MAX = 250
+# The most pages one search() reads (#1983): 10,000 assets at the largest page.
+_SEARCH_PAGES_MAX = 40
 _GLOB = re.compile(r"[*?\[]")
 # API Governance's conformance stats for one asset version (docs/verified-apis.md §6, #1298).
 _GOVERNANCE_TARGETS = "/governance/xapi/api/v1/stats/organization/targets"
@@ -115,28 +118,36 @@ class ExchangeRegistry:
         Raises:
             ConfigError: The control-plane settings are missing.
             ValueError: ``limit`` is below 1.
-            RegistryError: Exchange refused the query.
+            RegistryError: Exchange refused the query, or paging did not end:
+                more than 40 pages to scan, or a page of assets already returned
+                (#1983).
             AuthError: Exchange refused the query with ``401``/``403``.
             NotImplementedError: ``domain``, ``environment``, ``governed`` or the
-                ``a2a-agent`` type was given; see docs/verified-apis.md §7.
+                ``a2a-agent`` type was given. ``domain`` and ``a2a-agent`` are
+                blocked on verification (docs/verified-apis.md §7); ``environment``
+                and ``governed`` are declined by decision (#1961): use
+                ``donkey.tools.discover()``.
         """
         cfg = self._cfg.validated(need="control_plane")
         if limit < 1:
             raise ValueError(f"limit must be at least 1, not {limit}.")
         if domain is not None:
             raise _verify.blocked(
-                "search(domain=): Exchange's assets query has no domain filter, and "
-                "where a domain lives on an asset is unconfirmed (docs/verified-apis.md §7)."
+                "search(domain=): Exchange has no domain filter, and its asset types carry no "
+                "domain field (docs/verified-apis.md §7). Filter with tags= instead."
             )
         if governed or environment is not None:
             raise _verify.blocked(
-                "search(governed=, environment=): the governed-state join over API "
-                "Manager instances is not built (docs/verified-apis.md §6); see warm()."
+                "search(governed=, environment=) is not built, by decision (#1961): "
+                "a governed-state join costs one API Manager policy read per instance, "
+                "and donkey.tools.discover() already does it for MCP servers. Call "
+                "donkey.tools.discover(tags=[...]) instead.",
+                declined=True,
             )
         if asset_types and "a2a-agent" in asset_types:
             raise _verify.blocked(
                 "search(asset_types=['a2a-agent']): Exchange has no a2a-agent type; an "
-                "A2A agent publishes as 'agent' (docs/verified-apis.md §7)."
+                "A2A agent publishes as 'agent'. Pass asset_types=['agent']."
             )
         glob = query.lower() if query and _GLOB.search(query) else None
         search: dict[str, Any] = {"organizationIds": [cfg.org_id]}
@@ -153,17 +164,27 @@ class ExchangeRegistry:
             return list(cached)
 
         found: list[AssetRef] = []
+        seen: set[str] = set()
         offset = 0
         page = min(limit, _PAGE_MAX) if glob is None else _PAGE_MAX
-        while len(found) < limit:
+        for _ in range(_SEARCH_PAGES_MAX):
             assets = await self._assets({**search, "limit": page, "offset": offset})
+            fresh_refs = 0
             for asset in assets:
                 ref = _asset_ref(asset)
+                if ref.coordinates in seen:
+                    continue
+                seen.add(ref.coordinates)
+                fresh_refs += 1
                 if wanted <= {tag.lower() for tag in ref.tags} and _globbed(ref, glob):
                     found.append(ref)
-            if len(assets) < page:
+            if len(found) >= limit or len(assets) < page:
                 break
+            if not fresh_refs:
+                raise _unbounded(f"answered offset {offset} with assets it had already returned")
             offset += page
+        else:
+            raise _unbounded(f"had more than {_SEARCH_PAGES_MAX} pages of {page} assets to scan")
         refs = tuple(found[:limit])
         self._index_cache.set(key, refs)
         return list(refs)
@@ -222,7 +243,7 @@ class ExchangeRegistry:
         if not response.is_success:
             message = (
                 f"Anypoint refused the read of {what}: HTTP {response.status_code} "
-                f"{response.text[:300]}"
+                f"{excerpt(response.text)}"
             )
             if response.status_code in (401, 403):
                 raise _scopes.missing_scope(response, message, scope=scope, org_id=self._cfg.org_id)
@@ -240,7 +261,7 @@ class ExchangeRegistry:
         if not response.is_success:
             message = (
                 f"Exchange refused the asset search: HTTP {response.status_code} "
-                f"{response.text[:300]}"
+                f"{excerpt(response.text)}"
             )
             if response.status_code in (401, 403):
                 raise _scopes.missing_scope(
@@ -251,7 +272,8 @@ class ExchangeRegistry:
         errors = body.get("errors") or ()
         if errors:
             raise RegistryError(
-                "Exchange asset search failed: " + "; ".join(str(e.get("message")) for e in errors)
+                "Exchange asset search failed: "
+                + excerpt("; ".join(str(e.get("message")) for e in errors))
             )
         assets = (body.get("data") or {}).get("assets") or ()
         return [a for a in assets if isinstance(a, dict)]
@@ -693,31 +715,39 @@ class ExchangeRegistry:
         return Check("governance_pass", None, f"UNKNOWN: {detail}")
 
     async def warm(self, *, environment: str | None = None) -> None:
-        """Build the in-memory governance index at startup.
+        """Not built, by decision (#1961). Always raises ``NotImplementedError``.
 
-        Design:
-          1. ONE call to list all API Manager instances for (org, environment);
-             index by (groupId, assetId, version) AND (groupId, assetId).
-          2. One policy read per instance: API Manager has no bulk policy read
-             (docs/verified-apis.md §6, #54).
-          3. Apply Exchange-side filters (tags/lifecycle/type) BEFORE any API
-             Manager calls to shrink the candidate set.
-          4. Cache the whole index under registry_cache_ttl_s, keyed by env.
-
-        The reads it needs are answered (docs/verified-apis.md §6); the index
-        itself, and ``search(governed=, environment=)`` over it, are not built.
-        ``donkey.tools.warm()`` pre-fills discovery's cache instead (#1324).
+        ``donkey.tools.warm()`` is the supported way to pre-fill the governed
+        read at startup: it does the same per-instance policy reads as
+        ``donkey.tools.discover()`` (eight at a time) and caches the verdicts for
+        ``registry_cache_ttl_s`` seconds. API Manager has no bulk policy read, so
+        an environment-wide index here would cost one read per instance, and it
+        would duplicate that path from a layer below ``tools`` (docs/verified-apis.md
+        §7, #54). Reopen when a caller needs governed state for assets that are
+        not MCP servers.
         """
 
         raise _verify.blocked(
-            "ExchangeRegistry.warm(): the environment-wide governed-state index is "
-            "not built; donkey.tools.warm() pre-fills discovery instead "
-            "(docs/verified-apis.md §6)."
+            "ExchangeRegistry.warm() is not built, by decision (#1961): an "
+            "environment-wide governed-state index would duplicate "
+            "donkey.tools.warm(). Call donkey.tools.warm() instead.",
+            declined=True,
         )
 
     def refresh(self) -> None:
         """Drop every cached registry lookup."""
         self._index_cache.invalidate()
+
+
+def _unbounded(what: str) -> RegistryError:
+    """The refusal of a search whose paging does not end (#1983)."""
+    return RegistryError(
+        f"Exchange search stopped: Exchange {what}.",
+        remediation=(
+            f"A search scans at most {_SEARCH_PAGES_MAX} pages. Narrow it with asset_types=, "
+            "tags= or a plain query (a glob is matched here, so it scans every page)."
+        ),
+    )
 
 
 def _asset_ref(asset: dict[str, Any]) -> AssetRef:

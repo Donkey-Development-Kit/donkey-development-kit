@@ -1,5 +1,5 @@
 ---
-description: OpenTelemetry GenAI spans for every governed call, in the dashboard you already run, and how DDK's own debug logging works.
+description: OpenTelemetry GenAI spans for every governed call, in the dashboard you already run, opt-in OTLP log records of what DDK decided, and how DDK's own debug logging works.
 status: live
 ---
 
@@ -13,6 +13,8 @@ IDs, cost-attribution tags and routing signals each have their own page:
 [Correlation IDs](/correlation), [Cost attribution](/cost-attribution) and
 [Routing & fallback](/frameworks/routing). For what the SDK itself does along
 the way, such as retries and token refreshes, see [Debug logging](#debug-logging).
+To send DDK's decisions to a log pipeline, see
+[OpenTelemetry log records](#opentelemetry-log-records).
 
 ## OpenTelemetry GenAI spans
 
@@ -29,9 +31,12 @@ donkey.policy.decision      = allow | refuse
 donkey.policy.type          = pii_detected | token_budget | wallet_exhausted | request_rate_limit | injection | agent_killed | approval_denied | content_safety | …
 donkey.policy.provider      = google-model-armor  # who blocked it (provider-backed refusals only)
 donkey.policy.categories    = [rai_dangerous]     # why: the provider's flagged categories
+donkey.policy.owasp         = LLM01               # OWASP LLM Top 10 (2025) category, when one fits
 donkey.budget.remaining     = 18450
+donkey.residency            = eu                  # the residency requirement, when one is set
 donkey.correlation_id       = …
 donkey.correlation_id.source = adopted       # adopted | minted, inside donkey.run_from_headers() only
+donkey.correlation_id.caller = …             # a served A2A task's untrusted caller id (new in 0.4.0)
 donkey.cost.team            = support
 donkey.cost.project         = triage-v2
 donkey.cost.env             = prod
@@ -61,6 +66,18 @@ refusal, such as a PII block or a budget refusal. The categories are the
 provider's fixed filter names, not request content, so they are safe to export.
 Group refusals by `donkey.policy.provider` to compare how often each provider
 blocks you, and by `donkey.policy.categories` to see which categories trip most.
+
+`donkey.policy.owasp` is the [OWASP Top 10 for LLM Applications](/security#owasp-top-10-for-llm-applications)
+category of the policy that refused the call, such as `LLM01` for a prompt
+injection block or `LLM10` for a budget refusal. It is the same value as the
+exception's `.owasp`, and it is omitted on a refusal no category fits. Group
+refusals by it to report blocks by risk category instead of by policy.
+
+`donkey.residency` is the region your [residency requirement](/reference/configuration/control-plane#residency-requirement)
+names, set on every model-call span while `residency` is configured and omitted
+otherwise. The SDK refuses to send while the configured endpoints don't match
+it, so the attribute records that the configuration was checked. It is not
+evidence of where the gateway or the model provider processed the call.
 
 The three `donkey.usage.*` counts carry the cost-relevant detail tokens the
 semantic conventions have no pinned key for — cached / cache-write prompt tokens
@@ -134,8 +151,9 @@ model token usage. The shared transport still observes budget headers,
 
 The span preserves the enclosing run's correlation ID/source or temporarily
 mints one for the operation. It injects W3C `traceparent` and, when present,
-`tracestate`, without baggage. A remote DDK inbound `donkey.a2a.task` span can
-adopt that parent. Team/project/environment cost tags may be recorded, with
+`tracestate`, without baggage. A remote DDK inbound `donkey.a2a.task` span links to
+that span, and adopts it as its parent only when the remote agent sets
+`trust_inbound_correlation`. Team/project/environment cost tags may be recorded, with
 run overrides winning; end-user IDs and raw diagnostics are not recorded on
 this span. No LLM cost headers are
 sent on the scoped A2A plane.
@@ -276,6 +294,26 @@ thread, off your request path, keeping instrumentation overhead under
 
 **With no endpoint set, the export path is inert and silent** — no exporter is
 built, nothing connects, nothing is printed.
+
+### What the SDK adds to a call
+
+The SDK sits on every governed call, so its cost is bounded and checked. CI
+measures each path below on every change, against the local simulator and not a
+live gateway, and fails the build if a figure passes its ceiling.
+
+| Path | Ceiling per call |
+| --- | ---: |
+| Transport: headers, correlation, response hooks | 1&nbsp;ms |
+| GenAI span emission | 1&nbsp;ms |
+| Refusal classification, `classify()` | 100&nbsp;µs |
+| Budget parsing | 100&nbsp;µs |
+
+The ceilings sit about ten times above what a CI runner measures, so a build
+fails on a real regression and not on a noisy run. A second check on `main`
+fails the build when a figure doubles against the previous run. Each release's
+[notes](/release-notes) carry a **Performance** section with the numbers measured at that release.
+The figures are for the SDK's own work and leave out the network, the gateway and
+your model.
 
 ### DDK leaves the global provider to you
 
@@ -608,6 +646,98 @@ and A2A quality explanation text is omitted by the outbound recorder. Numeric
 quality scores and the captured evaluation/status values do not require content
 opt-in. See [Outbound A2A spans](#outbound-a2a-spans).
 
+## OpenTelemetry log records
+
+New in 0.4.0. If your pipeline is built on logs, such as a SIEM or a log index
+with its own retention rules, DDK can also send what it decided as OTLP log
+records. Each record carries the trace and span id of its call, so it joins the
+span in any backend that links the two. It is **off by default**, and turning
+it on changes nothing about spans.
+
+```bash
+pip install "donkey-kit[otel]"
+export DONKEY_TELEMETRY_LOGS=true       # or telemetry_logs = true in .donkey-kit.toml
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://otel-collector.acme.internal:4318
+```
+
+Records are exported only when `telemetry` and `telemetry_logs` are both on, and
+`OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+Otherwise no logs provider is built and nothing connects. The logs endpoint can
+differ from the spans one. The general variable gets `/v1/logs` appended;
+`OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` is used as given.
+
+DDK sends three kinds of event and nothing else. It never captures your
+application's own logs, and it attaches no handler to any `logging` logger.
+
+| `event.name` | When | Severity |
+| --- | --- | --- |
+| `donkey.call` | A governed model call's response, allowed or refused | `INFO`, or `WARN` when refused |
+| `donkey.call.retry` | Each retry of a model call | `WARN` |
+| `donkey.approval.<outcome>` | Each [approval](/hitl) event: `pending`, `approved`, `rejected`, `timed_out`, `resume_refused` | `WARN` for `rejected`, `timed_out` and `resume_refused`, else `INFO` |
+
+The kind rides the `event.name` attribute, and the body is one line, such as
+`model call refused (403)`. The other attributes reuse the span's names, so a
+query written for spans works on records:
+
+- **`donkey.call`** carries the call span's attributes, including
+  `donkey.correlation_id`, `gen_ai.request.model`, `donkey.policy.decision`,
+  the refusal type, routing facts and cost tags, plus
+  `http.response.status_code`. Token counts appear on a buffered call's record.
+  A streamed call's record is written when the response starts, so its token
+  counts are only on the span.
+- **`donkey.call.retry`** carries the model, `donkey.correlation_id`,
+  `http.response.status_code`, `donkey.retry.attempt` (1 for the first retry)
+  and `donkey.retry.delay_ms`.
+- **`donkey.approval.<outcome>`** carries the attributes of the approval span
+  event: `gen_ai.tool.name`, `donkey.approval.id`, `donkey.correlation_id`, the
+  risk, and `donkey.approval.approved_by` or `donkey.approval.rejected_by`. The
+  tool's arguments are never on it.
+
+`donkey.correlation_id` is the run id, so it also joins the records of every
+call in a run.
+
+<Callout type="warning">
+  **Records carry no prompt or completion text, even with
+  `telemetry_capture_content` on.** That setting applies to spans only. Log
+  stores tend to have wider access and longer retention than traces, so content
+  stays a span-only, opt-in choice. Every string on a record is passed through
+  the same redaction as the SDK's error excerpts: credential shapes and email
+  addresses are masked, and values are cut to 256 characters. The approver
+  identity is the exception. It is sent as given, because who decided is the
+  point of the record. A unit test seeds a credential and message text and
+  asserts neither reaches the wire.
+</Callout>
+
+**The global logs provider is yours, as with spans.** DDK's records go to a
+logs provider only DDK uses. If your process sets the global one, before or
+after `Donkey()`, the records go there instead. `telemetry_install_global`
+covers both signals: with it on, DDK's logs provider becomes the global one
+too. `donkey.flush_telemetry()` flushes the logs provider DDK built along with
+its spans.
+
+**A dead collector costs your calls nothing.** Records leave on a background
+thread through a bounded batch queue, so an unreachable endpoint adds no
+latency and raises nothing. A failure to send a record never touches the call
+it describes.
+
+Only OTLP over HTTP is supported for records. A `grpc` protocol in
+`OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` or `OTEL_EXPORTER_OTLP_PROTOCOL` gives one
+`TelemetryExportWarning`, and no records are sent. If your spans use gRPC, set
+`OTEL_EXPORTER_OTLP_LOGS_PROTOCOL=http/protobuf` and point
+`OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` at the collector's HTTP port.
+
+Records are built on OpenTelemetry's logs SDK, which upstream still marks as
+experimental. DDK works with `opentelemetry-sdk` 1.24 and later. At 1.33.0 and
+1.33.1, `flush_telemetry()` returns `False` even though the records were
+exported, because of an upstream bug in those two releases.
+
+As with spans, the sink is up to you. Whether a given backend ingests OTLP log
+records is not something DDK checks. That includes Anypoint Monitoring.
+
+CrewAI's native provider sends through its own transport, so CrewAI calls
+produce no records. See
+[CrewAI](/frameworks/crewai).
+
 ## Debug logging
 
 Spans tell you what a call did. When you need to see what the SDK did *for*
@@ -651,7 +781,9 @@ such as `donkey_kit.core.auth`, instead of the package.
   method, scheme, host and path only. They never include a header value,
   token, client secret, query string or request body, and an auth failure is
   logged by exception type, not message. A unit test pins this against every
-  credential the SDK sends: the bearer token, client id and client secret.
+  credential the SDK handles, including a user's token, and the same holds for
+  span attributes and the [OTLP log records](#opentelemetry-log-records). See
+  [Security](/security).
 </Callout>
 
 If every `ChainedAuth` provider fails, the final `AuthError` names only the

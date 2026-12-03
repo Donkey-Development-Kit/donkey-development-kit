@@ -185,15 +185,20 @@ class LLMClient:
 
         if live:
             raise ConfigError(
-                "The governed LLM proxy exposes no /models endpoint (GET /models → 404, verified "
-                "docs/verified-apis.md §2): it only routes requests carrying `model` in the body. "
-                "Live model listing is not available from the proxy. Use resolve(model_id) or "
-                "source the catalog from Exchange/provider config."
+                "The governed LLM proxy exposes no /models endpoint (GET /models returns 404): "
+                "it only routes requests carrying `model` in the body, so it cannot list models.",
+                remediation=(
+                    "Call resolve(model_id) for a model you know the proxy routes, or keep the "
+                    "model list in your own configuration."
+                ),
             )
         raise ConfigError(
-            "list_models() has no offline source of truth yet, and the proxy has no /models "
-            "endpoint to enumerate (verified docs/verified-apis.md §2). Use resolve(model_id) to "
-            "get a heuristic ModelHandle, or source models from Exchange (BG §1.1)."
+            "list_models() has no offline source of models yet, and the proxy has no /models "
+            "endpoint to enumerate.",
+            remediation=(
+                "Call resolve(model_id) for a model you know the proxy routes, or keep the "
+                "model list in your own configuration."
+            ),
         )
 
     def resolve(self, model_id: str, *, provider: str | None = None) -> ModelHandle:

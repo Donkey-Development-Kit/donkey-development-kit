@@ -109,7 +109,9 @@ def test_client_span_parents_remote_task_and_downstream_call(spans: Any) -> None
             assert outbound.correlation_id == caller.correlation_id
             assert set(outbound.trace_headers) == {"traceparent"}
             headers = {**outbound.trace_headers, "X-Correlation-Id": outbound.correlation_id}
-            with inbound_task(headers, telemetry=True, refusals=None) as remote:
+            with inbound_task(
+                headers, telemetry=True, refusals=None, trust_correlation=True
+            ) as remote:
                 assert remote.correlation_id == outbound.correlation_id
                 with telemetry.genai_span(enabled=True) as chat:
                     chat.record(request_model="m")
@@ -125,6 +127,20 @@ def test_client_span_parents_remote_task_and_downstream_call(spans: Any) -> None
         "donkey.correlation_id": outbound.correlation_id,
         "donkey.correlation_id.source": "minted",
     }
+
+
+def test_an_untrusted_remote_task_links_the_client_span_on_a_new_trace(spans: Any) -> None:
+    """#1988: without trust the remote task mints its run and links the call."""
+    with outbound_call(telemetry=True) as outbound:
+        headers = {**outbound.trace_headers, "X-Correlation-Id": outbound.correlation_id}
+        with inbound_task(headers, telemetry=True, refusals=None) as remote:
+            assert remote.correlation_id != outbound.correlation_id
+    remote_span, call = spans.get_finished_spans()
+    assert remote_span.parent is None
+    assert remote_span.context.trace_id != call.context.trace_id
+    (link,) = remote_span.links
+    assert link.context.span_id == call.context.span_id
+    assert remote_span.attributes["donkey.correlation_id.caller"] == outbound.correlation_id
 
 
 def test_cost_overrides_exclude_enduser_and_leave_scope_unchanged(spans: Any) -> None:

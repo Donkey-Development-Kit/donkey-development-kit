@@ -68,6 +68,8 @@ from ._config_values import (
     non_negative_int,
     one_of,
     opt,
+    opt_token,
+    optional,
     positive_number,
 )
 from ._verify import REGION_HOSTS
@@ -83,6 +85,7 @@ from .cost import (
 from .endpoints import STANDARD_CONTROL_PLANE_HOSTS, host_of, require_secure_url
 from .errors import ConfigError, ConfigWarning
 from .header_names import header_name_problem, key_header_problem, user_token_header_problem
+from .residency import check_residency
 
 # Imported at runtime, not only for type checking, so ``typing.get_type_hints``
 # resolves the ``**overrides`` of resolve() and with_overrides() (#727).
@@ -158,10 +161,14 @@ class ConfigOverrides(TypedDict, total=False):
     telemetry: bool
     telemetry_capture_content: bool
     telemetry_install_global: bool
+    telemetry_logs: bool
     allow_a2a_sdk_telemetry: bool
+    trust_inbound_correlation: bool
     on_model_substitution: OnModelSubstitution
     send_cost_headers: bool
     retry_model_calls_on_gateway_errors: bool
+    residency: Region | None
+    llm_proxy_region: Region | None
 
 
 TOML_NAME = ".donkey-kit.toml"
@@ -377,8 +384,14 @@ class DonkeyConfig:
     # exports through a DDK-scoped provider and defers to any global one the host sets
     # (#732, docs/adr/0010-no-hidden-global-side-effects.md).
     telemetry_install_global: bool = False
+    # Ship the SDK's structured log records (a call's outcome, a retry, an approval event)
+    # to the OTLP logs endpoint. Default FALSE: a second signal is a second egress path,
+    # so it is opt-in beside the span export (#1945, core/logship.py).
+    telemetry_logs: bool = False
     # SDK tracing may export sensitive diagnostics; independent permission (#1395).
     allow_a2a_sdk_telemetry: bool = False
+    # A served A2A task adopts the caller's run id and trace: unauthenticated (ADR 0037).
+    trust_inbound_correlation: bool = False
     # On a model substitution (see ``OnModelSubstitution``, #309): default "off".
     on_model_substitution: OnModelSubstitution = "off"
     # Send the cost tags as request headers too. Default FALSE: nothing on the
@@ -394,6 +407,10 @@ class DonkeyConfig:
     # would make it safe (docs/adr/0009-*.md, #728). A 503 still retries, and
     # so does every non-model request.
     retry_model_calls_on_gateway_errors: bool = False
+    # --- Residency assertion (#239): required region + declared LLM proxy region;
+    # validated() refuses a mismatch, never reroutes (core/residency.py). ---
+    residency: Region | None = None
+    llm_proxy_region: Region | None = None
 
     # --- Provenance (config resolution) ---
     # resolve() records source + keyed digest; absent/changed values count as explicit.
@@ -603,7 +620,8 @@ class DonkeyConfig:
         ``"llm"`` (proxy). The two credentials are independent (BG §1.1): a user
         may legitimately have proxy access and no Exchange access.
 
-        Once nothing is missing, the endpoint is checked too (:meth:`check_endpoints`).
+        Once nothing is missing, the endpoint is checked too (:meth:`check_endpoints`),
+        and so is the ``residency`` requirement, if one is set (#239).
         """
 
         missing = self.missing_fields(need=need)
@@ -615,6 +633,7 @@ class DonkeyConfig:
                 f"(secrets in {LOCAL_TOML_NAME})."
             )
         self.check_endpoints(need=need)
+        check_residency(need, self, lambda key: _where(self.source_of(key), _ENV_VARS[key]))
         return self
 
     def missing_fields(self, *, need: Capability) -> list[str]:
@@ -802,6 +821,7 @@ class _Field:
 # is set per dimension instead (``COST_KEYS``). resolve(), missing_fields(),
 # the value checks and the error messages all read it, and unit tests pin it
 # against the dataclass and the configuration docs.
+_A_REGION = optional(one_of(*sorted(REGION_HOSTS)))  # unset, or one of the region names
 _FIELDS: tuple[_Field, ...] = (
     _Field("client_id", "ANYPOINT_CLIENT_ID", opt),
     _Field("client_secret", "ANYPOINT_CLIENT_SECRET", opt),
@@ -842,7 +862,9 @@ _FIELDS: tuple[_Field, ...] = (
     _Field("telemetry", "DONKEY_TELEMETRY", as_bool, is_bool),
     _Field("telemetry_capture_content", "DONKEY_TELEMETRY_CAPTURE_CONTENT", as_bool, is_bool),
     _Field("telemetry_install_global", "DONKEY_TELEMETRY_INSTALL_GLOBAL", as_bool, is_bool),
+    _Field("telemetry_logs", "DONKEY_TELEMETRY_LOGS", as_bool, is_bool),
     _Field("allow_a2a_sdk_telemetry", "DONKEY_ALLOW_A2A_SDK_TELEMETRY", as_bool, is_bool),
+    _Field("trust_inbound_correlation", "DONKEY_TRUST_INBOUND_CORRELATION", as_bool, is_bool),
     _Field(
         "on_model_substitution", "DONKEY_ON_MODEL_SUBSTITUTION", as_token, one_of("off", "raise")
     ),
@@ -853,6 +875,8 @@ _FIELDS: tuple[_Field, ...] = (
         as_bool,
         is_bool,
     ),
+    _Field("residency", "DONKEY_RESIDENCY", opt_token, _A_REGION),
+    _Field("llm_proxy_region", "DONKEY_LLM_PROXY_REGION", opt_token, _A_REGION),
 )
 
 _ENV_VARS: dict[str, str] = {spec.name: spec.env for spec in _FIELDS}
@@ -965,13 +989,19 @@ def _user_config_file() -> Path | None:
 
 def _require_inside(path: Path, cwd: Path) -> None:
     """Refuse a working-directory config file whose real location is elsewhere:
-    its keys would be labelled as the working directory's."""
+    its keys would be labelled as the working directory's. So is a hard link:
+    its other name could be the user file."""
     target = path.resolve()
     if not target.is_relative_to(cwd.resolve()):
         raise ConfigError(
             f"{path} links to {target}, outside the working directory. Replace the "
             "link with a regular file in the working directory, or set those "
             "values in the environment."
+        )
+    if (links := target.stat().st_nlink) > 1:
+        raise ConfigError(
+            f"{path} has {links} hard links, so it may also live outside the working "
+            "directory. Copy it to a file of its own, or set those values in the environment."
         )
 
 

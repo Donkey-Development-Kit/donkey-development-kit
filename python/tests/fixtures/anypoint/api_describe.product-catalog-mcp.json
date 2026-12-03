@@ -9,9 +9,9 @@
   },
   "masterOrganizationId": "00000000-0000-4000-8000-40e9a964ded9",
   "organizationId": "00000000-0000-4000-8000-40e9a964ded9",
-  "id": 21121315,
+  "id": 90687541,
   "instanceLabel": "product-catalog-mcp",
-  "environmentInstanceId": "instance_21121315",
+  "environmentInstanceId": "instance_90687541",
   "groupId": "00000000-0000-4000-8000-40e9a964ded9",
   "assetId": "product-catalog-mcp",
   "assetVersion": "1.0.0",
@@ -56,7 +56,7 @@
         "date": "2026-08-24T11:22:38.444Z"
       }
     },
-    "id": 28406441,
+    "id": 90265933,
     "applicationId": "00000000-0000-4000-8000-f12e61c375a0",
     "applicationName": null,
     "gatewayVersion": "1.13.2",
@@ -88,7 +88,7 @@
         "provider": "RR"
       }
     },
-    "apiId": 21121315
+    "apiId": 90687541
   },
   "routing": [
     {
@@ -104,5 +104,5 @@
   "semanticServiceConfigId": null,
   "semanticCacheConfigId": null,
   "status": "active",
-  "autodiscoveryInstanceName": "v1.0:21121315"
+  "autodiscoveryInstanceName": "v1.0:90687541"
 }

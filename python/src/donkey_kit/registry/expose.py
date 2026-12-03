@@ -41,6 +41,7 @@ import httpx
 
 from ..core.config import DonkeyConfig
 from ..core.errors import DonkeyError, RegistryError
+from ..core.excerpt import excerpt
 from . import _scopes
 from .exchange_page import PageSource
 from .exchange_publish import latest_version, publish_plan
@@ -67,6 +68,10 @@ _DEPLOY_TIMEOUT_S = 180.0
 # pages by asset (``limit``/``offset``/``total`` all count assets, each holding
 # its instances, #1884), and the server may return fewer than asked for.
 _LIST_LIMIT = 100
+# At most this many pages of that listing are read: 10,000 assets, far past any
+# environment. A server that keeps returning pages, or keeps raising ``total``,
+# is refused rather than followed without end (#2001, as #1983 did for the others).
+_LIST_PAGES_MAX = 100
 _APPLIED = "applied"
 _T = TypeVar("_T")
 
@@ -396,7 +401,7 @@ class _Run:
             raise _scopes.missing_scope(
                 response,
                 f"API Manager could not read {asset.asset_id} to create the instance: "
-                f"HTTP 400 {response.text[:300]}",
+                f"HTTP 400 {excerpt(response.text)}",
                 scope=_scopes.EXCHANGE_READ,
                 org_id=self.cfg.org_id,
             )
@@ -406,7 +411,7 @@ class _Run:
             raise RegistryError(
                 f"API Manager will not front {asset.asset_id} {asset.version}: Exchange has "
                 f"it with an agent protocol API Manager does not accept "
-                f"(HTTP 400 {response.text[:300]})",
+                f"(HTTP 400 {excerpt(response.text)})",
                 remediation=(
                     "Bump the version in [donkey.publication] and re-run donkey expose: "
                     "the new version is published with the protocol API Manager accepts."
@@ -420,7 +425,8 @@ class _Run:
     async def find_instance(self) -> dict[str, Any] | None:
         rows: list[dict[str, Any]] = []
         offset = 0
-        while True:
+        first_total: int | None = None
+        for _ in range(_LIST_PAGES_MAX):
             listing = await self.read(
                 f"{self.apim}/apis",
                 "the API Manager instances",
@@ -431,13 +437,25 @@ class _Run:
             rows += [api for a in assets for api in a.get("apis") or () if isinstance(api, dict)]
             offset += len(assets)
             total = listing.get("total")
+            if isinstance(total, int):
+                if first_total is not None and total != first_total:
+                    raise self._unbounded_listing(
+                        f"reported {total} assets after reporting {first_total}, while paging"
+                    )
+                first_total = total
             if not assets or not isinstance(total, int) or offset >= total:
                 break
+        else:
+            raise self._unbounded_listing(f"had more than {_LIST_PAGES_MAX} pages of assets")
         if isinstance(total, int) and offset < total:
             raise RegistryError(
                 f"the environment has {total} API assets and paging read only {offset}, so "
                 f"expose cannot tell whether {self.label!r} is taken",
-                remediation="Check the label in API Manager, and report this.",
+                remediation=(
+                    f"Search API Manager for the label {self.label!r}: if no instance uses it, "
+                    "re-run donkey expose; if one does, set another label in the service's "
+                    "[donkey.expose.services] table."
+                ),
             )
         mine = [r for r in rows if r.get("instanceLabel") == self.label]
         theirs = [
@@ -453,6 +471,18 @@ class _Run:
                 remediation="Set another label in the service's [donkey.expose.services] table.",
             )
         return mine[0] if mine else None
+
+    def _unbounded_listing(self, what: str) -> RegistryError:
+        """The refusal of an instance listing whose paging does not end (#2001)."""
+        return RegistryError(
+            f"API Manager stopped the instance listing: it {what}, so expose cannot tell "
+            f"whether {self.label!r} is taken",
+            remediation=(
+                f"Re-run donkey expose. If it repeats, search API Manager for the label "
+                f"{self.label!r}: if no instance uses it, report the listing; if one does, "
+                "set another label in the service's [donkey.expose.services] table."
+            ),
+        )
 
     async def existing_instance(self, row: dict[str, Any]) -> _Instance:
         api = _Instance(int(row["id"]))
@@ -634,7 +664,7 @@ def _check(response: httpx.Response, action: str, scope: str, org_id: str | None
     """Raise unless ``response`` succeeded; a ``401``/``403`` names ``scope``."""
     if response.is_success:
         return
-    message = f"Anypoint refused {action}: HTTP {response.status_code} {response.text[:300]}"
+    message = f"Anypoint refused {action}: HTTP {response.status_code} {excerpt(response.text)}"
     if response.status_code in (401, 403):
         raise _scopes.missing_scope(response, message, scope=scope, org_id=org_id)
     raise RegistryError(

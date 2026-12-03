@@ -45,6 +45,7 @@ export default {
   telemetry: 'OpenTelemetry spans',
   correlation: 'Correlation IDs',
   'cost-attribution': 'Cost attribution',
+  'audit-evidence': 'Audit evidence',
   '-- build-test-ship': {
     type: 'separator',
     title: 'Build, test & ship',
@@ -53,6 +54,7 @@ export default {
   testing: 'Testing & conformance',
   decorators: 'Decorators',
   cli: 'CLI',
+  'air-gapped': 'Air-gapped operation',
   troubleshooting: 'Troubleshooting',
   '-- learn': {
     type: 'separator',
@@ -65,6 +67,7 @@ export default {
     title: 'Reference & project',
   },
   reference: 'Reference',
+  security: 'Security',
   'release-notes': 'Release notes',
   roadmap: 'Roadmap',
   community: 'Community',

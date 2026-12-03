@@ -7,7 +7,8 @@ read the noxfile's source (no nox import, so they run in every CI job) and
 
 * every job but ci-ok is a session of the same name, and its check step calls it
   (bar dependency-review, a GitHub-only action with no checkout to run one, and
-  action-self-test, which runs the scan-and-publish action on a runner);
+  action-self-test, which runs the scan-and-publish action on a runner, and
+  action-self-test-scope, which decides whether that self-test applies);
 * each session's install string is the job's install step, verbatim;
 * each session installs its own job's line, not another job's;
 * the matrices match, and no job runs a check (a tool, a repo script, npm,
@@ -56,9 +57,11 @@ _TOOLS = re.compile(
 #: (job, step name) of the steps that are CI-only by design, not a local check
 #: or the job's install line: the benchmark trend alert reads the previous main
 #: run's artifact (#753), and workflow-lint fetches its two linters, verified by
-#: sha256, for the Linux runner (#757); locally they come from PATH.
+#: sha256, for the Linux runner (#757); locally they come from PATH. The
+#: benchmark job summary table writes to ``$GITHUB_STEP_SUMMARY`` (#234).
 _CI_ONLY_STEPS = {
     ("benchmark", "Alert on a relative regression vs. the previous main run (#753)"),
+    ("benchmark", "Show the measured overhead on the job summary (#234)"),
     ("workflow-lint", "install actionlint"),
     ("workflow-lint", "install zizmor"),
 }
@@ -70,6 +73,11 @@ _GITHUB_ONLY_JOBS = {"dependency-review"}
 #: ./action``), which only a runner can do (#1442). Each has a checkout and
 #: shell checks of the action's outputs, but no install, and its session skips.
 _RUNNER_ONLY_JOBS = {"action-self-test"}
+#: The one-step ubuntu job that decides whether the self-test applies, so a PR
+#: that leaves the action alone never requests its macOS or Windows runners
+#: (#1930). It has a checkout and a shell scope step, no install, and its
+#: session skips.
+_SCOPE_JOBS = {"action-self-test-scope"}
 #: The matrix env var each parametrized job names its session leg with.
 _LEG_VARS = {
     "anthropic-stacks": "$ANTHROPIC_SPEC",
@@ -168,7 +176,9 @@ def test_each_job_runs_its_session(job: str) -> None:
     sessions = [m["session"] for run in _runs(_jobs()[job]) for m in _NOX.finditer(run)]
     leg = _LEG_VARS.get(job)
     expected = [f'"{job}({leg})"' if leg else job]
-    assert sessions == ([] if job in _GITHUB_ONLY_JOBS | _RUNNER_ONLY_JOBS else expected)
+    assert sessions == (
+        [] if job in _GITHUB_ONLY_JOBS | _RUNNER_ONLY_JOBS | _SCOPE_JOBS else expected
+    )
 
 
 @pytest.mark.parametrize("job", sorted(_GITHUB_ONLY_JOBS))
@@ -190,6 +200,20 @@ def test_a_runner_only_job_runs_the_action_and_its_session_skips(job: str) -> No
     # that stopped running it would have nothing a session couldn't run.
     steps = _jobs()[job]["steps"]
     assert [s["uses"] for s in steps if s.get("uses") == "./action"], steps
+    assert _literal("CI_INSTALLS")[job] is None
+    body = _sessions()[job].body
+    calls = [ast.unparse(node.func) for node in ast.walk(body[-1]) if isinstance(node, ast.Call)]
+    assert len(body) == 2 and calls == ["session.skip"], ast.unparse(_sessions()[job])
+
+
+@pytest.mark.parametrize("job", sorted(_SCOPE_JOBS))
+def test_a_scope_job_gates_the_self_test_and_its_session_skips(job: str) -> None:
+    # The exemption above holds only while the job's point is the gate: it
+    # outputs `run` from its `scope` step, and the self-test needs it.
+    jobs = _jobs()
+    assert jobs[job]["runs-on"] == "ubuntu-latest"
+    assert jobs[job]["outputs"] == {"run": "${{ steps.scope.outputs.run }}"}
+    assert [s["id"] for s in jobs[job]["steps"] if "id" in s] == ["scope"]
     assert _literal("CI_INSTALLS")[job] is None
     body = _sessions()[job].body
     calls = [ast.unparse(node.func) for node in ast.walk(body[-1]) if isinstance(node, ast.Call)]

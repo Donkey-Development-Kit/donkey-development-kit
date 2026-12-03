@@ -1,27 +1,30 @@
-"""Alert on a relative regression in the GenAI span-overhead benchmark (#753).
+"""Alert on a relative regression in the latency benchmarks (#753, #234).
 
-``tests/benchmark/test_span_overhead.py`` enforces a fixed 1 ms budget
-(BG §1.6, #194). At ~18 us/call measured that is ~55x headroom, so a 10x
-regression would still pass, and nothing compared one run with the next.
+``tests/benchmark/`` enforces a fixed budget per path (BG §1.6, #194). The span
+budget is 1 ms against ~18 us/call measured, ~55x headroom, so a 10x regression
+would still pass, and nothing compared one run with the next.
 
 This script compares the current run's result with the one recorded by the most
-recent earlier successful ``main`` run of the same workflow. The benchmark test
-writes the result (one ``{"name", "value", "unit"}`` JSON record) to the path in
-``DONKEY_BENCHMARK_JSON``; CI uploads it as the ``--artifact-name`` artifact on
-``main`` pushes, and this script downloads earlier runs' copies through the
-GitHub REST API, which needs the ``actions: read`` permission. It needs no
-gh-pages branch and no third-party action.
+recent earlier successful ``main`` run of the same workflow. The benchmark tests
+write their results (``{"results": [{"name", "value", "unit", "budget"}, ...]}``,
+or a single bare record from before #234) to the path in ``DONKEY_BENCHMARK_JSON``;
+CI uploads it as the ``--artifact-name`` artifact on ``main`` pushes, and this
+script downloads earlier runs' copies through the GitHub REST API, which needs
+the ``actions: read`` permission. It needs no gh-pages branch and no
+third-party action.
 
     python scripts/compare_benchmark_trend.py --current CURRENT.json \\
         --repo OWNER/REPO --workflow ci.yml --run-id RUN_ID \\
         [--artifact-name benchmark-result] [--alert-threshold 2.0] [--token TOKEN]
 
-Exits 1 with a ``::error::`` annotation when ``current / previous`` is at or
-above ``--alert-threshold`` (default 2.0). Exits 0 with a ``::notice::`` when
-the ratio is below it, or when there is no comparable earlier result yet (the
-first recorded ``main`` run is the baseline). A failure to reach the API exits 0
-with a ``::warning::``, so a GitHub outage does not turn ``main`` red. Uses only
-the standard library, so CI can run it without installing the package.
+Each record is compared by name. Exits 1 with a ``::error::`` annotation when
+``current / previous`` is at or above ``--alert-threshold`` (default 2.0) for any
+of them; a record with no earlier counterpart is a new baseline. Exits 0 with a
+``::notice::`` when the ratio is below it, or when there is no comparable
+earlier result yet (the first recorded ``main`` run is the baseline). A failure
+to reach the API exits 0 with a ``::warning::``, so a GitHub outage does not turn
+``main`` red. Uses only the standard library, so CI can run it without installing
+the package.
 """
 
 from __future__ import annotations
@@ -122,6 +125,37 @@ def compare(
     return 0, f"::notice::benchmark within threshold: {message}"
 
 
+def results_by_name(document: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
+    """Index a result file by record name: the ``{"results": [...]}`` shape, or the
+    single bare record the benchmark wrote before #234."""
+    if not document:
+        return {}
+    if "results" in document:
+        return {str(r["name"]): r for r in document["results"]}
+    if "name" in document:
+        return {str(document["name"]): document}
+    return {}
+
+
+def compare_all(
+    current: Mapping[str, Any], previous: Mapping[str, Any] | None, threshold: float
+) -> tuple[int, list[str]]:
+    """Compare every record in ``current`` with the record of the same name in
+    ``previous``. Returns the worst exit code and one annotation per record."""
+    earlier = None if previous is None else results_by_name(previous)
+    code = 0
+    annotations: list[str] = []
+    for name, record in results_by_name(current).items():
+        record_code, annotation = compare(
+            record, None if earlier is None else earlier.get(name), threshold
+        )
+        code = max(code, record_code)
+        annotations.append(annotation)
+    if not annotations:
+        return 0, ["::warning::the current benchmark result has no records; nothing to compare"]
+    return code, annotations
+
+
 def main(argv: list[str], fetch_previous: PreviousFetcher = previous_result) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--current", required=True, help="path to the current run's JSON result")
@@ -149,8 +183,8 @@ def main(argv: list[str], fetch_previous: PreviousFetcher = previous_result) -> 
         print(f"::warning::could not fetch the earlier benchmark result ({exc!r}); skipping")
         return 0
 
-    code, annotation = compare(current, previous, args.alert_threshold)
-    print(annotation)
+    code, annotations = compare_all(current, previous, args.alert_threshold)
+    print("\n".join(annotations))
     return code
 
 

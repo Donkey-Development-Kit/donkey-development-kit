@@ -21,6 +21,8 @@ __all__ = [
     "non_negative_int",
     "one_of",
     "opt",
+    "opt_token",
+    "optional",
     "positive_number",
 ]
 
@@ -66,6 +68,21 @@ def as_bool(v: object) -> bool:
 def as_token(v: object) -> str:
     """A choice value, case-insensitive; :func:`_value_problems` checks it."""
     return str(v).strip().lower()
+
+
+def opt_token(v: object) -> str | None:
+    """An optional choice value: :func:`as_token`, with a blank value meaning unset."""
+    token = as_token(v) if v is not None else ""
+    return token or None
+
+
+def optional(check: Callable[[object], str | None]) -> Callable[[object], str | None]:
+    """``check``, but accepting ``None`` (the field is unset)."""
+
+    def check_optional(value: object) -> str | None:
+        return None if value is None else check(value)
+
+    return check_optional
 
 
 def one_of(*choices: str) -> Callable[[object], str | None]:

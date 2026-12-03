@@ -47,6 +47,7 @@ __all__ = [
     "DONKEY_BUDGET_REMAINING",
     "DONKEY_CACHE_SCORE",
     "DONKEY_CACHE_STATUS",
+    "DONKEY_CORRELATION_CALLER_ID",
     "DONKEY_CORRELATION_ID",
     "DONKEY_CORRELATION_SOURCE",
     "DONKEY_COST_ENDUSER",
@@ -55,8 +56,10 @@ __all__ = [
     "DONKEY_COST_TEAM",
     "DONKEY_POLICY_CATEGORIES",
     "DONKEY_POLICY_DECISION",
+    "DONKEY_POLICY_OWASP",
     "DONKEY_POLICY_PROVIDER",
     "DONKEY_POLICY_TYPE",
+    "DONKEY_RESIDENCY",
     "DONKEY_ROUTING_FALLBACK",
     "DONKEY_ROUTING_MATCHED_TOPIC",
     "DONKEY_ROUTING_SCORE",
@@ -146,13 +149,19 @@ GEN_AI_COMPLETION = "gen_ai.completion"
 # donkey.* — stable public API (renaming a value here is a breaking change).
 DONKEY_CORRELATION_ID = "donkey.correlation_id"
 DONKEY_CORRELATION_SOURCE = "donkey.correlation_id.source"  # adopted | minted (#225, #308)
+DONKEY_CORRELATION_CALLER_ID = "donkey.correlation_id.caller"  # untrusted caller's (#1988)
 DONKEY_POLICY_DECISION = "donkey.policy.decision"
 DONKEY_POLICY_TYPE = "donkey.policy.type"
 # Who blocked a refusal and why (#1183): the provider's slug and flagged categories (strings).
 # Generic: every provider-backed refusal reuses them (#313, #1177); emitted only when known.
 DONKEY_POLICY_PROVIDER = "donkey.policy.provider"
 DONKEY_POLICY_CATEGORIES = "donkey.policy.categories"
+# The OWASP Top 10 for LLM Applications (2025) category of a refusal (#318); omitted when none fits.
+DONKEY_POLICY_OWASP = "donkey.policy.owasp"
 DONKEY_BUDGET_REMAINING = "donkey.budget.remaining"
+# The region the config's residency requirement named and validated() checked (#239): a
+# configuration fact, not proof of where the data went. Omitted when no requirement is set.
+DONKEY_RESIDENCY = "donkey.residency"
 # Cost-attribution dimensions (docs/verified-apis.md §3, BG §1.7, #196). One
 # donkey.cost.* attribute per fixed dimension; ``enduser.id`` keeps its dotted
 # external name. These carry the full value even while the request-header
@@ -429,9 +438,11 @@ def build_genai_attributes(
     reasoning_tokens: int | None = None,
     decision: str | None = None,
     policy_type: str | None = None,
+    policy_owasp: str | None = None,
     policy_provider: str | None = None,
     policy_categories: list[str] | None = None,
     budget_remaining: int | None = None,
+    residency: str | None = None,
     cost_team: str | None = None,
     cost_project: str | None = None,
     cost_env: str | None = None,
@@ -494,12 +505,16 @@ def build_genai_attributes(
         attrs[DONKEY_POLICY_DECISION] = decision
     if policy_type is not None:
         attrs[DONKEY_POLICY_TYPE] = policy_type
+    if policy_owasp is not None:
+        attrs[DONKEY_POLICY_OWASP] = policy_owasp
     if policy_provider is not None:
         attrs[DONKEY_POLICY_PROVIDER] = policy_provider
     if policy_categories is not None:
         attrs[DONKEY_POLICY_CATEGORIES] = policy_categories
     if budget_remaining is not None:
         attrs[DONKEY_BUDGET_REMAINING] = budget_remaining
+    if residency is not None:
+        attrs[DONKEY_RESIDENCY] = residency
     fixed = (DONKEY_COST_TEAM, DONKEY_COST_PROJECT, DONKEY_COST_ENV, DONKEY_COST_ENDUSER)
     values = (cost_team, cost_project, cost_env, cost_enduser_id)
     # Custom dimensions (#316) share the namespace: donkey.cost.<declared name>.
@@ -554,6 +569,16 @@ class GenAiSpan:
             if key in _CONTENT_ATTRIBUTES and not self._capture_content:
                 continue
             self._span.set_attribute(key, value)
+
+    def as_context(self) -> Any | None:
+        """An OTel context holding this span, for a log record to join it (#1945). A
+        detached streaming span is never the current one, so a record needs this to
+        carry its ids. ``None`` without a live span."""
+        if self._span is None:
+            return None
+        from opentelemetry import trace
+
+        return trace.set_span_in_context(self._span)
 
     def set_error(self) -> None:
         """Mark the span's OTel status as ERROR — a refusal or an exception is a

@@ -23,11 +23,13 @@ from collections.abc import AsyncIterator, Awaitable, Callable, MutableMapping
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, Protocol
 
-from ..core.endpoints import is_loopback_host
+from ..core.endpoints import host_of, is_loopback_host
 from ..core.errors import ConfigWarning, DonkeyError, PolicyViolation
 from ..core.inbound import InboundRun, inbound_task
+from ..core.listener import guard_listener
 from ..core.refusals import TypedRefusals
 from ..core.toolspec import AgentSpec, agent_spec
+from .limits import BodyLimit
 from .protocol import matches_protocol_version
 from .types import A2AResult, A2ATask
 
@@ -50,6 +52,25 @@ _MODES = ("text/plain", "application/json")
 # keeps for GetTask; past it, the oldest finished task is dropped. A task still
 # running is never dropped.
 _MAX_FINISHED_TASKS = 1000
+
+# The task-store owner of a caller with no verified identity. A verified
+# caller's owner is prefixed, so no user name can collide with it.
+_ANONYMOUS_OWNER = ""
+_USER_OWNER_PREFIX = "user:"
+
+
+def _task_owner(context: ServerCallContext) -> str:
+    """The task-store owner for a call: the verified caller, or the anonymous owner.
+
+    The a2a-sdk's call-context builder sets ``context.user`` from the ASGI
+    ``scope["user"]``, which only an authentication middleware in front of the
+    app sets. A request header is never read here, so a caller cannot claim
+    another caller's tasks. An authenticated user with an empty name is treated
+    as anonymous, never as a shared named owner.
+    """
+    user = context.user
+    name = str(user.user_name or "") if user.is_authenticated else ""
+    return _USER_OWNER_PREFIX + name if name else _ANONYMOUS_OWNER
 
 
 class _ASGIApp(Protocol):
@@ -160,6 +181,7 @@ def build_app(
     telemetry: bool = True,
     correlation_header: str | None = None,
     refusals: TypedRefusals | None = None,
+    trust_inbound_correlation: bool = False,
 ) -> _ASGIApp:
     """Build the A2A server for a ``@donkey.agent`` handler as an ASGI app.
 
@@ -171,11 +193,14 @@ def build_app(
     or an :class:`~donkey_kit.a2a.A2AResult`; a sync handler runs in a worker
     thread.
 
-    Each task is governed (#225): it runs in a ``donkey.run()`` scope whose
-    correlation ID is the caller's ``X-Correlation-Id`` when it sent one and a
-    fresh ID when not (:attr:`A2ATask.correlation_id`), so every downstream call
-    sends it along with the configured cost tags. A ``donkey.a2a.task`` span wraps
-    the handler, parenting its calls' spans. If the handler raises, the task fails
+    Each task is governed (#225): it runs in a ``donkey.run()`` scope with its
+    own fresh correlation ID (:attr:`A2ATask.correlation_id`), so every
+    downstream call sends it along with the configured cost tags. A caller's
+    ``X-Correlation-Id`` is recorded on the task span as
+    ``donkey.correlation_id.caller``, and its ``traceparent`` as a span link;
+    with ``trust_inbound_correlation`` both are adopted instead (#1988, ADR
+    0037). A ``donkey.a2a.task`` span wraps the handler, parenting its calls'
+    spans. If the handler raises, the task fails
     with a text part naming the exception type and an ``error`` data part
     (``type``, ``refusal``, ``correlation_id``, and the failed call's ``call_id``
     for a ``DonkeyError``); a governance refusal is re-raised as its typed
@@ -188,7 +213,23 @@ def build_app(
     readable with ``GetTask``; an older one is dropped, so a long-running server
     does not grow without bound. A running task is never dropped.
 
-    The app authenticates no caller: the gateway in front of it does.
+    A request body over 4 MiB (:data:`~donkey_kit.a2a.limits.MAX_BODY_BYTES`)
+    is answered with a ``413`` before the ``a2a-sdk`` reads it.
+
+    The app refuses what a web page could send it. On a loopback listener a
+    request whose ``Host`` is not loopback, ``host.docker.internal`` or the host
+    of ``url`` gets a ``400`` (DNS rebinding), and a ``POST`` with an ``Origin``
+    that is not one of those gets a ``403``. On any interface a ``POST`` that is
+    not ``Content-Type: application/json`` gets a ``415``.
+
+    The app authenticates no caller: the gateway in front of it does. Tasks are
+    scoped to the verified caller the ASGI scope carries (``scope["user"]``, set
+    by an authentication middleware you wrap the app in, such as Starlette's
+    ``AuthenticationMiddleware``), so one caller never reads, lists, continues or
+    cancels another's task. Without one, every caller is anonymous: ``ListTasks``
+    is refused, and a task is reachable only by its server-generated id, which
+    only its creator is sent. Serve one consumer per agent, or add the
+    middleware, when callers must not share tasks.
 
     Args:
         handler: A callable marked with ``@donkey.agent``.
@@ -205,6 +246,10 @@ def build_app(
         refusals: The typed-refusal bridge applied to a handler's exception.
             ``Donkey.serve()`` passes ``donkey_kit.typed_refusals()``, which knows
             every imported framework's wrapper; ``None`` applies the core bridge.
+        trust_inbound_correlation: Adopt the caller's ``X-Correlation-Id`` and
+            ``traceparent``. Turn it on only when the gateway is the one caller
+            that can reach the app; ``Donkey.serve()`` passes the
+            ``trust_inbound_correlation`` setting.
 
     Returns:
         A Starlette application serving the agent card at
@@ -236,9 +281,10 @@ def build_app(
         from a2a.server.routes import create_agent_card_routes, create_jsonrpc_routes
         from a2a.server.routes.common import DefaultServerCallContextBuilder
         from a2a.server.tasks import InMemoryTaskStore, TaskUpdater
-        from a2a.types import AgentCard, TaskState
-        from a2a.utils.errors import VersionNotSupportedError
+        from a2a.types import AgentCard, ListTasksRequest, ListTasksResponse, TaskState
+        from a2a.utils.errors import UnsupportedOperationError, VersionNotSupportedError
         from starlette.applications import Starlette
+        from starlette.middleware import Middleware
     except ImportError as exc:
         raise _missing_extra(exc) from exc
 
@@ -252,10 +298,11 @@ def build_app(
 
     class _BoundedTaskStore(InMemoryTaskStore):
         """The a2a-sdk's store, keeping at most ``_MAX_FINISHED_TASKS`` finished
-        tasks: the oldest is deleted through the store's own ``delete``."""
+        tasks: the oldest is deleted through the store's own ``delete``. Each
+        task is stored under its caller's owner (:func:`_task_owner`)."""
 
         def __init__(self) -> None:
-            super().__init__()
+            super().__init__(owner_resolver=_task_owner)
             self._finished: OrderedDict[str, ServerCallContext] = OrderedDict()
 
         async def save(self, task: Task, context: ServerCallContext) -> None:
@@ -296,6 +343,7 @@ def build_app(
                     telemetry=telemetry,
                     refusals=bridge,
                     header=correlation_header,
+                    trust_correlation=trust_inbound_correlation,
                     attributes={
                         "donkey.a2a.agent": spec.name,
                         "donkey.a2a.task_id": context.task_id,
@@ -340,10 +388,23 @@ def build_app(
                 raise VersionNotSupportedError(message="This agent serves A2A 0.3.0 only")
             return super().build(request)
 
+    class _RequestHandler(DefaultRequestHandler):
+        async def on_list_tasks(
+            self, params: ListTasksRequest, context: ServerCallContext
+        ) -> ListTasksResponse:
+            # Anonymous callers share one owner, so a listing would show each
+            # one every other caller's tasks. Refuse it; GetTask by id remains.
+            if _task_owner(context) == _ANONYMOUS_OWNER:
+                raise UnsupportedOperationError(
+                    message="ListTasks needs an authenticated caller on this agent"
+                )
+            response: ListTasksResponse = await super().on_list_tasks(params, context)
+            return response
+
     card = AgentCard(
         **_card_fields(spec, url=url, version=version, protocol_version=protocol_version)
     )
-    handler_ = DefaultRequestHandler(
+    handler_ = _RequestHandler(
         agent_executor=_Executor(), task_store=_BoundedTaskStore(), agent_card=card
     )
     routes = [
@@ -363,7 +424,19 @@ def build_app(
         yield
         await handler_.aclose()
 
-    app: _ASGIApp = Starlette(routes=routes, lifespan=lifespan)
+    # Refuse a rebinding Host, a cross-origin POST and a non-JSON POST before
+    # the a2a-sdk parses the request (core/listener.py). The a2a-sdk dispatcher
+    # reads the whole body (`await request.json()`), so the cap answers an
+    # oversized one with a 413 before the SDK sees it (#1984). Both are
+    # Starlette middleware, outermost first, so the app stays a Starlette app
+    # (``app.router`` and its lifespan).
+    url_host = host_of(url)
+    guard = Middleware(
+        guard_listener, allowed_hosts=(url_host,) if url_host else (), json_post=True
+    )
+    app: _ASGIApp = Starlette(
+        routes=routes, lifespan=lifespan, middleware=[guard, Middleware(BodyLimit)]
+    )
     return app
 
 
@@ -377,6 +450,7 @@ def serve(
     telemetry: bool = True,
     correlation_header: str | None = None,
     refusals: TypedRefusals | None = None,
+    trust_inbound_correlation: bool = False,
 ) -> None:
     """Serve a ``@donkey.agent`` handler over A2A on ``host:port`` via uvicorn,
     blocking until the server stops. ``Donkey.serve()`` documents the first four
@@ -400,6 +474,7 @@ def serve(
         telemetry=telemetry,
         correlation_header=correlation_header,
         refusals=refusals,
+        trust_inbound_correlation=trust_inbound_correlation,
     )
     try:
         import uvicorn

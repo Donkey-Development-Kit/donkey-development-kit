@@ -30,6 +30,12 @@ noted. There is no Makefile: the task runner is nox (`python/noxfile.py`, see
 > **Found a vulnerability?** Don't open an issue or a PR for it. Report it
 > privately as described in [`SECURITY.md`](SECURITY.md).
 
+> **What you are contributing to.** DDK is an independent, community-maintained
+> project, not a Salesforce or MuleSoft product, with no SLA. The
+> [support and maintenance page](https://docs.donkey-kit.dev/community/support) states what the
+> maintainers aim for (reply and triage times, release cadence, which versions
+> get fixes) and what they don't cover.
+
 ---
 
 <!-- toc -->
@@ -48,6 +54,7 @@ noted. There is no Makefile: the task runner is nox (`python/noxfile.py`, see
   - [tests/unit/ — the framework-free gate](#testsunit--the-framework-free-gate)
   - [tests/typecheck/ — downstream static contracts](#teststypecheck--downstream-static-contracts)
   - [The conformance kit — "never a silent skip"](#the-conformance-kit--never-a-silent-skip)
+  - [Proposing a new adapter: the conformance bar](#proposing-a-new-adapter-the-conformance-bar)
   - [Adding a framework adapter: the integration checklist](#adding-a-framework-adapter-the-integration-checklist)
   - [Fixture-driven tests — captures, not conveniences](#fixture-driven-tests--captures-not-conveniences)
   - [local_gateway and sandbox — infra-gated, clean-skip by default](#local_gateway-and-sandbox--infra-gated-clean-skip-by-default)
@@ -128,6 +135,31 @@ unanchored, so there is no "too small for an issue" exception. Plan content
 lives in the issue (edit the body or comment) — not in committed `plans/*.md`
 scratch files. CI rejects any tracked file under a `plans/` directory in
 `docs/` (`scripts/check_doc_links.py`).
+
+**File it with the form.** `.github/ISSUE_TEMPLATE/` has a form each for a bug
+report, a feature request and a new framework adapter. The bug report asks for
+the SDK version, the extras and framework versions, and a correlation ID (the
+run id from `donkey.run(id=...)`, or the `correlation_id` on a typed refusal),
+because a maintainer can join that id to the gateway's own record and
+reproduce without a round trip. A pull request that fixes a bug repeats the
+three in its **Reproduced with** section. Blank issues are off, and a
+vulnerability goes through [`SECURITY.md`](SECURITY.md), never an issue.
+Maintainers who file with `gh issue create` use the same sections.
+
+**The standards check comment.** Every new or edited issue gets one automated
+comment from the `Issue standards` workflow
+([`scripts/check_issue_standards.py`](python/scripts/check_issue_standards.py)).
+It is a keyword net, not a reviewer: it finds candidates and a person decides.
+For maintainers it is a table of categories (security, the do-not-build list,
+layering, API stability, verification, cross-surface docs, dependencies,
+completeness), each with what the net detected and a rating cell left for a
+maintainer or an agent to fill in with ✅, ⚠️, ❌ or n/a and one line of why.
+The comment stops updating itself once any cell is rated. Everyone else gets a
+short note with only the actionable items (a pasted credential, a report that
+should go through [`SECURITY.md`](SECURITY.md), empty bug-form fields), or no
+comment at all. It adds `standards/needs-rating` to a maintainer's issue and
+`standards/flagged` when it sees a credential or a vulnerability-shaped report.
+It never closes, edits or assigns an issue and is not a merge gate.
 
 ### Branch model
 
@@ -228,7 +260,7 @@ and its session drift apart.
 | `all-extra-resolves` | `pip install --dry-run ".[all]"` resolves within 5 minutes, per Python |
 | `anthropic-stacks(...)`, `adk-stacks(...)`, `agent-framework-middleware`, `llamaindex-transport`, `agents-strands-last-call` | each framework's tests, with that framework installed |
 | `adapter-contract(<extra>)` | the whole suite and the strict example smoke, one leg per `ADAPTERS` extra |
-| `benchmark`, `quickstart`, `langgraph-demo`, `openai-agents-demo` | the span-overhead budget, the gateway-free quickstart, and the deep adapters' Scenario-A demos with their conformance runs |
+| `benchmark`, `quickstart`, `langgraph-demo`, `openai-agents-demo`, `adk-demo`, `strands-demo` | the span-overhead budget, the gateway-free quickstart, and the deep adapters' Scenario-A demos with their conformance runs |
 | `new-dependencies`, `commit-identities` | a new direct dependency exists on PyPI; no placeholder git identity in the branch's commits. Both compare against `origin/develop`, so `git fetch origin` first |
 | `openai-1x` | `[llm]` with openai held below 2: the default suite and `-m local_gateway` (#769) |
 | `docs-llms-drift` | the website's `npm test`, and the committed llms artifacts match a fresh generation (needs Node) |
@@ -236,7 +268,8 @@ and its session drift apart.
 | `pip-audit(base)`, `pip-audit(all)` | resolve the base and `[all]` installs to exact pins, then audit them for known vulnerabilities |
 | `workflow-lint` | `actionlint` and `zizmor --format=github .github/ action/`, from the repository root (both on `PATH`) |
 | `dependency-review` | nothing locally: it skips. The job is GitHub's dependency-review action over the PR's dependency graph diff |
-| `action-self-test` | nothing locally: it skips. The job dry-runs the scan-and-publish action (`uses: ./action`) on Linux, macOS and Windows; `test-3.11` covers `action/run.py` |
+| `action-self-test-scope` | nothing locally: it skips. The job decides on one ubuntu runner whether a PR touches what the action self-test covers; when it does not, that self-test is skipped |
+| `action-self-test` | nothing locally: it skips. The job dry-runs the scan-and-publish action (`uses: ./action`) on Linux, macOS (`macos-15`) and Windows; `test-3.11` covers `action/run.py`. A macOS cell that never gets a runner is rerun by `rerun-unstarted-jobs.yml` (docs/ci.md) |
 
 Where a green local `nox` and a red CI run can still differ:
 
@@ -247,7 +280,7 @@ Where a green local `nox` and a red CI run can still differ:
   `new-dependencies` base-branch fetch, the benchmark's artifact upload and
   trend comparison (on `main` pushes), `workflow-lint`'s linter downloads, the
   `pip-audit` action that audits the session's pin list, and the whole
-  `dependency-review` and `action-self-test` jobs stay in the workflow.
+  `dependency-review`, `action-self-test-scope` and `action-self-test` jobs stay in the workflow.
 - **Other workflows.** `secret-scan`, the nightly matrix and the publish
   workflows are not sessions. `secret-scan` scans a PR's own commits and, on a
   push, the pushed branch's history. To scan your branch as a PR would, run
@@ -363,6 +396,14 @@ Never rebase-merge into `develop`, never squash or fast-forward `develop` into
 [`docs/releasing.md` → Hotfix releases](docs/releasing.md#hotfix-releases). **(fork)** You can't run this step — a maintainer
 squash-merges your PR and closes the linked issue with the merge SHA.
 
+**Dependency bot PRs are the one exception to merging by hand.** Once
+[ADR 0027](docs/adr/0027-dependency-cooldown-and-bot-automerge.md) is in effect
+(#1903), a Renovate PR for GitHub Actions or `website/` npm that is a patch,
+minor or digest update merges itself, by squash, after its wait and a green
+`ci-ok`. A major update and the `bot/lock-refresh` PR (the manual lane) are merged by a
+maintainer. The `bot/lock-refresh-auto` PR merges itself. The rules and the overrides are in
+[`docs/dependency-updates.md`](docs/dependency-updates.md).
+
 After a PR merges, **close the linked issue explicitly** with the merge SHA —
 don't rely on GitHub auto-close, which can silently miss. Closing the issue is
 what advances its milestone's completed count, which is how release readiness is
@@ -432,6 +473,35 @@ frameworks or it doesn't belong there. A scenario is added together with the
 tests that run it: `SCENARIO_BODIES` in the same file maps each name to its
 tests, and CI fails on a name with no body or a README exemption row that the
 code does not assert (#749).
+
+### Proposing a new adapter: the conformance bar
+
+Open an issue with the **New framework adapter** form before writing code. The
+maintainers decide there whether the framework's model-call seam can share the
+SDK's transport. A pull request without that agreement tends to be rebuilt.
+
+An adapter is **supported** only when it clears all of this:
+
+- **Every conformance scenario passes**, or the scenario is an asserted
+  `KNOWN_LIMITATIONS` exemption with a specific, falsifiable reason. "Not
+  supported yet" is not a reason, and a silent skip is never allowed (see
+  [the conformance kit](#the-conformance-kit--never-a-silent-skip)).
+- **The adapter contract suite runs against the real framework in CI**, in the
+  `adapter-contract` matrix: governed headers and the correlation id, one send
+  on a 429 or 403, a typed refusal, streamed and sync calls, and the curated
+  missing-framework error.
+- **It has a verified floor.** The extra pins `>=` the lowest version someone
+  ran, with a row in `docs/verified-apis.md` §8, and never an upper bound.
+- **It ships with its artifacts**: the three call forms, a docs page, an
+  `examples/<fw>/main.py` that passes the conformance kit, and a README row
+  for each exemption.
+- **It is lazy and layered.** The framework is never imported at module level,
+  and `lint-imports` passes.
+
+A new adapter is published as **conformance-tested**. **Live-verified** is a
+separate claim that needs a run against a real gateway, so it is added only
+when a maintainer has done that run. The checklist below turns each item into
+the files and tests that CI checks.
 
 ### Adding a framework adapter: the integration checklist
 
@@ -589,13 +659,17 @@ Name both fixture trees. With no path the script scans only the files git
 already tracks, so it skips a capture you have not yet added.
 
 The scrub is deterministic: the same real value always maps to the same
-placeholder (`00000000-0000-4000-8000-…`, `<name>.example.invalid`), so
-cross-file references stay consistent. It also leaves every other byte alone,
-so byte-exact captures stay byte-exact. The numeric API instance ID is kept: it
-is the provenance the ledger row cites. CI runs `scrub_fixtures.py --check`
+placeholder (`00000000-0000-4000-8000-…`, `<name>.example.invalid`, an
+8-digit `90dddddd` for a numeric API instance ID), so cross-file references
+stay consistent. It also leaves every other byte alone, so byte-exact captures
+stay byte-exact. An API instance ID maps the capturing tenant's layout, so it is
+scrubbed like any other tenant identifier (#1992): a ledger row cites the proxy
+by its asset name and the capture date, not the numeric ID. CI runs `scrub_fixtures.py --check`
 over every tracked file and over the built wheel and sdist, and fails on any
 UUID outside the script's `ALLOWED_UUIDS`, any `*.cloudhub.io` or
-`*.herokuapp.com` host, or any unscrubbed provider account header. A UUID that
+`*.herokuapp.com` host, any unscrubbed provider account header, or any API
+instance ID (`api-instance-<digits>`, `instance_<digits>`, or a standalone
+8-digit number starting with `2`). A UUID that
 is genuinely public goes in `ALLOWED_UUIDS`, with a reason.
 
 **Byte-exact captures.** When a capture must keep its exact bytes — CRLF in a
@@ -760,7 +834,7 @@ build plan has the rationale behind each rule:
   step installs from `constraints/release-py3.11.txt` and builds with
   `--no-isolation` (#763). After each green nightly on `develop`,
   `.github/workflows/lock-refresh.yml` recompiles every file and opens or
-  updates one `chore(deps): refresh the PR CI lock` PR
+  updates a `chore(deps): refresh the PR CI lock` PR (and an `(auto lane)` PR for the pins safe to merge unread)
   ([ADR 0011](docs/adr/0011-nightly-lock-refresh-pr.md),
   [`docs/ci.md`](docs/ci.md#lock-refreshyml-the-lock-bump)). An open
   `framework-release` issue is the other trigger: when
@@ -946,7 +1020,8 @@ rule, add its row; a rule that nothing can check is a review note, not a rule.
 | 3.10 floor | `requires-python`, ruff `target-version = "py310"`, mypy `python_version = "3.10"`, the 3.10 leg of the `test` matrix | `ruff`, `mypy`, `test` |
 | `py.typed` shipped | `py.typed` presence in `tests/unit/test_house_style_config.py` | `pytest` |
 | Value objects are frozen dataclasses; pydantic only at external-schema boundaries (#723) | Review-only: ADR 0001 records the decision; no tool checks it. That no base module imports pydantic is checked by `tests/unit/test_base_install_deps.py` and the `base-only` job | review, `pytest`, `base-only` job |
-| An ADR for any change to an `ARCHITECTURE.md` invariant, an import-linter contract, the API stability tiers or the dependency policy (#731) | Review-only: the **ADR needed?** checkbox in `.github/pull_request_template.md`; process in `docs/adr/README.md` | review |
+| An ADR for any change to an `ARCHITECTURE.md` invariant, an import-linter contract, the API stability tiers or the dependency policy (#731) | The **ADR needed?** checkbox in `.github/pull_request_template.md`; `scripts/check_adr_needed.py` (the `ADR reminder` workflow) warns when a PR changes `ARCHITECTURE.md`, the dependency-policy files or an import-linter contract and the box says No, says nothing, or says Yes with no ADR. Advisory, never a gate; process in `docs/adr/README.md` | `adr-reminder` (advisory) |
+| Every issue is checked against the standards, and a pasted credential is flagged (#2022) | `scripts/check_issue_standards.py` (the `Issue standards` workflow) posts one sticky comment on each opened, edited or reopened issue; `tests/unit/test_check_issue_standards.py` covers the rules, the team and community renders, and that a credential is never echoed. Advisory, never a gate | `pytest` |
 | Three ergonomic forms per adapter | `tests/unit/test_adapter_ergonomics.py`, `tests/unit/test_adapter_capabilities.py` (every declared factory over the whole roster) | `pytest` |
 | One adapter contract, one roster (#726) | `tests/unit/test_adapter_capabilities.py` (`AdapterProtocol`, frozen per-factory capabilities that match the governed kwargs, every `connection_kwargs()` through `_connection()`, token-mode refusals); `tests/unit/test_adapter_roster.py` (`ADAPTERS` against the extras, import-linter, mypy overrides, `Donkey` annotations, exemptions, nightly matrix, examples, `verify_frameworks.py`) | `pytest` |
 | No classification in an adapter (#724) | `tests/unit/test_refusal_bridge.py` (no adapter module calls `classify(`; every adapter exposes the shared bridge) | `pytest` |
@@ -954,7 +1029,7 @@ rule, add its row; a rule that nothing can check is a review note, not a rule.
 | Trademark-descriptive language | Review-only | review |
 | Never commit secrets | `.gitignore` entries; the committed-file secret warning in `tests/unit/test_config_endpoint_trust.py`; gitleaks (`.gitleaks.toml`); GitHub push protection | `pytest`, `secret-scan`, pre-commit hook, `git push` |
 | Hardened Actions supply chain (#757) | `tests/unit/test_workflow_supply_chain.py` (every `uses:` on a full SHA with a `# vX.Y.Z` comment, no checkout keeps the token, OIDC and Pages writes on the publish and deploy jobs only, Dependabot, CODEOWNERS and binary-image rules present); actionlint and zizmor over `.github/`, zizmor over `action/`; `pip-audit` on a fresh base and `.[all]` resolve; `dependency-review` (PRs) | `pytest`; `workflow-lint`, `pip-audit`, `dependency-review` |
-| No tenant identifiers in tracked files or built dists (#821) | `scripts/scrub_fixtures.py --check` (UUIDs outside `ALLOWED_UUIDS`, platform hosts, provider account headers) | `typecheck-and-lint`, `base-only` (wheel), publish workflows (wheel + sdist) |
+| No tenant identifiers in tracked files or built dists (#821) | `scripts/scrub_fixtures.py --check` (UUIDs outside `ALLOWED_UUIDS`, platform hosts, provider account headers, API instance IDs) | `typecheck-and-lint`, `base-only` (wheel), publish workflows (wheel + sdist) |
 | No dead parameters or stale suppressions | ruff `ARG`, `RUF100`, `TRY203` | `ruff check .` |
 | Logging convention (#717) | ruff `BLE`, `LOG`, `G`; `tests/unit/test_logging.py` (DEBUG records for retry and 401 refresh; no header value in any record) | `ruff check .`, `pytest` |
 | Public API surface (#719) | ruff `RUF022`, `SLF001`; `tests/unit/test_public_api_surface.py`; `tests/unit/test_public_api_snapshot.py` (the stable surface, #1425); `tests/unit/test_architecture.py` (no cross-package private import, #729) | `ruff check .`, `pytest` |

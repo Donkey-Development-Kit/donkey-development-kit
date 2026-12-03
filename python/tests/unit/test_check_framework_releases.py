@@ -12,6 +12,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -46,6 +47,10 @@ def _load() -> ModuleType:
 cfr = _load()
 
 _LOCK_HEADER = "# GENERATED FILE — do not edit by hand.\n#\n"
+
+
+# A week and a bit after the 2026-10-09 release the tests use, so it has aged.
+_NOW = datetime(2026, 10, 20, 8, 0, tzinfo=timezone.utc)
 
 
 def _file(day: str, *, yanked: bool = False) -> dict[str, Any]:
@@ -121,7 +126,7 @@ def test_a_release_with_one_live_file_still_counts() -> None:
         }
     )
     assert cfr.latest_release(project) == cfr.Release(
-        "1.1", "2026-02-02", "https://pypi.org/project/pkg/1.1/"
+        "1.1", "2026-02-02", "https://pypi.org/project/pkg/1.1/", "2026-02-02T12:00:00.000000Z"
     )
 
 
@@ -217,7 +222,7 @@ def test_find_releases_lists_only_packages_ahead_of_the_lock() -> None:
             {"1.11.0": [_file("2026-09-01")], "1.12.0rc1": [_file("2026-10-01")]}
         ),
     }
-    assert cfr.find_releases(watches, projects.get) == [
+    assert cfr.find_releases(watches, projects.get, _NOW) == [
         {
             "framework": "crewai",
             "extra": "crewai",
@@ -228,6 +233,8 @@ def test_find_releases_lists_only_packages_ahead_of_the_lock() -> None:
             "released_at": "2026-10-09",
             "release_notes_url": "https://pypi.org/project/pkg/1.15.27/",
             "compare_url": "",
+            "cooling_down": "false",
+            "eligible_at": "2026-10-16 12:00 UTC",
         }
     ]
 
@@ -263,7 +270,7 @@ def test_replay_reports_a_past_release_as_if_the_lock_pinned_the_older_one() -> 
         {"0.116.0": [_file("2026-03-01")], "1.0.0": [_file("2026-04-01")]},
         Source="https://github.com/anthropics/anthropic-sdk-python",
     )
-    (entry,) = cfr.replay_releases(watches, lambda _n: project, "0.116.0", "1.0.0")
+    (entry,) = cfr.replay_releases(watches, lambda _n: project, "0.116.0", "1.0.0", _NOW)
     assert (entry["locked"], entry["latest"], entry["bump"]) == ("0.116.0", "1.0.0", "major")
     assert entry["released_at"] == "2026-04-01"
     assert entry["compare_url"].endswith("/compare/v0.116.0...v1.0.0")
@@ -573,3 +580,140 @@ def test_cli_constraints_for_writes_the_rewritten_lock(tmp_path: Path) -> None:
     lock = cfr.lock_path("crewai").read_text(encoding="utf-8")
     pins = cfr.read_pins(lock)
     assert cfr.read_pins(out.read_text(encoding="utf-8")) == pins | {"crewai": "99.0"}
+
+
+# --- the cooldown (ADR 0027) ----------------------------------------------------
+
+
+def _fresh(uploaded: str) -> list[Any]:
+    # Same lock pin as `_RELEASE`; only the release's upload time varies.
+    return [cfr.Watch("crewai", "crewai", "crewai", "1.15.23")], {
+        "crewai": _project(
+            {"1.15.23": [_file("2026-09-01")], "1.15.27": [_file(uploaded)]},
+        )
+    }
+
+
+def test_a_release_under_seven_days_old_is_listed_as_cooling_down() -> None:
+    watches, projects = _fresh("2026-10-15")  # uploaded 12:00, five days before _NOW
+    (entry,) = cfr.find_releases(watches, projects.get, _NOW)
+    assert entry["cooling_down"] == "true"
+    assert entry["eligible_at"] == "2026-10-22 12:00 UTC"
+
+
+def test_a_release_seven_days_old_is_aged_to_the_minute() -> None:
+    watches, projects = _fresh("2026-10-13")  # uploaded 2026-10-13 12:00; eligible 10-20 12:00
+    before = datetime(2026, 10, 20, 11, 59, tzinfo=timezone.utc)
+    after = datetime(2026, 10, 20, 12, 0, tzinfo=timezone.utc)
+    assert cfr.find_releases(watches, projects.get, before)[0]["cooling_down"] == "true"
+    assert cfr.find_releases(watches, projects.get, after)[0]["cooling_down"] == "false"
+
+
+def test_the_cooldown_is_the_lock_refreshs_cooldown() -> None:
+    import compile_constraints as cc
+
+    assert cfr.COOLDOWN_DAYS == cc.COOLDOWN_DAYS == 7
+
+
+def test_the_matrix_entry_for_a_cooling_release_survives_json() -> None:
+    watches, projects = _fresh("2026-10-15")
+    (entry,) = cfr.find_releases(watches, projects.get, _NOW)
+    assert json.loads(json.dumps([entry])) == [entry]
+    assert all(isinstance(v, str) for v in entry.values())  # the matrix is strings only
+
+
+def _result_for(**release: str) -> dict[str, Any]:
+    return cfr.record_result(
+        {**_RELEASE, **release},
+        "locked",
+        _GREEN,
+        {"crewai": "1.15.23"},
+        {"crewai": "1.15.27"}.get,
+    )
+
+
+def test_a_cooling_release_issue_names_when_it_becomes_eligible() -> None:
+    body = cfr.render_issue(
+        _result_for(cooling_down="true", eligible_at="2026-10-22 12:00 UTC"), "RUN"
+    )
+    assert (
+        "| Cooldown | cooling down: the lock refresh takes it from 2026-10-22 12:00 UTC |" in body
+    )
+    assert "**Safe to bump once it has aged:**" in body
+    assert "1. `python scripts/compile_constraints.py --allow-newer crewai`" in body
+    assert "2. `python scripts/generate_docs.py`" in body
+
+
+def test_an_aged_release_issue_keeps_the_plain_next_action() -> None:
+    body = cfr.render_issue(
+        _result_for(cooling_down="false", eligible_at="2026-10-16 12:00 UTC"), "RUN"
+    )
+    assert "| Cooldown | aged: older than 7 days" in body
+    assert "**Safe to bump.**" in body
+    assert "--allow-newer" not in body
+
+
+def test_a_cooling_release_that_fails_is_still_not_safe_to_bump() -> None:
+    result = cfr.record_result(
+        {**_RELEASE, "cooling_down": "true", "eligible_at": "2026-10-22 12:00 UTC"},
+        "locked",
+        _GREEN | {"pytest": "failure"},
+        {"crewai": "1.15.23"},
+        {"crewai": "1.15.27"}.get,
+    )
+    body = cfr.render_issue(result, "RUN")
+    assert "Not safe to bump yet" in body
+    assert "--allow-newer" not in body
+
+
+def test_a_release_without_the_cooldown_keys_renders_no_cooldown_row() -> None:
+    body = cfr.render_issue(_result(), "RUN")  # `_RELEASE` predates the keys
+    assert "Cooldown" not in body
+
+
+def test_a_release_aging_does_not_count_as_changed_results() -> None:
+    cooling = _result_for(cooling_down="true", eligible_at="2026-10-22 12:00 UTC")
+    aged = _result_for(cooling_down="false", eligible_at="2026-10-22 12:00 UTC")
+    issue = _open(cfr.render_issue(cooling, "RUN"))
+    ops = _plan([aged], issue)
+    assert [op["op"] for op in ops] == ["edit"]  # the body is refreshed; no new comment
+    assert "aged: older than 7 days" in ops[0]["body"]
+
+
+# --- the auto lane's date for a minor (ADR 0031) --------------------------------------
+
+
+def _bump(locked: str, latest: str) -> dict[str, str]:
+    watches = [cfr.Watch("crewai", "crewai", "crewai", locked)]
+    projects = {"crewai": _project({locked: [_file("2026-01-01")], latest: [_file("2026-10-15")]})}
+    (entry,) = cfr.find_releases(watches, projects.get, _NOW)
+    return entry
+
+
+def test_a_minor_of_a_stable_release_names_when_the_auto_lane_takes_it() -> None:
+    entry = _bump("1.15.23", "1.16.0")  # uploaded 2026-10-15 12:00
+    assert entry["eligible_at"] == "2026-10-22 12:00 UTC"  # the manual lane, 7 days
+    assert entry["auto_lane_at"] == "2026-10-29 12:00 UTC"  # the auto lane, 14 days
+
+
+@pytest.mark.parametrize(
+    ("locked", "latest"),
+    [("1.15.23", "1.15.27"), ("1.15.23", "2.0.0"), ("0.13.10", "0.14.0")],
+)
+def test_a_patch_a_major_and_a_zero_x_minor_have_no_auto_lane_date(
+    locked: str, latest: str
+) -> None:
+    assert "auto_lane_at" not in _bump(locked, latest)
+
+
+def test_the_issue_row_gives_both_dates_for_a_minor() -> None:
+    body = cfr.render_issue(
+        _result_for(
+            cooling_down="true",
+            eligible_at="2026-10-22 12:00 UTC",
+            auto_lane_at="2026-10-29 12:00 UTC",
+        ),
+        "RUN",
+    )
+    assert "the lock refresh takes it from 2026-10-22 12:00 UTC. A minor: the auto lane" in body
+    assert "takes it from 2026-10-29 12:00 UTC (ADR 0031)" in body

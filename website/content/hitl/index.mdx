@@ -204,7 +204,10 @@ initial `needs_approval` callback installed by DDK's OpenAI Agents SDK
 initial callback records the origin. `pending_approvals()` only inspects pauses:
 it never reconstructs lost requester evidence or rebinds it to the inspector.
 Repeated inspection in the same process preserves retained origin evidence
-and emits no additional pending event.
+and emits no additional pending event. A pause can never take over another
+requester's: if a framework pauses a second call under an approval id DDK
+already holds for a different user or attribution, that call raises
+`AuthError` and is not paused. A rejected pause releases its id.
 
 <Callout type="warning">
   A framework pause keeps its requester in process memory only, for the most
@@ -265,6 +268,13 @@ Approval spans go to the same tracer as DDK's other spans (see
 [Telemetry & cost](/telemetry)). A decorator has no `Donkey` configuration to
 read, so `DONKEY_TELEMETRY=false` does not stop them reaching a
 `TracerProvider` your process installed itself.
+
+With [log records](/telemetry#opentelemetry-log-records) on (new in 0.4.0,
+`DONKEY_TELEMETRY_LOGS=true`), each event is also sent as an OTLP log record
+named after it, such as `donkey.approval.rejected`, with the same attributes.
+A rejection, a timeout and a refused resume are `WARN`, and the rest are
+`INFO`. Unlike the spans, records need a `Donkey` built with the setting on, so
+`DONKEY_TELEMETRY=false` or `DONKEY_TELEMETRY_LOGS=false` stops them.
 
 ## Pending approvals live in memory
 

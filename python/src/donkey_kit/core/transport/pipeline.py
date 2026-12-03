@@ -47,7 +47,7 @@ from .headers import (
     credential_headers,
     effective_cost_tags,
 )
-from .observe import _log_finish, _log_retry, _record_response
+from .observe import _log_finish, _log_retry, _record_response, _ship_retry
 from .policy import (
     Finish,
     Retry,
@@ -58,6 +58,7 @@ from .policy import (
     decide_retry,
     refusal,
 )
+from .unchecked_origin import _strip_governance_headers
 
 if TYPE_CHECKING:
     from httpx._client import UseClientDefault
@@ -141,15 +142,21 @@ class _GovernedPipeline(_CheckedEndpoints):
 
     def _stamp(self, request: httpx.Request) -> bool:
         """Stamp the per-send headers on every wire send, a redirect hop
-        included, and report whether ``request`` may carry credentials."""
+        included, and report whether ``request`` may carry credentials. A request
+        to an unchecked origin carries the correlation and call IDs only: its
+        attribution, cost and cache headers are removed, not just its
+        credentials (#1994)."""
+        checked = self._guard(request)
+        if not checked:
+            _strip_governance_headers(self._cfg, request)
         _apply_base_headers(
             self._cfg,
             request,
             _request_correlation_id(request),
             correlation_header=self._correlation_header,
-            control_plane=self._control_plane,
+            ids_only=self._control_plane or not checked,
         )
-        return self._guard(request)
+        return checked
 
     def _decide(
         self,
@@ -159,8 +166,10 @@ class _GovernedPipeline(_CheckedEndpoints):
         attempt: int,
         attempts: int,
         can_refresh: bool,
+        gspan: GenAiSpan | None = None,
     ) -> RetryDecision:
-        """The retry decision for one response, logged at DEBUG."""
+        """The retry decision for one response, logged at DEBUG. A retry of a model
+        call is also shipped as a log record joined to ``gspan`` (#1945)."""
         decision = decide_retry(
             self._cfg,
             request,
@@ -171,6 +180,15 @@ class _GovernedPipeline(_CheckedEndpoints):
         )
         if isinstance(decision, Retry):
             _log_retry(request, response, attempt, attempts, decision)
+            if gspan is not None:
+                _ship_retry(
+                    gspan,
+                    request,
+                    response,
+                    attempt,
+                    decision,
+                    correlation_header=self._correlation_header,
+                )
         elif isinstance(decision, Finish):
             _mark_terminal(response, decision)
             _log_finish(request, response, decision, attempts)

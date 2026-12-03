@@ -92,6 +92,25 @@ def test_init_writes_commented_toml_with_resolved_values(
     assert table["llm_proxy_client_id"] == "proxy-client-id"
 
 
+def test_init_writes_the_residency_fields_only_when_set(
+    monkeypatch: pytest.MonkeyPatch, clean_env: None, tmp_path: object
+) -> None:
+    # #239: the requirement and the declared proxy region are durable,
+    # non-secret config, so init keeps them; unset, the file is unchanged.
+    from pathlib import Path
+
+    written = Path(str(tmp_path)) / ".donkey-kit.toml"
+    assert runner.invoke(app, ["init"]).exit_code == 0
+    assert "residency" not in written.read_text()
+
+    monkeypatch.setenv("DONKEY_RESIDENCY", "eu")
+    monkeypatch.setenv("DONKEY_LLM_PROXY_REGION", "eu")
+    result = runner.invoke(app, ["init", "--force"])
+    assert result.exit_code == 0, _combined(result)
+    table = tomllib.loads(written.read_text())["donkey"]
+    assert (table["residency"], table["llm_proxy_region"]) == ("eu", "eu")
+
+
 def test_init_never_writes_secrets(
     monkeypatch: pytest.MonkeyPatch, clean_env: None, tmp_path: object
 ) -> None:

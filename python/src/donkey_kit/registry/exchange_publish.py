@@ -52,7 +52,9 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from ..core.bodies import read_capped
 from ..core.errors import DonkeyError, RegistryError
+from ..core.excerpt import excerpt
 from . import _scopes
 from .exchange_page import Changes, PageSource, documentation_page, tool_changes
 from .publish_plan import _SEMVER, PlannedAsset, PublishPlan
@@ -85,6 +87,9 @@ _PUBLISH_DRAFT_PATH = "/exchange/api/v1/assets/{group}/{asset}/{version}"
 _HOME_PAGE = "home"
 # The Exchange UI's asset edit: name and description, for every version (#1281).
 _ASSET_PATH = "/exchange/api/v2/assets/{group}/{asset}"
+# The largest file read from a pre-signed Exchange link, decoded (#1983): far
+# past any POM or metadata file, so only a broken or hostile host reaches it.
+_DOWNLOAD_CAP = 16 * 1024 * 1024
 
 #: The ``properties.*`` key the digest is published under; Exchange writes it to
 #: the generated POM as ``<ddkDigest>`` (docs/verified-apis.md §7).
@@ -420,7 +425,8 @@ async def latest_version(
     Exchange has no such asset. Its digest is read from the version's POM.
 
     Raises:
-        RegistryError: Exchange refused the query or the POM download.
+        RegistryError: Exchange refused the query or the POM download, or the
+            POM is larger than 16 MiB (#1983).
         AuthError: Exchange refused the query with ``401``/``403``.
     """
     return await _Exchange(http, base_url).latest(group_id, asset_id)
@@ -435,8 +441,9 @@ async def published_tools(
     tools to read, which is a :class:`RegistryError`.
 
     Raises:
-        RegistryError: Exchange refused the query or the download, or the
-            version has no ``mcp-metadata`` file.
+        RegistryError: Exchange refused the query or the download, the
+            download is larger than 16 MiB (#1983), or the version has no
+            ``mcp-metadata`` file.
         AuthError: Exchange refused the query with ``401``/``403``.
     """
     return await _Exchange(http, base_url).tools(group_id, asset_id, version)
@@ -596,6 +603,20 @@ class _Exchange:
     async def post(self, path: str, **kw: Any) -> httpx.Response:
         return await self._http.post(self._base + path, **kw)
 
+    async def download(self, link: str, what: str) -> httpx.Response:
+        """``what``, read from its pre-signed ``link`` within :data:`_DOWNLOAD_CAP`
+        bytes and checked (#1983)."""
+        async with self._http.stream("GET", link) as streamed:
+            response = await read_capped(streamed, _DOWNLOAD_CAP)
+        if response is None:
+            raise RegistryError(
+                f"Exchange's download of {what} is larger than {_DOWNLOAD_CAP} bytes; "
+                "it was not read.",
+                remediation="Check the file Exchange stores for the asset, then re-run.",
+            )
+        _check(response, f"downloading {what}", scope=None)
+        return response
+
     async def latest(self, group_id: str, asset_id: str) -> PublishedVersion | None:
         data = await self._asset(_LATEST_QUERY, {"groupId": group_id, "assetId": asset_id})
         if data is None:
@@ -616,8 +637,7 @@ class _Exchange:
                 )
             # A pre-signed link: the control-plane client sends its credential
             # only to the control plane, so none goes to this host.
-            response = await self._http.get(pom)
-            _check(response, f"downloading the POM of {group_id}:{asset_id}", scope=None)
+            response = await self.download(pom, f"the POM of {group_id}:{asset_id}")
             match = _POM_DIGEST.search(response.text)
             digest = match.group(1) if match else None
         version = str(data["version"])
@@ -720,8 +740,7 @@ class _Exchange:
                 f"Exchange returned a non-https {classifier} link for {coordinates}"
             )
         # A pre-signed link, like the POM's: no credential goes to this host.
-        response = await self._http.get(link)
-        _check(response, f"downloading the {classifier} of {coordinates}", scope=None)
+        response = await self.download(link, f"the {classifier} of {coordinates}")
         body = response.json()
         if not isinstance(body, dict):
             raise RegistryError(f"The {classifier} of {coordinates} is not a JSON object")
@@ -751,7 +770,7 @@ class _Exchange:
             # gets here: the version is published, its endpoint is not (#23).
             raise RegistryError(
                 f"Exchange refused registering the endpoint of {group}:{asset_id}:{version}: "
-                f"HTTP 404 {response.text[:300]}",
+                f"HTTP 404 {excerpt(response.text)}",
                 remediation=(
                     f"Registering an endpoint needs the scope '{_scopes.EXCHANGE_PUBLISH}'; "
                     "a connected app with only edit:exchange gets this 404. Grant it, then "
@@ -821,7 +840,8 @@ class _Exchange:
             if all((e.get("extensions") or {}).get("status") == 404 for e in errors):
                 return None
             raise RegistryError(
-                "Exchange GraphQL query failed: " + "; ".join(str(e.get("message")) for e in errors)
+                "Exchange GraphQL query failed: "
+                + excerpt("; ".join(str(e.get("message")) for e in errors))
             )
         asset = (body.get("data") or {}).get("asset")
         return asset if isinstance(asset, dict) else None
@@ -860,7 +880,7 @@ def _check(
     naming ``scope``; ``None`` is for a call that sends no control-plane credential."""
     if response.is_success:
         return
-    message = f"Exchange refused {action}: HTTP {response.status_code} {response.text[:300]}"
+    message = f"Exchange refused {action}: HTTP {response.status_code} {excerpt(response.text)}"
     if scope is not None and response.status_code in (401, 403):
         raise _scopes.missing_scope(response, message, scope=scope, org_id=None)
     raise RegistryError(

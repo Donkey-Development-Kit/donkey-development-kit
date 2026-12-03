@@ -33,9 +33,9 @@ install takes each framework's newest release.
 | LangGraph | **Conformance-tested** | `[langgraph]` | `langgraph` | 0.4 | 1.2.24 | `langgraph==0.5.0` with `langchain-core>=1.0` |
 |  |  |  | `langchain-openai` | 0.3.9 | 1.8.5 |  |
 |  |  |  | `langchain-core` | 0.3.45 | 1.8.4 |  |
-| Google ADK | `connection_kwargs()` | `[adk]` | `google-adk` | 2.4 | 2.15.1 | None known |
+| Google ADK | **Conformance-tested** | `[adk]` | `google-adk` | 2.4 | 2.15.1 | None known |
 |  |  |  | `litellm` | 1.84 | 1.111.1 |  |
-| Strands | `connection_kwargs()` | `[strands]` | `strands-agents` | 1.57.1 | 1.68.0 | None known |
+| Strands | **Conformance-tested** | `[strands]` | `strands-agents` | 1.57.1 | 1.68.0 | None known |
 | MS Agent Framework | `connection_kwargs()` | `[agent_framework]` | `agent-framework` | 1.13 | 1.26.0 | None known |
 | OpenAI Agents SDK | **Conformance-tested** | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.0 | None known |
 |  |  |  | `openai` | 2.45 | 3.59.0 |  |
@@ -64,7 +64,7 @@ install takes each framework's newest release.
 
 A red nightly opens or updates one issue labelled `nightly-failure`.
 After a green nightly on `develop`, `lock-refresh.yml` recompiles the lock
-and opens one PR that moves it, with these pages regenerated
+and opens the PRs that move it, with these pages regenerated
 ([`ci.md`](ci.md#lock-refreshyml-the-lock-bump)).
 
 ## Changing a version

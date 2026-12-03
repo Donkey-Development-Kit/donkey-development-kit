@@ -1,6 +1,7 @@
 """Governed inbound for ``donkey.serve()`` (BG §2.9.1, #225).
 
-An inbound A2A task binds a run: the caller's correlation ID (or a fresh one),
+An inbound A2A task binds a run: a fresh correlation ID (the caller's only with
+``trust_inbound_correlation``, #1988),
 the configured cost tags on every downstream call, one ``donkey.a2a.task`` span
 parenting the downstream spans, and a downstream refusal surfacing as a typed,
 structured A2A failure. Raw JSON-RPC over ``httpx.ASGITransport`` for the inbound
@@ -139,11 +140,34 @@ def spans(monkeypatch: pytest.MonkeyPatch) -> Any:
     return exporter
 
 
-# --- correlation: adopt the caller's, mint when absent -----------------------
+# --- correlation: untrusted by default, adopted when trusted (#1988) ---------
 
 
-async def test_the_callers_correlation_id_is_adopted() -> None:
+def _trusted(handler: Any, **kwargs: Any) -> Any:
+    return build_app(handler, trust_inbound_correlation=True, **kwargs)
+
+
+async def test_the_callers_correlation_id_is_not_adopted_by_default() -> None:
     task = await _call(build_app(_id_echo()), {"X-Correlation-Id": "caller-run-42"})
+    assert _HEX32.fullmatch(_artifact_text(task))
+
+
+async def test_by_default_the_callers_id_is_recorded_beside_the_minted_one(spans: Any) -> None:
+    task = await _call(build_app(_id_echo()), {"X-Correlation-Id": "caller-run-42"})
+    (task_span,) = [s for s in spans.get_finished_spans() if s.name == "donkey.a2a.task"]
+    assert task_span.attributes["donkey.correlation_id"] == _artifact_text(task)
+    assert task_span.attributes["donkey.correlation_id.source"] == "minted"
+    assert task_span.attributes["donkey.correlation_id.caller"] == "caller-run-42"
+
+
+async def test_no_caller_id_attribute_without_a_valid_offer(spans: Any) -> None:
+    await _call(build_app(_id_echo()), {"X-Correlation-Id": "bad id; x"})
+    (task_span,) = [s for s in spans.get_finished_spans() if s.name == "donkey.a2a.task"]
+    assert "donkey.correlation_id.caller" not in task_span.attributes
+
+
+async def test_the_callers_correlation_id_is_adopted_when_trusted() -> None:
+    task = await _call(_trusted(_id_echo()), {"X-Correlation-Id": "caller-run-42"})
     assert _artifact_text(task) == "caller-run-42"
 
 
@@ -158,7 +182,7 @@ async def test_a_malformed_correlation_id_is_replaced_not_forwarded() -> None:
 
 
 async def test_the_configured_correlation_header_is_the_one_read() -> None:
-    app = build_app(_id_echo(), correlation_header="X-Run-Id")
+    app = _trusted(_id_echo(), correlation_header="X-Run-Id")
     task = await _call(app, {"X-Run-Id": "via-custom-header", "X-Correlation-Id": "ignored"})
     assert _artifact_text(task) == "via-custom-header"
 
@@ -188,12 +212,25 @@ async def test_downstream_calls_send_the_inbound_correlation_id() -> None:
     seen: list[httpx.Request] = []
     donkey = _donkey(seen)
     try:
-        task = await _call(build_app(_calling(donkey)), {"X-Correlation-Id": "caller-run-7"})
+        task = await _call(_trusted(_calling(donkey)), {"X-Correlation-Id": "caller-run-7"})
     finally:
         await donkey.aclose()
     assert _artifact_text(task) == "done"
     (request,) = seen
     assert request.headers["X-Correlation-Id"] == "caller-run-7"
+
+
+async def test_by_default_downstream_calls_never_carry_the_callers_id() -> None:
+    pytest.importorskip("openai")
+    seen: list[httpx.Request] = []
+    donkey = _donkey(seen)
+    try:
+        await _call(build_app(_calling(donkey)), {"X-Correlation-Id": "victim-run-1"})
+    finally:
+        await donkey.aclose()
+    (request,) = seen
+    assert request.headers["X-Correlation-Id"] != "victim-run-1"
+    assert _HEX32.fullmatch(request.headers["X-Correlation-Id"])
 
 
 async def test_downstream_calls_carry_the_configured_cost_tags(spans: Any) -> None:
@@ -236,7 +273,7 @@ async def test_one_task_span_parents_the_downstream_model_span(spans: Any) -> No
     seen: list[httpx.Request] = []
     donkey = _donkey(seen)
     try:
-        await _call(build_app(_calling(donkey)), {"X-Correlation-Id": "caller-run-9"})
+        await _call(_trusted(_calling(donkey)), {"X-Correlation-Id": "caller-run-9"})
     finally:
         await donkey.aclose()
     finished = spans.get_finished_spans()
@@ -251,19 +288,41 @@ async def test_one_task_span_parents_the_downstream_model_span(spans: Any) -> No
     assert chat_span.context.trace_id == task_span.context.trace_id
 
 
-async def test_a_traceparent_from_the_caller_parents_the_task_span(spans: Any) -> None:
+async def test_by_default_a_callers_traceparent_is_a_link_not_the_parent(spans: Any) -> None:
     trace_id = "4bf92f3577b34da6a3ce929d0e0e4736"
     traceparent = f"00-{trace_id}-00f067aa0ba902b7-01"
     await _call(build_app(_id_echo()), {"traceparent": traceparent})
+    (task_span,) = [s for s in spans.get_finished_spans() if s.name == "donkey.a2a.task"]
+    assert format(task_span.context.trace_id, "032x") != trace_id
+    assert task_span.parent is None
+    (link,) = task_span.links
+    assert format(link.context.trace_id, "032x") == trace_id
+    assert format(link.context.span_id, "016x") == "00f067aa0ba902b7"
+
+
+async def test_by_default_no_traceparent_means_no_link(spans: Any) -> None:
+    await _call(build_app(_id_echo()))
+    (task_span,) = [s for s in spans.get_finished_spans() if s.name == "donkey.a2a.task"]
+    assert task_span.parent is None
+    assert tuple(task_span.links) == ()
+
+
+async def test_a_traceparent_from_the_caller_parents_the_task_span_when_trusted(
+    spans: Any,
+) -> None:
+    trace_id = "4bf92f3577b34da6a3ce929d0e0e4736"
+    traceparent = f"00-{trace_id}-00f067aa0ba902b7-01"
+    await _call(_trusted(_id_echo()), {"traceparent": traceparent})
     (task_span,) = [s for s in spans.get_finished_spans() if s.name == "donkey.a2a.task"]
     assert format(task_span.context.trace_id, "032x") == trace_id
     assert task_span.parent is not None
     assert format(task_span.parent.span_id, "016x") == "00f067aa0ba902b7"
     assert task_span.attributes["donkey.correlation_id.source"] == "minted"
+    assert tuple(task_span.links) == ()
 
 
 async def test_telemetry_off_opens_no_task_span(spans: Any) -> None:
-    task = await _call(build_app(_id_echo(), telemetry=False), {"X-Correlation-Id": "r1"})
+    task = await _call(_trusted(_id_echo(), telemetry=False), {"X-Correlation-Id": "r1"})
     assert _artifact_text(task) == "r1"  # the run is still bound
     assert [s.name for s in spans.get_finished_spans()] == []
 
@@ -291,7 +350,7 @@ async def test_a_downstream_refusal_fails_the_task_with_its_typed_name() -> None
     seen: list[httpx.Request] = []
     donkey = _donkey(seen, httpx.Response(403, json=_PII_BODY))
     try:
-        task = await _call(build_app(_calling(donkey)), {"X-Correlation-Id": "caller-run-3"})
+        task = await _call(_trusted(_calling(donkey)), {"X-Correlation-Id": "caller-run-3"})
     finally:
         await donkey.aclose()
     assert task["status"]["state"] == "TASK_STATE_FAILED"
@@ -329,7 +388,7 @@ async def test_the_run_reaches_a_sync_handlers_worker_thread() -> None:
         """Reports the run bound in its worker thread."""
         return current_correlation_id() or "unbound"
 
-    task = await _call(build_app(sync_id), {"X-Correlation-Id": "threaded-run"})
+    task = await _call(_trusted(sync_id), {"X-Correlation-Id": "threaded-run"})
     assert _artifact_text(task) == "threaded-run"
 
 
@@ -339,14 +398,14 @@ async def test_the_run_reaches_a_sync_handlers_worker_thread() -> None:
 async def test_a_supervisors_run_id_reaches_the_sub_agents_downstream_calls() -> None:
     """Supervisor → A2A → sub-agent → model: one correlation ID end to end. The
     supervisor's A2A client is not the governed transport, so it sends the ID via
-    ``correlation_headers()``; the served sub-agent adopts it."""
+    ``correlation_headers()``; the served sub-agent, trusting it, adopts it."""
     pytest.importorskip("openai")
     seen: list[httpx.Request] = []
     sub_agent = _donkey(seen)
     supervisor = Donkey(DonkeyConfig())
     try:
         async with supervisor.run(id="supervisor-run-1"):
-            task = await _call(build_app(_calling(sub_agent)), supervisor.correlation_headers())
+            task = await _call(_trusted(_calling(sub_agent)), supervisor.correlation_headers())
     finally:
         await sub_agent.aclose()
     assert _artifact_text(task) == "done"
@@ -359,8 +418,8 @@ async def test_the_sub_agents_model_span_records_the_adopted_id(spans: Any) -> N
     seen: list[httpx.Request] = []
     donkey = _donkey(seen)
     try:
-        await _call(build_app(_calling(donkey)), {"X-Correlation-Id": "caller-run-11"})
-        await _call(build_app(_calling(donkey)))
+        await _call(_trusted(_calling(donkey)), {"X-Correlation-Id": "caller-run-11"})
+        await _call(_trusted(_calling(donkey)))
     finally:
         await donkey.aclose()
     adopted, minted = (s for s in spans.get_finished_spans() if s.name == "donkey.llm.chat")

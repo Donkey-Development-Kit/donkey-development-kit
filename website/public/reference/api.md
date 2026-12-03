@@ -413,7 +413,7 @@ Guide: [`/simulator/a2a`](https://docs.donkey-kit.dev/simulator/a2a.md)
 donkey.flush_telemetry(timeout_s: float = 2.0) -> bool
 ```
 
-Export the spans DDK's own `TracerProvider` still holds, waiting up to `timeout_s`, before a serverless runtime freezes the process or a script exits.
+Export the spans DDK's own `TracerProvider` still holds, and the log records its `LoggerProvider` holds when `telemetry_logs` is on, waiting up to `timeout_s` for each, before a serverless runtime freezes the process or a script exits.
 
 Guide: [`/telemetry`](https://docs.donkey-kit.dev/telemetry.md)
 

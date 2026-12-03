@@ -17,6 +17,12 @@ add `stream=False` to `OpenAIModel(...)`: Strands streams by default, and a
 Gemini-routed stream has no chunk deltas, so every turn fails (see
 [Streaming chat completions to a Gemini upstream](/reference/unsupported-boundary)).
 
+For a Strands run with no gateway at all, use the
+[support-triage demo](/scenarios/support-triage-strands):
+`python -m examples.strands.main` from the SDK's `python/` directory runs five
+tickets through a `strands.Agent` against the [local simulator](/simulator), and
+the fifth comes back as a typed `PIIDetected`.
+
 <Callout type="info">
   **Why not `donkey.strands.model()`?** Strands opens and closes an OpenAI
   client per request from `client_args`. That closes the shared transport

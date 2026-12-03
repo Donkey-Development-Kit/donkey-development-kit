@@ -113,7 +113,7 @@ async def _client(
         yield c
 
 
-_HEADERS = {"A2A-Version": "1.0"}
+_HEADERS = {"A2A-Version": "1.0", "content-type": "application/json"}
 
 
 async def test_a_card_passes_through_byte_identical_and_stamped() -> None:
@@ -252,10 +252,16 @@ async def test_passing_stream_is_forwarded_without_reframing() -> None:
 async def test_official_sdk_generated_id_receives_http_refusal_without_id_rewrite(
     stream: bool, scenario: str, policy: str, status: int
 ) -> None:
-    """Stock v1 SDK raises at HTTP status, before RPC correlation or SSE decoding."""
+    """Stock v1 SDK raises at HTTP status, before RPC correlation or SSE decoding.
+
+    Through a2a-sdk 1.3 every non-2xx is an ``A2AClientError``. From 1.4 a non-2xx whose
+    body is a JSON-RPC error with a known A2A code raises that mapped A2A error instead;
+    either way it is chained from the ``httpx.HTTPStatusError`` (#1864).
+    """
     sdk = pytest.importorskip("a2a.types")
     from a2a.client.errors import A2AClientError
     from a2a.client.transports.jsonrpc import JsonRpcTransport
+    from a2a.utils.errors import A2AError
     from google.protobuf import json_format
 
     async def agent(scope: Any, receive: Any, send: Any) -> None:
@@ -270,15 +276,17 @@ async def test_official_sdk_generated_id_receives_http_refusal_without_id_rewrit
     ) as client:
         transport = JsonRpcTransport(client, sdk.AgentCard(), "http://agent/")
         request = json_format.ParseDict(_send("block")["params"], sdk.SendMessageRequest())
-        with pytest.raises(A2AClientError, match=f"HTTP Error {status}") as caught:
+        with pytest.raises((A2AClientError, A2AError)) as caught:
             if stream:
                 events = [event async for event in transport.send_message_streaming(request)]
                 pytest.fail(f"Expected an HTTP refusal, got {events}")
             else:
                 await transport.send_message(request)
     cause = caught.value.__cause__
-    assert type(caught.value) is A2AClientError
+    if type(caught.value) is A2AClientError:
+        assert f"HTTP Error {status}" in str(caught.value)
     assert isinstance(cause, httpx.HTTPStatusError)
+    assert cause.response.status_code == status
     response = cause.response
     payload = json.loads(cause.request.content)
     assert str(UUID(payload["id"])) == payload["id"]
@@ -339,7 +347,12 @@ async def test_a_streamed_body_stops_being_read_at_the_cap(
     async def send(message: dict[str, Any]) -> None:
         sent.append(message)
 
-    scope = {"type": "http", "method": "POST", "path": "/", "headers": []}
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/",
+        "headers": [(b"host", b"127.0.0.1"), (b"content-type", b"application/json")],
+    }
     await build_ingress(agent)(scope, receive, send)
     assert reached == []
     assert read == 2
@@ -561,7 +574,7 @@ async def test_legacy_stream_without_scenarios_and_noncalls_preserve_bytes() -> 
             b'{"method":"unknown/method"}',
             b"not json",
         ):
-            response = await c.post("/", content=body)
+            response = await c.post("/", content=body, headers={"content-type": "application/json"})
             assert bodies[-1] == body
             assert response.content == b"agent bytes"
             assert response.headers[SIMULATOR_HEADER] == "true"

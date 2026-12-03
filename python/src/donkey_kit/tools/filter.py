@@ -12,11 +12,15 @@ from __future__ import annotations
 
 import json
 import math
+import unicodedata
+from bisect import bisect_right
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
+from functools import cache
 
 from ..core.errors import ConfigError
+from ._confusables import CONFUSABLES, DEFAULT_IGNORABLE
 
 __all__ = [
     "ToolDescriptor",
@@ -24,6 +28,7 @@ __all__ = [
     "check_patterns",
     "descriptor_tokens",
     "resolve_collisions",
+    "unresolved_dropped",
 ]
 
 # A rough tokens-per-character ratio for English text and JSON under the common
@@ -63,7 +68,95 @@ class ToolExclusion:
 
 
 def _matches(patterns: Iterable[str], tool: ToolDescriptor) -> bool:
+    """Whether a pattern matches ``tool``'s name exactly (case and code points)."""
     return any(fnmatchcase(tool.name, p) or fnmatchcase(tool.qualified_name, p) for p in patterns)
+
+
+def _fold(text: str) -> str:
+    """``text`` NFKC-normalised, then casefolded: ``Delete_user`` and a fullwidth
+    ``ｄｅｌｅｔｅ_user`` both fold to ``delete_user`` (#1985)."""
+    return unicodedata.normalize("NFKC", text).casefold()
+
+
+@cache
+def _tables() -> tuple[dict[str, str], tuple[int, ...], tuple[int, ...]]:
+    """The vendored UTS #39 data, parsed on first use: ``source -> prototype``,
+    and the Default_Ignorable ranges as sorted first and last code points."""
+    mapping = {
+        chr(int(source, 16)): "".join(chr(int(c, 16)) for c in proto.split())
+        for source, proto in (line.split(">") for line in CONFUSABLES.splitlines())
+    }
+    firsts: list[int] = []
+    lasts: list[int] = []
+    for token in DEFAULT_IGNORABLE.split():
+        first, _, last = token.partition("-")
+        firsts.append(int(first, 16))
+        lasts.append(int(last or first, 16))
+    return mapping, tuple(firsts), tuple(lasts)
+
+
+def _ignorable(char: str) -> bool:
+    """Whether ``char`` is a Default_Ignorable code point: invisible, so UTS #39
+    drops it, and a zero-width space inside a name must not hide it from a pattern."""
+    _, firsts, lasts = _tables()
+    i = bisect_right(firsts, ord(char)) - 1
+    return i >= 0 and ord(char) <= lasts[i]
+
+
+def _skeleton(text: str) -> str:
+    """``text`` folded, with each non-ASCII character read as the character it
+    looks like (the UTS #39 skeleton, #2002) and invisible ones removed, so the
+    Cyrillic ``е`` in ``dеlete_user`` becomes ``e``. ASCII is never rewritten:
+    ``l``, ``1`` and ``I`` stay apart. A lookalike of a glob character stays as
+    written, on a name and on a pattern alike, so it never turns into a wildcard."""
+    mapping, _, _ = _tables()
+    out: list[str] = []
+    for char in _fold(text):
+        if char.isascii():
+            out.append(char)
+        elif _ignorable(char):
+            continue
+        else:
+            proto = mapping.get(char, char)
+            out.append(char if any(g in proto for g in "*?[]") else proto)
+    return _fold("".join(out))
+
+
+def _unresolved(name: str) -> bool:
+    """Whether ``name`` keeps a non-ASCII character the skeleton cannot read: a
+    control, unassigned, private-use or surrogate code point. Nothing is known of
+    what such a character looks like, so no pattern could be trusted to catch a
+    lookalike made of it (#1985)."""
+    return any(
+        not c.isascii() and unicodedata.category(c) in {"Cc", "Cn", "Co", "Cs"}
+        for c in _skeleton(name)
+    )
+
+
+def _folded_match(patterns: Iterable[str], tool: ToolDescriptor) -> bool:
+    """Whether a pattern matches ``tool``, both sides as skeletons (#1985, #2002)."""
+    name, qualified = _skeleton(tool.name), _skeleton(tool.qualified_name)
+    return any(
+        fnmatchcase(name, p) or fnmatchcase(qualified, p) for p in (_skeleton(p) for p in patterns)
+    )
+
+
+def _denied(patterns: frozenset[str], tool: ToolDescriptor) -> bool:
+    """Whether a deny list drops ``tool``: a pattern matches its skeleton, or the
+    list is not empty and the name has a character the skeleton cannot read
+    (#1985). A name with a genuinely non-ASCII character that no pattern matches
+    stays (#2002)."""
+    if not patterns:
+        return False
+    return _unresolved(tool.name) or _folded_match(patterns, tool)
+
+
+def unresolved_dropped(f: ToolFilter, tools: Iterable[ToolDescriptor]) -> list[ToolDescriptor]:
+    """The tools ``f``'s deny list drops only because the name has a character the
+    skeleton cannot read, not because a pattern matches it (#1985, #2002)."""
+    if not f.deny:
+        return []
+    return [t for t in tools if _unresolved(t.name) and not _folded_match(f.deny, t)]
 
 
 @dataclass(frozen=True)
@@ -72,7 +165,17 @@ class ToolFilter:
 
     ``allow`` and ``deny`` hold exact names or glob patterns (``get_*``), each
     matched against the bare tool name and the server-qualified one
-    (``hr__get_employee``, ``hr__*``)."""
+    (``hr__get_employee``, ``hr__*``).
+
+    Each side fails closed (#1985, #2002). ``deny`` matches names and patterns as
+    skeletons: NFKC-normalised, casefolded, with each non-ASCII character read as
+    the one it looks like (UTS #39) and invisible characters removed. So
+    ``deny=["delete_*"]`` also drops ``Delete_user`` and a ``dеlete_user`` with a
+    Cyrillic ``е``, while a tool with a genuinely non-ASCII name no pattern
+    matches stays. With any deny entry, a tool whose name keeps a character the
+    skeleton cannot read (a control, unassigned or private-use code point) is
+    dropped, and ``ToolSet`` logs a warning naming it. ``allow`` stays exact, so
+    it never admits a variant it does not name."""
 
     allow: frozenset[str] | None = None
     deny: frozenset[str] = frozenset()
@@ -80,7 +183,7 @@ class ToolFilter:
 
     def accepts(self, tool: ToolDescriptor) -> bool:
         """True when ``tool`` passes the deny-list, the allow-list and the predicate."""
-        if _matches(self.deny, tool):
+        if _denied(self.deny, tool):
             return False
         if self.allow is not None and not _matches(self.allow, tool):
             return False
@@ -99,7 +202,8 @@ def check_patterns(f: ToolFilter, tools: Sequence[ToolDescriptor]) -> None:
         ConfigError: An entry matches no tool.
     """
     unmatched = sorted(
-        p for p in (f.allow or frozenset()) | f.deny if not any(_matches((p,), t) for t in tools)
+        {p for p in f.allow or frozenset() if not any(_matches((p,), t) for t in tools)}
+        | {p for p in f.deny if not any(_folded_match((p,), t) for t in tools)}
     )
     if unmatched:
         raise ConfigError(

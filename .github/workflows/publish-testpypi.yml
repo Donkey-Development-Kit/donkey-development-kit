@@ -98,6 +98,8 @@ jobs:
             exit 1
           fi
           echo "Requires-Dist carries only >= floors."
+      - name: the built wheel has no install-time hooks (#233)
+        run: python scripts/check_wheel_install_hooks.py dist/*.whl --project .
       - name: the built wheel installs and imports in a clean virtualenv (#767)
         run: python scripts/smoke_test_wheel.py dist/*.whl
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -144,6 +146,8 @@ jobs:
     # PR never shows a missing run as green.
     needs: [build, publish-testpypi]
     runs-on: ubuntu-latest
+    # #1980: the dispatch token is an environment secret, so only this job can read it.
+    environment: acceptance
     # The acceptance workflow's own limit is 25 minutes (a cold run of the
     # offline groups takes about 7); the wait below gives up at 26, before
     # this bound, so a slow run still ends in a status.

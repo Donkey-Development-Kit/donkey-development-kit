@@ -38,10 +38,12 @@ command rather than a separate capture manifest. The wheel takes nothing from
 - Response JSON-RPC IDs remain the captured string `"1393"`, even for a different
   incoming ID. The loader does not reserialize bodies or invent a gateway ID
   guarantee. This is fault replay, not a request-correlating protocol emulator.
-- With the stock v1 `a2a-sdk` 1.2.2 JSON-RPC transport, send and stream generate UUID
-  request IDs. The tested client raises `A2AClientError` caused by
-  `httpx.HTTPStatusError` on these HTTP 403/429 responses before parsing the
-  JSON-RPC error or checking response IDs. This establishes HTTP refusal
+- With the stock v1 `a2a-sdk` JSON-RPC transport, send and stream generate UUID
+  request IDs. The tested client (1.2.0 to 1.4.0) raises an error caused by
+  `httpx.HTTPStatusError` on these HTTP 403/429 responses before checking
+  response IDs: `A2AClientError` through 1.3, and from 1.4 the A2A error that
+  the body's JSON-RPC code maps to (`InvalidRequestError` for the 403s; the bare
+  429 stays `A2AClientError`). This establishes HTTP refusal
   handling only, not successful ID correlation, typed DDK refusals in a stock
   client, or compatibility with clients that require matching IDs.
 - `replay_headers` applies its existing semantic allow-list, dropping transport
@@ -57,7 +59,7 @@ service-unavailable, quality and authorization-code) remains test-only.
 Three additional immutable files are packaged: `v03-pii-send.headers.txt`,
 `v03-pii-send.body.json` and `v03-rate-send.headers.txt`. They are byte-identical
 copies of the #1393 test-tree captures, with provenance in the unchanged
-`a2a_policies/README.md` (2026-11-02, instance `21206128`, gateway 1.14.4,
+`a2a_policies/README.md` (2026-11-02, instance `90518709`, gateway 1.14.4,
 PII policy 1.0.2 and token-rate policy 1.0.1). The PII body retains numeric
 response ID `1393` and string diagnostics; the rate response has an empty body.
 No response is translated between protocol versions. The original README's

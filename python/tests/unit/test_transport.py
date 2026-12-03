@@ -86,7 +86,9 @@ async def test_correlation_and_attribution_headers_injected() -> None:
         seen.update(request.headers)
         return httpx.Response(200)
 
-    cfg = DonkeyConfig(application_name="hr-agent", business_group="finance")
+    cfg = DonkeyConfig(
+        llm_proxy_url="https://x/", application_name="hr-agent", business_group="finance"
+    )
     async with _client(handler, cfg) as client:
         # The correlation header name is VERIFIED as of #522, so the warning here
         # comes from the still-UNVERIFIED application/business-group attribution
@@ -298,7 +300,9 @@ def test_sync_correlation_and_attribution_headers_injected() -> None:
         seen.update(request.headers)
         return httpx.Response(200)
 
-    cfg = DonkeyConfig(application_name="hr-agent", business_group="finance")
+    cfg = DonkeyConfig(
+        llm_proxy_url="https://x/", application_name="hr-agent", business_group="finance"
+    )
     # No pytest.warns here: _verify warns once per key per process, so the async
     # case above has already consumed it. That contract is asserted there.
     with _sync_client(handler, cfg) as client:
@@ -2110,7 +2114,9 @@ async def test_default_run_with_cost_tags_emits_no_unverified_warning() -> None:
         return httpx.Response(200)
 
     cfg = DonkeyConfig(
-        cost=CostTags(team="support", project="triage", env="prod"), send_cost_headers=True
+        llm_proxy_url="https://x/",
+        cost=CostTags(team="support", project="triage", env="prod"),
+        send_cost_headers=True,
     )
     with warnings.catch_warnings():
         warnings.simplefilter("error", UnverifiedValueWarning)
@@ -2169,6 +2175,40 @@ async def test_run_scope_cost_override_reflected_in_span(monkeypatch) -> None:
     attrs = dict(span.attributes)
     assert attrs["donkey.cost.team"] == "triage"  # run override
     assert attrs["donkey.cost.project"] == "triage-v2"  # run-added dimension
+
+
+# --- Residency requirement on the span (#239) --------------------------------
+
+
+@pytest.mark.parametrize("residency", ["eu", None])
+async def test_residency_recorded_on_the_async_span(monkeypatch, residency) -> None:
+    # The requirement the config enforced lands as donkey.residency; unset, the
+    # attribute is omitted rather than recorded empty.
+    exporter = _use_tracer(monkeypatch)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={_PROVIDER_HEADER: "openai"}, json=_SUCCESS_BODY)
+
+    cfg = _LLM_CFG.with_overrides(residency=residency, llm_proxy_region=residency)
+    async with DonkeyAsyncClient(cfg, None, transport=httpx.MockTransport(handler)) as client:
+        await client.post("https://proxy/chat", json={"model": "gpt-4o"})
+
+    (span,) = exporter.get_finished_spans()
+    assert dict(span.attributes).get(telemetry.DONKEY_RESIDENCY) == residency
+
+
+def test_residency_recorded_on_the_sync_span(monkeypatch) -> None:
+    exporter = _use_tracer(monkeypatch)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={_PROVIDER_HEADER: "openai"}, json=_SUCCESS_BODY)
+
+    cfg = _LLM_CFG.with_overrides(residency="jp", llm_proxy_region="jp")
+    with _sync_client(handler, cfg) as client:
+        client.post("https://proxy/chat", json={"model": "gpt-4o"})
+
+    (span,) = exporter.get_finished_spans()
+    assert dict(span.attributes)[telemetry.DONKEY_RESIDENCY] == "jp"
 
 
 # --- Content redaction boundary threaded from config (#306, BG §1.6) --------

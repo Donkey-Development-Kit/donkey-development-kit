@@ -56,12 +56,14 @@ does not list which other models are permitted.
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 import typer
 
@@ -191,6 +193,37 @@ def _endpoint_detail(url: str, source: ConfigSource) -> str:
     return f"{host_of(url) or 'no host'} ({source})"
 
 
+def _telemetry_endpoint(signal: str = "TRACES") -> tuple[str, str] | None:
+    """The OTLP endpoint the SDK exports a signal (``TRACES`` or ``LOGS``) to, with the
+    env var it came from.
+
+    Reads the same variables and the same blank-is-unset rule as
+    ``core/telemetry.py`` and ``core/logship.py``, so doctor reports the endpoint the
+    exporter will use.
+    """
+    for name in (f"OTEL_EXPORTER_OTLP_{signal}_ENDPOINT", "OTEL_EXPORTER_OTLP_ENDPOINT"):
+        value = os.environ.get(name, "").strip()
+        if value:
+            return name, value
+    return None
+
+
+def _telemetry_checks(cfg: DonkeyConfig) -> list[DoctorCheck]:
+    """The span endpoint when set, and the log-record endpoint when log export is on
+    (#1945): a second egress destination when it differs."""
+    checks: list[DoctorCheck] = []
+    signals = [("telemetry endpoint", "TRACES")]
+    if cfg.telemetry and cfg.telemetry_logs:
+        signals.append(("telemetry logs endpoint", "LOGS"))
+    for label, signal in signals:
+        found = _telemetry_endpoint(signal)
+        if found is not None:
+            name, url = found
+            detail = f"{host_of(url) or 'no host'} (env {name})"
+            checks.append(DoctorCheck(label, Level.INFO, detail))
+    return checks
+
+
 def _endpoint_checks(cfg: DonkeyConfig) -> list[DoctorCheck]:
     """One line per resolved endpoint: its host and where it came from. The
     probe only exercises the LLM proxy, so a control-plane problem is shown
@@ -218,6 +251,7 @@ def _endpoint_checks(cfg: DonkeyConfig) -> list[DoctorCheck]:
             remediation,
         )
     )
+    checks.extend(_telemetry_checks(cfg))
     if allow_http_enabled():
         checks.append(
             DoctorCheck(
@@ -279,7 +313,8 @@ def _probe_checks(result: ProbeResult) -> list[DoctorCheck]:
     model = DoctorCheck("model", Level.OK, "accepted by the proxy")
 
     if isinstance(err, GatewayUnavailable):
-        where = err.base_url or "the configured URL"
+        # Origin only: ``base_url`` may be set by code outside the transport.
+        where = _origin(err.base_url) or "the configured URL"
         gateway = DoctorCheck("gateway", Level.FAIL, f"unreachable — {where}", err.remediation)
         not_checked = "not checked — gateway unreachable"
         return [
@@ -446,7 +481,12 @@ def _live_probe(cfg: DonkeyConfig, model: str) -> ProbeResult:
     ``openai.APIStatusError``. :func:`_bridge` unwraps or classifies both."""
     from ..donkey import Donkey
 
-    donkey = Donkey(cfg)
+    try:
+        donkey = Donkey(cfg)
+    except (ValueError, UnicodeError):
+        # A host the HTTP stack cannot encode (``idna.IDNAError`` is a
+        # ``UnicodeError``) fails client construction, before any request.
+        return ProbeResult(_unusable_host(cfg), None)
     try:
         client = donkey.openai(sync=True)
         error = _attempt(
@@ -486,7 +526,7 @@ def _bridge(exc: Exception, cfg: DonkeyConfig) -> DonkeyError:
     OpenAI SDK as ``APIConnectionError`` with the typed error on ``__cause__``
     (#813), so the cause chain is checked first. Otherwise: an HTTP error via
     :func:`classify`, a transport error into :class:`GatewayUnavailable`."""
-    from ..core.errors import classify, gateway_unavailable
+    from ..core.errors import classify
 
     cause = exc.__cause__
     while cause is not None:
@@ -497,18 +537,66 @@ def _bridge(exc: Exception, cfg: DonkeyConfig) -> DonkeyError:
     response = getattr(exc, "response", None)
     if response is not None:
         return classify(response)
-    return gateway_unavailable(base_url=cfg.llm_proxy_url, cause=exc)
+    # Origin only, never ``str(exc)`` or the configured URL: either can carry
+    # userinfo or a query secret (the GHSA-38r7 class). The normal transport path
+    # also reports the origin alone (``core/transport/failures.py``).
+    origin = _origin(cfg.llm_proxy_url)
+    where = f" at {origin}" if origin else ""
+    return GatewayUnavailable(
+        f"The gateway could not be reached{where}.", base_url=origin, cause=exc
+    )
+
+
+def _origin(url: str | None) -> str | None:
+    """``scheme://host[:port]`` of ``url``: no userinfo, path or query, so it is
+    safe to print. ``None`` when the URL has no usable host."""
+    if not url:
+        return None
+    try:
+        parts = urlsplit(url)
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        return None
+    if not host:
+        return None
+    shown = f"[{host}]" if ":" in host else host
+    if port is not None:
+        shown = f"{shown}:{port}"
+    return f"{parts.scheme}://{shown}" if parts.scheme else shown
+
+
+def _unusable_host(cfg: DonkeyConfig) -> GatewayUnavailable:
+    """The probe could not even build a client: report only the host problem."""
+    host = host_of(cfg.llm_proxy_url or "")
+    shown = f" {host!r}" if host else ""
+    return GatewayUnavailable(
+        f"The configured gateway host{shown} is not a valid host name.",
+        base_url=_origin(cfg.llm_proxy_url),
+    )
 
 
 def run_diagnostics(
-    model: str, *, path: Path | None = None, probe: Probe | None = None
+    model: str,
+    *,
+    path: Path | None = None,
+    probe: Probe | None = None,
+    offline: bool = False,
 ) -> list[DoctorCheck]:
     """Run every check and return the report lines. ``probe`` defaults to a live
     governed call; tests inject a canned :class:`ProbeResult` to exercise each
-    diagnosis without a gateway. ``path`` replaces the project config file."""
+    diagnosis without a gateway. ``path`` replaces the project config file.
+
+    ``offline`` (#320) makes no outbound call at all: it reports the config and
+    every resolved endpoint with where each came from, and marks the live checks
+    as not run. An enclave operator runs it to see what the SDK will reach."""
     cfg = DonkeyConfig.resolve(path=path)
     config_check, can_probe = _config_check(cfg)
     checks = [config_check, *_endpoint_checks(cfg)]
+    if offline:
+        nc = "not checked — offline mode makes no network call"
+        checks += [DoctorCheck(n, Level.SKIP, nc) for n in ("credentials", "gateway", "model")]
+        checks.append(_budget_check(None))
+        return checks
     if not can_probe:
         nc = "not checked — config check failed"
         checks += [DoctorCheck(n, Level.SKIP, nc) for n in ("credentials", "gateway", "model")]
@@ -545,6 +633,11 @@ def doctor(
         "gpt-4o", "--model", help="model id to test against the proxy allow-list"
     ),
     as_json: bool = typer.Option(False, "--json", help="emit machine-readable JSON"),
+    offline: bool = typer.Option(
+        False,
+        "--offline",
+        help="make no network call: report the config and every resolved endpoint and its origin",
+    ),
 ) -> None:
     """Diagnose governed access: config, credentials, gateway, model, budget.
 
@@ -565,7 +658,7 @@ def doctor(
 
     try:
         config_path = (ctx.obj or {}).get("config")
-        checks = run_diagnostics(model, path=config_path) if config_path else run_diagnostics(model)
+        checks = run_diagnostics(model, path=config_path, offline=offline)
     except ImportError as exc:  # openai (the [llm] extra) not installed
         typer.secho(
             "donkey doctor needs the [llm] extra for the probe client. Install it with:\n"

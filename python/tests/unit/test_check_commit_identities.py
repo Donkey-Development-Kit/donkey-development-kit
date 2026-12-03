@@ -54,6 +54,7 @@ def _record(
         ("Tommaso Bolis", "tbolis@mulesoft.com"),
         ("Amir Khan", "86777111+amirkhan-ak-sf@users.noreply.github.com"),
         ("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com"),
+        ("renovate[bot]", "29139614+renovate[bot]@users.noreply.github.com"),
         ("GitHub", "noreply@github.com"),
         ("Claude Opus 5.5 (1M context)", "noreply@anthropic.com"),
         ("Cursor", "cursoragent@cursor.com"),

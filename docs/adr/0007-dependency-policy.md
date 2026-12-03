@@ -5,7 +5,9 @@
 - **Issue:** #731 (part of #707). The lowest-direct floor job is #769; locking
   PR CI was #948 (see Consequences).
 - **Amended by:** [ADR 0011](0011-nightly-lock-refresh-pr.md) (2026-10-10,
-  #763), a nightly job now opens the lock-refresh PR.
+  #763), a nightly job now opens the lock-refresh PR; and
+  [ADR 0027](0027-dependency-cooldown-and-bot-automerge.md) (2026-12-01, #1902),
+  the refresh waits 7 days before a release can enter the lock.
 
 ## Context
 
@@ -34,9 +36,10 @@ encoded as pins. What the repo does today:
   related (the `[all]` resolution failure in #697 is that kind of break).
 - **Nightly.** `.github/workflows/nightly-matrix.yml` runs at 06:00 UTC: the
   base gates, a `pip install --dry-run ".[all]"` on Python 3.10 to 3.12, and,
-  for the conformance-tested adapters only (`BG §1.8`: LangGraph, and the
-  OpenAI Agents SDK since #223), the signature check, the example smoke and
-  `pytest`, all against the newest releases. The other six framework extras
+  for the conformance-tested adapters only (`BG §1.8`: LangGraph, the
+  OpenAI Agents SDK since #223, Google ADK since #1959, and Strands Agents
+  since #1960), the signature check, the example smoke and `pytest`, all
+  against the newest releases. The other four framework extras
   aren't in it.
 
 ## Decision

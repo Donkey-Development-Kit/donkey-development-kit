@@ -158,7 +158,10 @@ def _bound_snapshots(
         if name not in bound.arguments or bound.arguments[name] is not value:
             raise ConfigError(
                 "tool execution context differs from the framework injection",
-                remediation="Run the approved call with the context supplied by the framework.",
+                remediation=(
+                    "Let the framework pass its own context arguments to the approved call; "
+                    "do not replace or rebuild them between the approval and the run."
+                ),
             )
     supplied = {k: v for k, v in bound.arguments.items() if k not in injected}
     bound.apply_defaults()

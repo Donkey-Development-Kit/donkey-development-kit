@@ -66,11 +66,16 @@ _INIT_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "llm_proxy_client_id",
             "llm_proxy_wallet_client_id",
             "llm_proxy_key_header",
+            "llm_proxy_region",
         ),
     ),
     (
         "Attribution",
         ("application_name", "business_group"),
+    ),
+    (
+        "Residency: a region requirement, checked against region and llm_proxy_region",
+        ("residency",),
     ),
 )
 
@@ -293,11 +298,16 @@ def init(
             err=True,
         )
 
+    note = _files.ensure_local_overlay_ignored(target)
     if as_json:
+        if note:
+            typer.echo(note, err=True)
         typer.echo(json.dumps({"path": str(target), "written": True, "missing": missing}))
         return
 
     typer.secho(f"Wrote {target}.", fg="green")
+    if note:
+        typer.echo(note)
     if missing:
         typer.echo("\nStill missing (set before the SDK can reach the platform):")
         for item in missing:

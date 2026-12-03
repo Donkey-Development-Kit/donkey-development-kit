@@ -1,6 +1,7 @@
 """Strands Agents adapter (BG §1.8).
 
-Supported at connection_kwargs() — not conformance-tested (BG §1.8).
+A deep, conformance-tested adapter (BG §1.8, #1960): ``model()`` builds the
+OpenAIModel, and the shipped example runs the public conformance kit in CI.
 
 ``client_args`` is forwarded to the underlying OpenAI client, so header AND
 transport injection are both available (full injection). Strands builds and
@@ -101,8 +102,9 @@ class StrandsAdapter(Adapter):
     ``OpenAIModel``. ``connection_kwargs()`` returns the same settings for building
     it yourself.
 
-    Supported at ``connection_kwargs()`` only (`BG §1.8`): that accessor is the
-    supported surface, and the factories are conveniences over it.
+    A deep, conformance-tested adapter (`BG §1.8`, #1960): ``model()`` and
+    ``connection_kwargs()`` stay in lockstep, and the shipped example's
+    ``build()`` passes the public conformance kit.
 
     Raises:
         ImportError: ``donkey.strands`` was read without the ``strands`` extra

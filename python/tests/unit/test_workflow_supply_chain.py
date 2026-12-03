@@ -5,13 +5,14 @@ compromised or re-tagged action would run with whatever the job holds: the PyPI
 publishing identity in the publish jobs, Pages write in the docs deploy. These
 checks keep the hardening from eroding one workflow edit at a time:
 
-- every ``uses:`` is a full commit SHA with a ``# vX.Y.Z`` comment (Dependabot
-  moves both);
+- every ``uses:`` is a full commit SHA with a ``# vX.Y.Z`` comment (Renovate
+  moves both, #1903);
 - no checkout leaves the job token in ``.git/config``;
 - ``id-token: write`` and ``pages: write`` are granted per job, only to the
   jobs that publish;
-- Dependabot, CODEOWNERS and the binary-image attributes exist and cover what
-  the issue asked for.
+- CODEOWNERS and the binary-image attributes exist and cover what the issue
+  asked for. The update bots' config (Renovate, and Dependabot's security
+  routing) is held to the policy by tests/unit/test_renovate_config.py.
 
 ``workflow-lint`` in ci.yml runs actionlint and zizmor over the same files; this
 suite is the offline, framework-free half that the base-only job also runs.
@@ -120,28 +121,6 @@ def test_docs_build_job_cannot_publish() -> None:
     assert jobs["deploy"]["permissions"]["id-token"] == "write"
 
 
-def test_dependabot_covers_actions_npm_and_pip() -> None:
-    config = _load(_GITHUB / "dependabot.yml")
-    updates = {
-        (u["package-ecosystem"], u.get("directory") or tuple(u["directories"])): u
-        for u in config["updates"]
-    }
-    assert set(updates) == {
-        ("github-actions", ("/", "/action")),  # the workflows and the action (#219)
-        ("npm", "/website"),
-        ("pip", "/python"),
-    }
-    for (ecosystem, _), update in updates.items():
-        assert update["target-branch"] == "develop", ecosystem
-        assert update["schedule"]["interval"] == "weekly", ecosystem
-    for key in (("github-actions", ("/", "/action")), ("npm", "/website")):
-        assert updates[key].get("groups"), f"{key[0]} updates are not grouped"
-    # python/pyproject.toml holds floors, never ceilings (§8.4): a scheduled bump
-    # there would raise a floor. Version updates belong to the dev/release lock
-    # (#763), so pointed at /python they stay off.
-    assert updates[("pip", "/python")]["open-pull-requests-limit"] == 0
-
-
 def _codeowner_rules() -> dict[str, list[str]]:
     rules: dict[str, list[str]] = {}
     for line in (_GITHUB / "CODEOWNERS").read_text(encoding="utf-8").splitlines():
@@ -174,3 +153,32 @@ def test_images_are_marked_binary() -> None:
     }
     for ext in ("png", "jpg", "jpeg", "gif", "ico", "webp"):
         assert (f"*.{ext}", "binary") in rules, f"*.{ext} is not marked binary"
+
+
+_PRE_COMMIT = _REPO / ".pre-commit-config.yaml"
+_FROZEN_REV = re.compile(r"^\s+rev:\s+[0-9a-f]{40}\s+#\s+frozen:\s+v\d+(?:\.\d+)+\s*$")
+#: Hook repos still on a tag. The lock refresh rewrites ruff-pre-commit's rev
+#: from the lint lock (compile_constraints.sync_pre_commit_pins), which has no
+#: SHA to write (#1980). Remove it here once the sync resolves one.
+_TAG_REV_REPOS = {"https://github.com/astral-sh/ruff-pre-commit"}
+
+
+def test_pre_commit_hook_repos_are_pinned_to_a_sha_with_a_frozen_comment() -> None:
+    # A hook runs on every maintainer's machine at commit time, so a moved tag
+    # would run unreviewed code there (#1980).
+    if not _PRE_COMMIT.is_file():
+        pytest.skip("not a repo checkout (no .pre-commit-config.yaml)")
+    lines = _PRE_COMMIT.read_text(encoding="utf-8").splitlines()
+    repos = yaml.safe_load("\n".join(lines))["repos"]
+    remote = [r["repo"] for r in repos if r["repo"] not in {"local", "meta"}]
+    assert remote, "no remote hook repos found"
+    bad = []
+    for index, line in enumerate(lines):
+        match = re.match(r"^\s*- repo:\s*(\S+)\s*$", line)
+        if not match or match[1] in {"local", "meta"} or match[1] in _TAG_REV_REPOS:
+            continue
+        rev = lines[index + 1]
+        if not _FROZEN_REV.match(rev):
+            bad.append(f"{match[1]}: {rev.strip()}")
+    assert not bad, "rev: not pinned as <40-hex sha>  # frozen: vX.Y.Z:\n" + "\n".join(bad)
+    assert _TAG_REV_REPOS <= set(remote), "a tag exception names a repo that is gone"

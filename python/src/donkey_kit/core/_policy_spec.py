@@ -219,9 +219,9 @@ def validated(match: object, raises: object) -> PolicyRegistration:
             raise ValueError("JSON-RPC registrations require policy = '<slug>' on the class.")
     if _provider_values_only(spec):
         raise ValueError(
-            "This spec is discriminated only by upstream provider error values "
-            "captured in docs/verified-apis.md §4, so it would turn real provider "
-            "mistakes into policy refusals. Match on a value your policy sets."
+            "This spec is discriminated only by upstream provider error values, so it "
+            "would turn real provider mistakes into policy refusals. Match on a value "
+            "your policy sets."
         )
     _unshadowed(spec)
     policy = _slug(kind, error_type, error_code)
@@ -320,7 +320,7 @@ def _registrable(raises: object) -> type[PolicyViolation]:
     if not isinstance(remediation, str) or not remediation.strip():
         raise TypeError(
             f"{raises.__name__} must define its own non-empty remediation naming "
-            "the caller's next step (BG §1.2); the PolicyViolation default does not count."
+            "the caller's next step; the PolicyViolation default does not count."
         )
     return raises
 

@@ -74,6 +74,7 @@ from .headers import (
     strip_credential_headers,
 )
 from .sync_client import DonkeyClient, build_sync_http_client
+from .unchecked_origin import strip_unchecked_origin_headers
 from .views import DonkeyAsyncClientView, DonkeyClientView
 
 __all__ = [
@@ -99,5 +100,6 @@ __all__ = [
     "proxy_api_key",
     "proxy_auth_headers",
     "strip_credential_headers",
+    "strip_unchecked_origin_headers",
     "sync_token_auth_error",
 ]

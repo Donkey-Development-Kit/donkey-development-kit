@@ -27,7 +27,7 @@ ORG = "00000000-0000-4000-8000-4256cc8e6f68"
 ENV = "00000000-0000-4000-8000-5c4fd1a49fc3"
 GATEWAY = "00000000-0000-4000-8000-d4b0d8dad526"
 REF = f"{ORG}/ddk-demo-sku-lookup/1.1.0"
-RESOLVED, GOVERNED, UNGOVERNED = 21260926, 21261048, 21261049
+RESOLVED, GOVERNED, UNGOVERNED = 90361552, 90961852, 90595494
 _CFG = DonkeyConfig(client_id="client", client_secret="secret", org_id=ORG)
 _APIM = f"/apimanager/api/v1/organizations/{ORG}/environments/{ENV}"
 _ENVIRONMENTS = f"/accounts/api/organizations/{ORG}/environments"

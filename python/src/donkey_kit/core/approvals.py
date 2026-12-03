@@ -38,6 +38,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any, Literal, TypeAlias, TypeVar
 
+from . import identity, logship
 from .approval_types import (
     Approval,
     ApprovalError,
@@ -392,19 +393,17 @@ def _native_requester(approved: Approval) -> Requester:
 def record_pending(approval: Approval) -> None:
     """Record ``approval`` as a call a framework paused, where it was requested:
     a pending span event and the requester the approved call runs as (#1416).
-    The latest 1024 are kept by framework id (ADR 0018). Call only at the initial
-    pause, never during inspection; repeated registration preserves the origin."""
+    The latest 1024 are kept by framework id, from the initial pause (ADR 0018).
+    Raises ``AuthError`` if a different requester holds the id (ADR 0038)."""
+    entry = (capture_requester(), replace(approval, native=None))
     with _LOCK:
-        if approval.id in _NATIVE_REQUESTERS:
-            return
-        _NATIVE_REQUESTERS[approval.id] = (
-            capture_requester(),
-            replace(approval, native=None),
-        )
-        _NATIVE_REQUESTERS.move_to_end(approval.id)
+        recorded = _NATIVE_REQUESTERS.setdefault(approval.id, entry)
         while len(_NATIVE_REQUESTERS) > _NATIVE_KEPT:
             _NATIVE_REQUESTERS.popitem(last=False)
-    _record_pending(approval)
+    if recorded is entry:
+        _record_pending(approval)
+    else:  # the same requester keeps the origin (ADR 0026); another is refused
+        identity.check_same(recorded[0], entry[0], _what(approval), approval.correlation_id)
 
 
 def native_approval(
@@ -439,6 +438,8 @@ def record_decision(approval: Approval, *, approved: bool, by: str) -> None:
     if approved:
         _record(approval, _EVENT_APPROVED, {"donkey.approval.approved_by": by})
     else:
+        with _LOCK:  # a rejected call never runs: release its requester (ADR 0038)
+            _NATIVE_REQUESTERS.pop(approval.id, None)
         _record(approval, _EVENT_REJECTED, {"donkey.approval.rejected_by": by})
     verdict = "approved" if approved else "rejected"
     _log.info("approval %s for tool %s: %s by %s", approval.id, approval.tool, verdict, by)
@@ -479,13 +480,9 @@ def _resume(pending: _Pending) -> object:
 
 
 def _record(approval: Approval, event: str, extra: Mapping[str, Any]) -> None:
-    """One short ``donkey.tool.approval`` span, a child of whatever span is
-    current, carrying ``event``. A no-op without OpenTelemetry or a provider."""
+    """A short ``donkey.tool.approval`` span (child of the current one) and log record (#1945)."""
     from .telemetry import DONKEY_CORRELATION_ID, _tracer
 
-    tracer = _tracer()
-    if tracer is None:
-        return
     attributes: dict[str, Any] = {
         "gen_ai.tool.name": approval.tool,
         "donkey.approval.id": approval.id,
@@ -493,6 +490,9 @@ def _record(approval: Approval, event: str, extra: Mapping[str, Any]) -> None:
     }
     if approval.risk is not None:
         attributes["donkey.approval.risk"] = approval.risk
+    logship.emit_approval(event, {**attributes, **extra})
+    if (tracer := _tracer()) is None:
+        return
     span = tracer.start_span(_SPAN, attributes=attributes)
     try:
         span.add_event(event, attributes={**attributes, **extra})

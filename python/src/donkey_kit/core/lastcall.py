@@ -179,8 +179,8 @@ REQUEST_ID_HEADERS: tuple[str, ...] = (
 # open to ``None`` on an absent/garbage value (verification discipline).
 _CACHE_STATUSES = frozenset({"hit", "miss", "bypass", "no-store"})
 
-# ``api-instance-21133858.00000000-0000-4000-8000-9be3001e93bf.svc`` → instance
-# ``21133858`` + environment ``00000000-…`` (a UUID; it carries dashes but no
+# ``api-instance-90648222.00000000-0000-4000-8000-9be3001e93bf.svc`` → instance
+# ``90648222`` + environment ``00000000-…`` (a UUID; it carries dashes but no
 # dots, so a plain three-way split on ``.`` is unambiguous). An unrecognised
 # shape matches nothing and yields ``(None, None)`` — never a guess (verification discipline).
 _DECORATOR_RE = re.compile(r"^api-instance-(?P<instance>[^.]+)\.(?P<env>[^.]+)\.svc$")

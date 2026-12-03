@@ -143,6 +143,11 @@ issue's milestone, else the open milestone titled for the new version, else it
 asks), and sets that milestone on the issue too if the issue has none. A tag whose version disagrees with `__version__` at that commit
 fails the publish before any upload (see [Release gates](#release-gates)).
 
+A bump to a new **minor** line also updates the supported row in
+[`SECURITY.md`](../SECURITY.md#supported-versions) (`0.3.x` becomes `0.4.x`) in the
+same PR. Only the latest minor line gets fixes, and that table is where users
+check it.
+
 ## How a release reaches PyPI
 
 Publishing uses **PyPI Trusted Publishing (OpenID Connect)** on both indexes —
@@ -386,8 +391,15 @@ flowchart TD
 
 ## The public API surface semver governs
 
-The package follows semantic versioning (PEP 440 spelling). The versioned public
-contract — the surface a **major** bump is reserved for breaking — is:
+The package follows semantic versioning (PEP 440 spelling). The stable tier of
+the public API is the contract, and the full tier list is in
+[`api-stability.md`](api-stability.md). In short, a stable name changes only in a
+minor release, after one earlier minor release shipped it as a shim that emits a
+`DeprecationWarning` ([ADR 0006](adr/0006-api-tiers-and-deprecation.md)). A patch
+release never breaks a stable name. From `1.0`, a break waits for a major
+release.
+
+The stable tier includes:
 
 - The **exception taxonomy**: `DonkeyError` and its subclasses (`PolicyViolation`
   and descendants, `AuthError`, `TokenBudgetExceeded`, `UpstreamModelError`,
@@ -398,11 +410,18 @@ contract — the surface a **major** bump is reserved for breaking — is:
   `GEN_AI_SEMCONV_VERSION`; changing that pin is a deliberate, called-out change,
   not a transitive-dependency surprise).
 - The public objects reachable from `donkey_kit` top level (`Donkey`,
-  `DonkeyConfig`, the `donkey.*` accessors) and each adapter's
-  `connection_kwargs()` shape.
+  `DonkeyConfig`, the `donkey.*` accessors) and each adapter's module-level
+  `__all__`.
+- The **`donkey` CLI commands and flags**, the **`simulate()` and `donkey mock`**
+  simulator entry points, the **conformance pytest options**, and the
+  **`KNOWN_LIMITATIONS` schema**.
 
-Internal modules (`core/_verify.py`, transport internals, the simulator, the
-conformance harness) are **not** part of the contract.
+The shape of each adapter's `connection_kwargs()` dict is **provisional**: it may
+change in a minor release with a migration note. So are `donkey_kit.core.*` and
+the module surface of `donkey_kit.simulator` and `donkey_kit.conformance`.
+
+Internal names (any name that starts with `_`) and modules that are not listed
+above are **not** part of the contract.
 
 There is intentionally **no `CHANGELOG.md`**. The **GitHub Release is the
 changelog** (`[project.urls].Changelog` points at the Releases feed); release
@@ -415,6 +434,23 @@ Every Release body has a `## Breaking changes` section, even when there are
 none: it lists each break with its migration, or says `None.`. It is the first
 thing users scan for during the alpha, so it never collapses into a sentence in
 the lead.
+
+Every non-pre-release Release body also has a `## Performance` section (#234): the
+table of what the SDK adds to a governed call, so the overhead is a documented
+number per release. The `benchmark` job in `ci.yml` measures it on every run
+against the local simulator, and on `main` pushes uploads the result as the
+`benchmark-result` artifact (kept 90 days). Render the one from the CI run at the
+release commit:
+
+```bash
+gh run list --workflow ci.yml --branch main --commit <release-sha> --json databaseId
+gh run download <run-id> -n benchmark-result -D /tmp/benchmark
+python python/scripts/render_benchmark_results.py /tmp/benchmark/benchmark-result.json
+```
+
+Paste the table under `## Performance`. A release is never held for the numbers
+alone: the job already failed the build if any figure passed its fixed budget, so
+the table reports a pass. The budgets are in `python/tests/benchmark/`.
 
 `gh release create --generate-notes` groups the raw PR list by label, using
 `.github/release.yml` (Breaking changes, Features, Fixes, Docs, Maintenance,

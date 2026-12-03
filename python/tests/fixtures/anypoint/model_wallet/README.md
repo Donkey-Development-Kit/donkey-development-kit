@@ -3,7 +3,7 @@
 Captured **2026-09-21** from a real deployed, **wallet-enabled** Agent Network
 LLM proxy in the DDK sandbox org `00000000-0000-4000-8000-4256cc8e6f68`, env
 **Sandbox** (`00000000-0000-4000-8000-5c4fd1a49fc3`). Proxy asset
-`ddk-model-wallet` v1.0, API Manager instance **`21186246`**, deployed to the
+`ddk-model-wallet` v1.0, API Manager instance **`90729692`**, deployed to the
 `shared-omni-gateway` Flex Gateway (v1.13.5), upstream `https://api.openai.com/v1/`,
 routing to `openai:gpt-5-mini`.
 
@@ -55,7 +55,7 @@ live confirmation of the model-wallet rows in `docs/verified-apis.md` §2/§3
   Note `server: Anypoint Flex Gateway`, **`x-model-wallet-selected`**, the
   `x-llm-proxy-*` governance headers (routing-type/provider/model + the
   `…-cost-per-1m` pair + `…-request-success`), `x-envoy-decorator-operation`
-  (`api-instance-21186246.<envId>.svc`), `x-correlation-id`, and passed-through
+  (`api-instance-90729692.<envId>.svc`), `x-correlation-id`, and passed-through
   OpenAI `x-ratelimit-*` / `x-request-id`.
 - `reject.jwt-missing.{body.json,headers.txt}` — HTTP **400** when no
   `Authorization: Bearer` header is present. Anypoint policy envelope
@@ -82,7 +82,7 @@ matrix; not re-captured here.)
 ## Wallet spend state and exhaustion — LIVE capture 2026-09-30 (#301)
 
 Captured from the **recreated** proxy (same base path, API Manager instance
-**`21189395`**, now two routes: `openai:gpt-5-mini` + `gemini:gemini-2.5-flash`)
+**`90442484`**, now two routes: `openai:gpt-5-mini` + `gemini:gemini-2.5-flash`)
 with the wallet at 2000 tokens/day on `openai:gpt-5-mini`. The same caller
 (`ddk-model-wallet-client` / `ddk-test-user`, realm `ddk`) sent consecutive
 `openai/gpt-5-mini` completions, each with a freshly minted JWT, until the wallet
@@ -118,7 +118,7 @@ same predicates (`group=ddk`, `client_id=ddk-model-wallet-client`) and one
 budget line, `{resource: cost, provider: openai, modelId: openai:gpt-5-mini,
 value: 0.001, timeWindow: day}`. The same caller sent the #301 request with
 `X-Client-Id: ddk-verify-704-spend` until the wallet refused, on instance
-`21189395`, and the wallet was deleted right after (`DELETE …/model-wallet/<id>`).
+`90442484`, and the wallet was deleted right after (`DELETE …/model-wallet/<id>`).
 
 - `wallet.create.spend-resource.400.json` — the first attempt, with
   `resource: spend`: a `400` naming `cost` and `tokens` as the accepted values.

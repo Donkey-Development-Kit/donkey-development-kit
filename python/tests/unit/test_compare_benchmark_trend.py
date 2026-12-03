@@ -126,3 +126,35 @@ def test_token_is_not_forwarded_on_the_artifact_redirect(monkeypatch: pytest.Mon
     )
     assert redirected is not None
     assert redirected.get_header("Authorization") is None
+
+
+def _doc(**values: float) -> dict[str, Any]:
+    return {"results": [_record(value, name=name) for name, value in values.items()]}
+
+
+def test_compare_all_fails_when_any_record_regresses() -> None:
+    previous = _doc(span=18.0, classify=10.0, transport=90.0)
+    current = _doc(span=19.0, classify=25.0, transport=95.0)
+    code, annotations = trend.compare_all(current, previous, 2.0)
+    assert code == 1
+    assert [a.split("::")[1] for a in annotations] == ["notice", "error", "notice"]
+
+
+def test_compare_all_treats_a_new_record_as_a_baseline() -> None:
+    code, annotations = trend.compare_all(_doc(span=18.0, transport=90.0), _doc(span=18.0), 2.0)
+    assert code == 0
+    assert "baseline transport=90.00" in annotations[1]
+
+
+def test_compare_all_reads_a_pre_234_single_record_file() -> None:
+    previous = _record(18.0, name="span")  # the bare shape older main runs uploaded
+    code, annotations = trend.compare_all(_doc(span=60.0, classify=10.0), previous, 2.0)
+    assert code == 1
+    assert annotations[0].startswith("::error::")
+    assert annotations[1].startswith("::notice::no earlier main result; baseline classify")
+
+
+def test_compare_all_with_no_earlier_run_and_with_no_records() -> None:
+    assert trend.compare_all(_doc(span=18.0), None, 2.0)[0] == 0
+    code, annotations = trend.compare_all({"results": []}, _doc(span=18.0), 2.0)
+    assert code == 0 and annotations[0].startswith("::warning::")

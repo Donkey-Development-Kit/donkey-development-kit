@@ -85,16 +85,19 @@ A request to any other origin is still sent, but without credentials: the SDK
 adds none and removes the credential headers the framework set
 (`Authorization`, `x-api-key`, `client_id`, `client_secret`, `X-Client-Id` and
 the other names in [What printed output hides](/reference/configuration#what-printed-output-hides)).
-The correlation, attribution and other headers in the next table still go.
-This covers:
+It also sends none of the attribution, cost or cache headers in the next table,
+and removes them if the framework set them, including a renamed cost header.
+Only the correlation and per-call IDs still go. This covers:
 
 - a URL changed outside the factories, for example
   `ChatOpenAI(**{**kwargs, "base_url": other})`;
 - every redirect hop. The SDK's clients don't follow redirects; if your code
-  asks for it on a request, a hop to another origin carries no credentials.
+  asks for it on a request, a hop to another origin carries no credentials and
+  no attribution, cost or cache headers.
 
 CrewAI builds its own HTTP client, so its `connection_kwargs()` includes an
-`interceptor` that removes the credential headers the same way.
+`interceptor` that removes the credential headers the same way, along with the
+attribution, cost and cache headers from CrewAI's header snapshot.
 
 ### Which features use the control plane
 
@@ -103,21 +106,20 @@ CrewAI builds its own HTTP client, so its `connection_kwargs()` includes an
 | Model calls: `donkey.llm`, `donkey.openai()`, every adapter | None | Available |
 | `donkey doctor` | None. It checks the control-plane settings without sending, and makes one model call to the LLM proxy. | Available |
 | `donkey init`, `donkey mock`, `donkey test`, `donkey.simulate()` | None | Available |
-| Registry search: `donkey.registry.search()` | Token request, then Exchange Graph API reads | Available. Its `domain`, `environment` and `governed` filters raise `NotImplementedError` before sending. See [Registry search](/registry/discovery/mcp#registry-search). |
+| Registry search: `donkey.registry.search()` | Token request, then Exchange Graph API reads | Available. Its `domain`, `environment` and `governed` filters raise `NotImplementedError` before sending; `environment` and `governed` are declined (#1961), so use `donkey.tools.discover()` for governed state. See [Registry search](/registry/discovery/mcp#registry-search). |
 | Registry: `resolve_mcp()` | Token request, then Access Management, API Manager and Omni Gateway Manager reads | Available. See [Resolving an MCP server](/registry/discovery/mcp#resolving-an-mcp-server). |
 | Registry: `explain()` | Token request, then Access Management, API Manager, Exchange and API Governance reads, only those the criteria need | Available. See [`explain()`](/registry/discovery/mcp#explain--why-a-tool-was-included-or-excluded). |
 | Registry: `resolve_agent()` | Token request, then the `resolve_mcp()` reads, for the agent's A2A instance | Available. See [Resolving an A2A agent](/registry/discovery/a2a). |
 | Outbound A2A: `donkey.a2a.send()` / `stream()` | Token request, then `explain()` and `resolve_agent()` reads; card GET and JSON-RPC use consumer auth, not the connected app | <Badge tone="neutral" ledger="§8.5 `a2a.client.transports.jsonrpc.JsonRpcTransport">Offline-verified</Badge>; provisional. Successful gateway send and SSE are NOT live verified by this implementation yet. See [Outbound A2A](/a2a/call). |
-| Registry: `donkey.registry.warm()` | Token request, then Exchange and API Manager reads | <Badge tone="roadmap">Roadmap</Badge>: raises `NotImplementedError` before sending |
+| Registry: `ExchangeRegistry.warm()` | None | Declined (#1961): raises `NotImplementedError` before sending. Use `donkey.tools.warm()`. |
 | Tool discovery: `donkey.tools.discover()` | Token request, then the `search()`, `explain()` and `resolve_mcp()` reads | Available. Its `domain` filter raises `NotImplementedError` before sending; `locked=True` reads `donkey.lock` first and raises `ConfigError` if it is unreadable. `donkey.tools.warm()` does the same reads ahead of time. See [Discovery](/registry/discovery/mcp). |
 | Tool pinning: `donkey.tools.lock()` | Token request, the discovery reads, then one `tools/list` per server | Provisional: writes `donkey.lock`. See [Pinning & lockfile](/registry/lockfile). |
 | Publication: `Publication.verify()` | Token request, then the Exchange version read and its `mcp-metadata` or card download, the `explain()` and `resolve_mcp()` or `resolve_agent()` reads, and the server's `tools/list` or the agent's card through the gateway | Available for MCP servers and agents; `API` raises `NotImplementedError` before sending. See [Verifying at runtime](/registry/publish/publication#verifying-at-runtime-verify). |
-| Publication: `Publication.preview()` | Token request, then platform calls | <Badge tone="roadmap">Roadmap</Badge>: raises `NotImplementedError` before sending |
+| Publication: `Publication.preview()`, `export()`, `publish_if_changed()` | None | Declined (#1963): raise `NotImplementedError` before sending. Use `donkey publish`. |
 | `donkey publish` (without `--dry-run`) | Token request, then Exchange reads and publishes | Available for MCP servers and agents. See [Publishing MCP servers](/registry/publish#publishing-mcp-servers) and [Publishing agents](/registry/publish#publishing-agents). |
 | `donkey expose` (without `--dry-run`) | Token request, then the `donkey publish` calls, then Access Management, Omni Gateway Manager and API Manager reads and writes, and the proxy deployment | Available for MCP servers and agents. See [`donkey expose`](/cli/ship#donkey-expose). |
 | `donkey preflight`, `donkey expose --dry-run` | Token request, then the same reads, and no writes | Available |
 | `donkey verify` | Token request, then the `Publication.verify()` reads for each MCP server and `a2a_v1` agent | Available for MCP servers and `a2a_v1` agents; other agents are skipped. See [`donkey verify`](/cli/ship#donkey-verify). |
-| Hidden command `donkey status` | Token request, then platform calls | <Badge tone="roadmap">Roadmap</Badge>: exits with "blocked on verification" before sending |
 | Your own code calling `AnypointConnectedApp.token()` | Token request | Available |
 
 So in this release the SDK sends the `ANYPOINT_*` credentials only for the
@@ -139,9 +141,10 @@ trace context are propagated. `max_retries` and
 `retry_model_calls_on_gateway_errors` never enable A2A replay or 401 refresh.
 
 The correlation and per-call IDs go on every request the SDK's HTTP clients
-send, on both planes. The other headers go only on model requests to the LLM
-proxy: the connected-app token request and the registry and tool requests
-never carry them.
+send, on both planes, and to any origin. The other headers go only on model
+requests to the LLM proxy's origin, or a URL you passed to a factory: the
+connected-app token request, the registry and tool requests, and a request or
+redirect hop to any other origin never carry them.
 
 | Header (default name) | Value | When | Sent to |
 |---|---|---|---|
@@ -156,6 +159,52 @@ CrewAI, which gets only a header snapshot, sends the auth headers, the
 attribution headers and, with `send_cost_headers`, the configured cost tags. It
 doesn't send per-run values, a per-request business group or cache controls: it
 always sends the configured `business_group`.
+
+## Residency requirement
+
+Set `residency` to the one region your deployment must stay in, and the SDK
+refuses a configuration whose endpoints point somewhere else. It never
+switches to another region on its own: a mismatch raises `ConfigError`
+before any request is sent.
+
+| Env var | `DonkeyConfig` field | Meaning |
+|---|---|---|
+| `DONKEY_RESIDENCY` | `residency` | The required region: `us`, `eu`, `ca` or `jp`. Unset (the default) means no requirement and no check. |
+| `DONKEY_LLM_PROXY_REGION` | `llm_proxy_region` | The region your LLM proxy runs in, as you declare it. Required for model calls while `residency` is set. |
+
+Each capability is checked before the SDK uses it, by the same validation
+that reports missing fields:
+
+- **Control plane.** With no `base_url`, `region` must equal `residency`. With
+  a `base_url`, its host must be that region's control-plane host (for `eu`,
+  `eu1.anypoint.mulesoft.com`), and `region` is ignored, as it is for the
+  requests themselves.
+- **LLM proxy.** `llm_proxy_region` must be set and equal `residency`. The SDK
+  can't read a gateway's region from its URL, so it checks your declaration
+  instead. That catches a configuration copied between environments without
+  being updated. It doesn't tell you where the gateway runs.
+
+The two are independent, like their credentials: a model call checks only the
+LLM proxy, and a registry call only the control plane.
+
+```python
+cfg = DonkeyConfig.resolve(residency="eu", region="eu", llm_proxy_region="us")
+cfg.validated(need="llm")
+# ConfigError: Residency requirement not met for 'llm': residency is 'eu' (set in code),
+# but llm_proxy_region is 'us' (set in code).
+```
+
+`donkey doctor` runs the same check and shows a mismatch on its `config`
+line. While `residency` is set, every model-call span carries it as
+`donkey.residency` (see [OpenTelemetry spans](/telemetry)).
+
+<Callout type="warning">
+  **This checks configuration. It doesn't guarantee where your data goes.**
+  The model provider the gateway routes to, your OTLP collector, A2A peers and
+  MCP servers are outside the check, and so is where the gateway stores logs
+  and analytics. Get those from the owners of each system. See
+  [Retention and residency](/audit-evidence#retention-and-residency).
+</Callout>
 
 ## Next steps
 

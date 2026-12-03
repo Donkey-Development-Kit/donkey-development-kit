@@ -117,7 +117,8 @@ A `base_url` / `api_base` passed to `llm()` must pass the
 - **No run correlation ID.** CrewAI sends requests through its native OpenAI
   provider's own HTTP client rather than the SDK's shared one, so the
   correlation ID bound by `donkey.run()` doesn't reach the request. The auth
-  and attribution headers are still sent on every request. CrewAI has no
+  and attribution headers are still sent on every request to the gateway; the
+  interceptor removes them from requests to any other origin. CrewAI has no
   supported way to hand its provider an HTTP client: one setting feeds both its
   sync and async clients, and its `interceptor` hook can edit a request but not
   send it somewhere else. The conformance suite checks this as a documented

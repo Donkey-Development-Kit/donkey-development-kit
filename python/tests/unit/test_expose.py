@@ -424,6 +424,52 @@ async def test_an_instance_list_that_never_reaches_its_total_fails_rather_than_g
     assert f"POST {APIM}/apis" not in anypoint.writes()
 
 
+async def test_an_instance_list_whose_total_keeps_rising_fails_instead_of_looping(
+    build: Build, anypoint: FakeAnypoint, http: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A server that raises ``total`` as fast as it is paged is refused (#2001)."""
+    pages = 0
+
+    def endless(request: httpx.Request, *_: Any) -> httpx.Response:
+        nonlocal pages
+        pages += 1
+        row = {"groupId": ORG, "assetId": f"a{pages}", "apis": []}
+        return httpx.Response(200, json={"total": pages + 1, "assets": [row]})
+
+    monkeypatch.setattr(anypoint, "_list", endless)
+
+    report = await _run(build(), http)
+
+    assert report.steps[3].status == "failed"
+    assert "reported 3 assets after reporting 2" in report.steps[3].detail
+    assert pages == 2
+    assert f"POST {APIM}/apis" not in anypoint.writes()
+
+
+async def test_an_instance_list_that_never_ends_stops_at_the_page_cap(
+    build: Build, anypoint: FakeAnypoint, http: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A server with a fixed ``total`` it never reaches is refused at the cap (#2001)."""
+    monkeypatch.setattr(expose_module, "_LIST_PAGES_MAX", 5)
+    pages = 0
+
+    def endless(request: httpx.Request, *_: Any) -> httpx.Response:
+        nonlocal pages
+        pages += 1
+        # One asset per page, against a total no run of 5 pages can reach.
+        row = {"groupId": ORG, "assetId": f"a{pages}", "apis": []}
+        return httpx.Response(200, json={"total": 10_000, "assets": [row]})
+
+    monkeypatch.setattr(anypoint, "_list", endless)
+
+    report = await _run(build(), http)
+
+    assert report.steps[3].status == "failed"
+    assert "more than 5 pages" in report.steps[3].detail
+    assert pages == 5
+    assert f"POST {APIM}/apis" not in anypoint.writes()
+
+
 async def test_the_instance_on_a_later_page_is_found_and_reused(
     build: Build, anypoint: FakeAnypoint, http: httpx.AsyncClient
 ) -> None:

@@ -83,8 +83,7 @@ linear stack:
   also registers `preflight`). It is a front end over the library: it may import
   any layer, and an import-linter contract forbids every library module from
   importing it back, so typer (the `[cli]` extra) never reaches the base
-  `import donkey_kit` path. One hidden command, `status`, is `_verify.blocked`
-  and exits 3.
+  `import donkey_kit` path. It has no hidden command.
 - **`donkey_kit.experimental`** re-exports the types outside the stable
   namespace (`AssetRef`, `Publication`, `STRICT`, `RegistryError`, …). Most
   serve a surface still blocked on verification, such as `Publication` or the
@@ -167,14 +166,16 @@ Beside it:
   (`tests/unit/test_architecture.py`): httpx and the stdlib backfills at module
   level, plus the optional `opentelemetry` lazily.
 - **core is layered too:** `runtime` → `transport | approvals | inbound` → `budget | cache |
-  cachecontrol | identity | telemetry | toolspec` → `auth | correlation | spanflush` → `config | runspan` →
+  cachecontrol | identity | telemetry | toolspec` → `auth | correlation | spanflush` → `config | runspan | listener` →
   `classifier | cost | endpoints | header_names | reactions | refusals` →
    `tool_access` → `_policy_spec` → `jsonrpc_refusals` →
    `runledger | step_up | wallet | _tool_access` → `approval_types` → `errors` →
   `_refusal_body | lastcall | masking` → `_verify` →
    `_wire | _response | _budget_headers | _window | _policy_sample | _scope_entry`.
   `lastcall` sits below `errors` because a `DonkeyError` reads its request id
-  through it. `runledger` holds the run ledger (#613): `correlation` binds one per
+  through it. `listener` holds the Host, Origin and JSON content-type checks every
+  local listener (`donkey.serve()`, `donkey dev`, `donkey mock`, the `gateway`
+  fixture) wraps its ASGI app in; it reads only `endpoints`. `runledger` holds the run ledger (#613): `correlation` binds one per
   `donkey.run()` block and the transport appends each call's `lastcall` record and
   each typed refusal to it. `reactions` holds the `donkey.on(...)` refusal handlers (#208):
   sans-IO, it decides each next step and the clients sleep and send.
@@ -204,7 +205,9 @@ Beside it:
   evidence after a restart. Only initial native pauses register origin evidence;
   OpenAI Agents does this in `needs_approval`, not `pending_approvals()`.
   Inspection never reconstructs origin evidence, and repeated registration
-  preserves the retained origin without another pending event.
+  by the same requester preserves the retained origin without another pending
+  event; a different requester registering a retained id raises `AuthError`,
+  and a rejection releases the id (ADR 0038).
   Inside a LangGraph graph the gate pauses with `interrupt()` instead
   (#212): `donkey.py` passes the LangGraph adapter's hook into `gate(natives=...)`,
   so core still imports no framework.
@@ -215,8 +218,9 @@ Beside it:
   `donkey.evaluate(...)` is then handed the ledger and its number is recorded as
   `donkey.evaluation.score`. `telemetry` sits above `correlation`, so `donkey.py`
   passes `telemetry.tracer` into `run_scope` rather than `runspan` importing it.
-  `inbound` binds the run for one inbound A2A task (#225): it adopts the
-  caller's `X-Correlation-Id` or mints one, enters `run_scope`, and opens the
+  `inbound` binds the run for one inbound A2A task (#225): it mints a run ID
+  and records the caller's `X-Correlation-Id` beside it, or adopts that ID only
+  when the server trusts its caller (`trust_inbound_correlation`, #1988), enters `run_scope`, and opens the
   `donkey.a2a.task` span. It takes headers as a plain mapping, so it imports no
    `a2a-sdk` or `starlette`; `a2a` calls it, and so could another inbound surface.
    It also owns `outbound_call()` and frozen `OutboundRun` (#1395): one
@@ -299,7 +303,7 @@ flowchart LR
   dp -.-> gate{"_CheckedEndpoints<br/>request origin checked?<br/>(scheme, host, port)"}
   cp -.-> gate
   gate -->|"yes: plane URL or an allow_endpoint override"| withCreds["sent with that plane's credentials"]
-  gate -->|"no: any other origin, every redirect hop"| stripped["sent with credential headers removed"]
+  gate -->|"no: any other origin, every redirect hop"| stripped["sent with credential, attribution, cost and cache headers removed"]
 ```
 
 Solid arrows are what builds or consumes what; the dotted arrows show that every
@@ -364,10 +368,11 @@ request either plane sends passes the same origin check.
   port: the plane's configured URL, plus any URL override a factory accepted
   after the same https check (`allow_endpoint`). A request to any other origin,
   every redirect hop included (httpx runs request hooks per hop), goes out with
-  the credential headers removed. The clients don't follow redirects. The
-  blocking `DonkeyClient` shares the async client's origin set. CrewAI, whose
-  provider builds its own client, gets an `interceptor` that applies the same
-  rule.
+  the credential headers removed, and with the attribution, cost and cache
+  headers removed too (#1994): only the correlation and call IDs go. The
+  clients don't follow redirects. The blocking `DonkeyClient` shares the async
+  client's origin set. CrewAI, whose provider builds its own client, gets an
+  `interceptor` that removes the credential headers the same way.
 - **Outbound A2A is a scoped plane** (#1395,
   [ADR 0022](docs/adr/0022-scoped-a2a-outbound-plane.md)). `donkey.a2a` owns an
   `A2AFacade` over the official SDK's JSON-RPC v1/v0.3 transports. `send()`
@@ -594,14 +599,14 @@ publication of scanned MCP servers and agents with `donkey publish` and
 and the `as_user()` user-token header (`docs/verified-apis.md` §13). Still
 blocked: a `Publication`'s descriptor derivation (`preview()`, `export()`,
 BG §2.5), the governed-state search filters (`search(governed=, environment=,
-domain=)`) and the hidden `donkey status`. The framework adapters are not
+domain=)`). The framework adapters are not
 blocked. They build their native object directly, and an adapter refuses with
 `blocked(...)` only when the installed framework version lacks the class or
 field it depends on. Their status, generated from the ledger's §8 rows (the
 ledger's §8.4 maps each factory to its row):
 
 <!-- BEGIN GENERATED: framework-status-summary (edit docs/verified-apis.md §8, then run python/scripts/generate_docs.py) -->
-LangGraph and OpenAI Agents SDK are conformance-tested against the simulator in CI.
+LangGraph, Google ADK, Strands and OpenAI Agents SDK are conformance-tested against the simulator in CI.
 Each adapter factory's constructor row in §8 of the ledger reads **live-verified**.
 <!-- END GENERATED: framework-status-summary -->
 
@@ -786,10 +791,11 @@ Not every framework gets the same CI guarantee, and the roster is deliberately
 scoped rather than exhaustive. The former Tier 1 / Tier 2 split is **retired**
 along with the eight-adapter roster (#197):
 
-- **Deep — conformance-tested against the simulator:** LangGraph and the
-  OpenAI Agents SDK (alongside the raw client). Held to the conformance suite;
-  the `ADAPTERS` registry marks them `conformance_tested=True`.
-- **Supported at `connection_kwargs()`:** Google ADK, Strands, Microsoft Agent
+- **Deep — conformance-tested against the simulator:** LangGraph, the
+  OpenAI Agents SDK, Google ADK and Strands Agents (alongside the raw client).
+  Held to the conformance suite; the `ADAPTERS` registry marks them
+  `conformance_tested=True`.
+- **Supported at `connection_kwargs()`:** Microsoft Agent
   Framework, Anthropic SDK, CrewAI, LlamaIndex. None is
   conformance-tested, and none is carried in the nightly framework matrix — a
   demoted framework returns with its own conformance run when demand justifies it.
@@ -802,10 +808,11 @@ constructor is in [Verification discipline](#verification-discipline) above,
 generated from §8.
 
 This makes `connection_kwargs()` *more* load-bearing, not less: it is the
-entire supported surface for six of the eight. A framework is promoted to deep
+entire supported surface for four of the eight. A framework is promoted to deep
 support from demand evidence, one at a time — never guessed up front. The
 demotion landed in #197 and deepening LangGraph in #198; the OpenAI Agents SDK
-was promoted second, on Phase 1 demand (#223), and the next promotion is #244.
+was promoted second, on Phase 1 demand (#223), Google ADK third (#1959), Strands Agents fourth (#1960), and the
+next promotion is #244.
 It records no asserted exemption: an approval-gated `@donkey.tool` wrapped by
 `openai_agents.function_tool` sets the SDK's own `needs_approval`, so
 `Runner.run` pauses into `RunState` interruptions, and `approve` / `reject`

@@ -49,6 +49,18 @@ class _Params:
         self.cursor = cursor
 
 
+class _Endless(dict):  # type: ignore[type-arg]
+    """``tools/list`` pages that each name a new next cursor, without end."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.asked = 0
+
+    def __getitem__(self, cursor: object) -> _Page:
+        self.asked += 1
+        return _Page([f"t{self.asked}"], f"c{self.asked}")
+
+
 class _Server:
     """What the fake ``mcp`` client talks to: pages of tools, or a refusal."""
 
@@ -129,6 +141,47 @@ async def test_list_tools_follows_the_cursor_with_the_headers(server: _Server) -
     assert tools == ({"name": "add"}, {"name": "lookup"})
     assert server.initialized
     assert server.headers["client_id"] == "c"
+
+
+async def test_list_tools_refuses_an_endless_cursor(
+    server: _Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A server that always has a next page is stopped at the page cap (#1983)."""
+    monkeypatch.setattr(mcp_module, "_TOOL_PAGES_MAX", 5)
+    server.pages = _Endless()
+
+    with pytest.raises(ToolInvocationError, match="more than 5 pages") as info:
+        await mcp_module.list_tools("https://gw.example.test/x/", {}, server="x")
+    assert server.pages.asked == 5
+    assert "pagination" in info.value.remediation
+
+
+async def test_list_tools_refuses_a_repeated_cursor(server: _Server) -> None:
+    """A cursor that cycles back is refused rather than followed again (#1983)."""
+    server.pages = {None: _Page(["a"], "p2"), "p2": _Page(["b"], "p3"), "p3": _Page(["c"], "p2")}
+
+    with pytest.raises(ToolInvocationError, match="repeated a tools/list cursor"):
+        await mcp_module.list_tools("https://gw.example.test/x/", {}, server="x")
+
+
+async def test_list_tools_refuses_too_many_tools(
+    server: _Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(mcp_module, "_TOOLS_MAX", 3)
+    server.pages = {None: _Page(["a", "b"], "p2"), "p2": _Page(["c", "d"], None)}
+
+    with pytest.raises(ToolInvocationError, match="more than 3 tools"):
+        await mcp_module.list_tools("https://gw.example.test/x/", {}, server="x")
+
+
+async def test_list_tools_reads_up_to_the_page_cap(
+    server: _Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(mcp_module, "_TOOL_PAGES_MAX", 2)
+
+    tools = await mcp_module.list_tools("https://gw.example.test/x/", {}, server="x")
+
+    assert tools == ({"name": "add"}, {"name": "lookup"})
 
 
 @pytest.mark.parametrize("injected", [False, True])
@@ -294,10 +347,13 @@ async def test_error_cleanup_shares_the_deadline_without_task_leaks(
     assert len(waits) == (2 if mode == "compressed" else 3)
     assert all(0 <= timeout <= 0.01 for _, timeout in waits[1:])
     if mode != "compressed":
-        # An early read can return its unused budget to close, not start a new deadline.
-        read_started, _ = waits[1]
-        close_started, close_timeout = waits[2]
-        assert close_timeout <= max(0.0, read_started + 0.01 - close_started) + 0.0001
+        # Close gets what the read left unused plus its reserve, never a new deadline.
+        # Compare the recorded budgets, not a second clock reading: a delay between the
+        # product's clock read and the wrapper's failed this on loaded runners (#1897).
+        _, read_timeout = waits[1]
+        _, close_timeout = waits[2]
+        cleanup_budget = min(mcp_module._ERROR_BODY_TIMEOUT / 5, 0.05)  # mirrors mcp.py
+        assert close_timeout <= read_timeout + cleanup_budget + 1e-6
     if mode != "stall":
         assert stream.closing
     assert not stream.closing or stream.close_cancelled

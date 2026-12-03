@@ -118,6 +118,7 @@ def dev(
             telemetry=donkey.config.telemetry,
             correlation_header=donkey.config.correlation_header,
             refusals=typed_refusals(),
+            trust_inbound_correlation=donkey.config.trust_inbound_correlation,
         )
     except TypeError as exc:
         typer.secho(str(exc), fg="red", err=True)
@@ -147,7 +148,7 @@ def dev(
         "This is NOT a real gateway: no policy is enforced."
     )
     uvicorn.run(
-        build_ingress(agent, scenarios, protocol_version=protocol_version),
+        build_ingress(agent, scenarios, protocol_version=protocol_version, allowed_hosts=(host,)),
         host=host,
         port=port,
         log_level="info",

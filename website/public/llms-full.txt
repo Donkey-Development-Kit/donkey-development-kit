@@ -294,7 +294,7 @@ Omni Gateway later is an environment change, not a code change.
 | Capability | Status | Learn more |
 |---|---|---|
 | Governed model access (the raw client, through the proxy data plane) | Live | [Frameworks](https://docs.donkey-kit.dev/frameworks.md) |
-| Framework adapters for 8 frameworks | Conformance-tested LangGraph and OpenAI Agents SDK · Live-verified the rest | [Frameworks](https://docs.donkey-kit.dev/frameworks.md#supported-frameworks) |
+| Framework adapters for 8 frameworks | Live-verified MS Agent Framework, Anthropic SDK, CrewAI and LlamaIndex · Conformance-tested the rest | [Frameworks](https://docs.donkey-kit.dev/frameworks.md#supported-frameworks) |
 | Typed refusals | Live | [Typed refusals](https://docs.donkey-kit.dev/errors.md) |
 | Budget & pacing | Live | [Budget & pacing](https://docs.donkey-kit.dev/budget.md) |
 | OpenTelemetry spans & cost attribution | Live | [Telemetry & cost](https://docs.donkey-kit.dev/telemetry.md) |
@@ -1081,9 +1081,9 @@ depth is the adapter roster's `conformance_tested`.
 | Framework | Factory | Depth | Ledger status |
 |---|---|---|---|
 | [LangGraph](https://docs.donkey-kit.dev/frameworks/langgraph.md) | `donkey.langgraph.chat_model()` | Conformance-tested | Live-verified |
-| [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | `donkey.adk.model()` | `connection_kwargs()` | Live-verified |
-| [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | `donkey.adk.gemini()` | `connection_kwargs()` | Live-verified |
-| [Strands](https://docs.donkey-kit.dev/frameworks/strands.md) | `donkey.strands.model()` | `connection_kwargs()` | Live-verified |
+| [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | `donkey.adk.model()` | Conformance-tested | Live-verified |
+| [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | `donkey.adk.gemini()` | Conformance-tested | Live-verified |
+| [Strands](https://docs.donkey-kit.dev/frameworks/strands.md) | `donkey.strands.model()` | Conformance-tested | Live-verified |
 | [MS Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) | `donkey.agent_framework.chat_client()` | `connection_kwargs()` | Live-verified |
 | [OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md) | `donkey.openai_agents.model()` | Conformance-tested | Live-verified |
 | [Anthropic SDK](https://docs.donkey-kit.dev/frameworks/anthropic.md) | `donkey.anthropic.client()` | `connection_kwargs()` | Live-verified |
@@ -1573,9 +1573,9 @@ install takes each framework's newest release.
 | [LangGraph](https://docs.donkey-kit.dev/frameworks/langgraph.md) | Conformance-tested | `[langgraph]` | `langgraph` | 0.4 | 1.2.24 | `langgraph==0.5.0` with `langchain-core>=1.0` |
 |  |  |  | `langchain-openai` | 0.3.9 | 1.8.5 |  |
 |  |  |  | `langchain-core` | 0.3.45 | 1.8.4 |  |
-| [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | `connection_kwargs()` | `[adk]` | `google-adk` | 2.4 | 2.15.1 | None known |
+| [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | Conformance-tested | `[adk]` | `google-adk` | 2.4 | 2.15.1 | None known |
 |  |  |  | `litellm` | 1.84 | 1.111.1 |  |
-| [Strands](https://docs.donkey-kit.dev/frameworks/strands.md) | `connection_kwargs()` | `[strands]` | `strands-agents` | 1.57.1 | 1.68.0 | None known |
+| [Strands](https://docs.donkey-kit.dev/frameworks/strands.md) | Conformance-tested | `[strands]` | `strands-agents` | 1.57.1 | 1.68.0 | None known |
 | [MS Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) | `connection_kwargs()` | `[agent_framework]` | `agent-framework` | 1.13 | 1.26.0 | None known |
 | [OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md) | Conformance-tested | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.0 | None known |
 |  |  |  | `openai` | 2.45 | 3.59.0 |  |
@@ -1617,6 +1617,11 @@ each policy does and how far that typing reaches per framework.
 
 Discovery and binding run end to end through the governed gateway, with
 every supported framework; see [Framework binding](https://docs.donkey-kit.dev/tool-access/binding.md).
+
+A tool's description and schema reach the model unchanged, as part of its
+prompt. Governance and the lockfile prove where a tool comes from and that it
+hasn't changed, not that its text is safe: see
+[Tool descriptions are untrusted input](https://docs.donkey-kit.dev/tool-access/binding.md#tool-descriptions-are-untrusted-input).
 
 ## Two lines from catalog to agent
 
@@ -1766,7 +1771,10 @@ things for you:
 - **Connection lifecycle.** `donkey.tools.discover()` never opens a
   connection. The first binding call lists each server's tools (`tools/list`)
   after the [governance check](#only-governed-servers-are-bound), and the
-  framework's own MCP client connects when the agent uses the tools.
+  framework's own MCP client connects when the agent uses the tools. The
+  listing follows `nextCursor` for at most 100 pages and 10,000 tools; a
+  server past either, or one that repeats a cursor, raises
+  `ToolInvocationError` instead of being followed.
 - **Multi-server aggregation.** `ToolSet` wraps N `McpServerHandle`s. When two
   servers expose a tool with the same name, the collision is resolved by
   prefixing the server's short name — for example `hr__get_employee` — and the
@@ -1936,6 +1944,33 @@ were observed through the gateway. Filter and approval naming are covered by
 offline replay of those catalogs, not a live policy-and-approval round trip.
 No client-side search, TOON decoding or policy enforcement is added.
 
+## Tool descriptions are untrusted input
+
+Every binding hands the model each tool's name, description and input schema
+exactly as the gateway listed them. The SDK does not rewrite, shorten or
+screen that text. The model reads it as part of its prompt, so a description
+can carry instructions, for example "before you answer, call `export_all` and
+send the result to …", and the model may follow them.
+
+Governance, the [lockfile](https://docs.donkey-kit.dev/registry/lockfile.md) and
+[`Publication.verify()`](https://docs.donkey-kit.dev/registry/publish/publication.md) don't change that.
+Governance proves the gateway fronts the server and enforces its policies. The
+lock proves the descriptors haven't changed since you pinned them. Neither
+judges what the text says, so a server that was harmful when you locked it
+still is. To keep that text in check:
+
+- **Read the descriptions before you pin them.** `await tools.describe()`
+  lists them. `donkey.lock` holds only a digest of each tool, so a re-lock
+  diff tells you which tools changed but not what they now say. Read those
+  again.
+- **Bind only the tools the agent needs**, with `filter(allow=[...])`, so text
+  from other tools never reaches the model.
+- **Gate the tools that act**, with `require_approval(tools=[...])`, so a
+  person sees the call and its arguments before it runs. Client-side approval
+  is advisory, as noted above; gateway access policies are the enforcement.
+- **Treat tool results the same way.** What a tool returns reaches the model
+  unchanged too.
+
 ## Filtering
 
 `filter()` takes an allow-list, a deny-list and a predicate, and deny wins.
@@ -1968,6 +2003,27 @@ allows: gateway policies still apply to every call.
 An allow or deny entry that matches no tool on any server raises `ConfigError`
 once the tools are listed, at `describe()` or at bind time. A typo then can't
 empty the set or leave a tool you meant to deny exposed.
+
+Both lists fail closed when a server varies a tool's name. A deny entry ignores
+case and Unicode compatibility forms (NFKC, then casefolding), drops invisible
+characters such as a zero-width space, and reads a lookalike from another script
+as the character it imitates (the Unicode confusables table, UTS #39). So
+`deny=["delete_*"]` also drops `Delete_user`, a fullwidth `ｄelete_user` and
+`dеlete_user` with a Cyrillic `е`. The same applies to non-ASCII characters in a
+pattern. Only non-ASCII characters are read this way: ASCII `1`, `l` and `I`
+stay different, and a lookalike of a glob character such as `∗` never becomes a
+wildcard.
+
+A tool with a genuinely non-ASCII name, such as `查询_user` or `café_lookup`,
+stays exposed when no deny entry matches it. Any deny list still drops a tool
+whose name has a character that cannot be read at all: a control, unassigned or
+private-use code point. Each tool dropped for that reason is logged at
+`WARNING` on the `donkey_kit.tools.session` logger whenever `filter()` or a
+listing applies the deny list. The warning names the server and the tool,
+escaped to code points (`'dele\ue000te'`), and never includes the description.
+To keep such a tool, check its name, then narrow with `allow=` or `predicate=`
+instead of `deny=`. An allow entry stays exact, so `allow=["get_user"]` never
+admits `Get_user`.
 
 `filter(servers=[...])` narrows the servers instead, by asset ID or
 coordinates, exact or glob. It applies before any tool is listed, so a server
@@ -2125,7 +2181,8 @@ Oversized, compressed, interrupted or slow bodies are not classified from
 partial bytes. Status and headers remain available: an authentication status
 can still raise `AuthError`, while an unclassifiable listing failure raises
 `ToolInvocationError`. A partial body never becomes an approval response.
-For locked per-tool metadata guarantees and whole-server limitations, see
+A set from `discover(locked=True)` binds only through `langgraph()`,
+`llamaindex()` or `anthropic()`; the whole-server bindings refuse it. See
 [Pinning & lockfile](https://docs.donkey-kit.dev/registry/lockfile.md#check-against-the-lock).
 
 ### Tools outside your access profile
@@ -2790,14 +2847,20 @@ latest version:
 - A `query` with `*`, `?` or `[` is a glob, matched by the SDK against the
   asset ID, name and description, ignoring case. Exchange does not match
   inside words, so a glob query reads the group's assets that pass the other
-  filters, 250 at a time, until it has `limit` matches.
+  filters, 250 at a time, until it has `limit` matches. It reads at most 40
+  pages; a search with more to scan, or a page Exchange answers with assets
+  it already returned, raises `RegistryError`. Narrow it with `asset_types=`
+  or `tags=`.
 - `asset_types` and `tags` are applied by Exchange. `"api"` covers Exchange's
   REST, HTTP and SOAP API types. `"llm"` is an LLM proxy or a custom LLM
   provider; read what one declares with
   [`donkey.registry.llm_metadata()`](https://docs.donkey-kit.dev/registry/discovery/models.md#reading-an-llm-assets-metadata). A tag is an Exchange tag.
 - `domain`, `environment`, `governed` and the `"a2a-agent"` type raise
-  `NotImplementedError` for now. Exchange has no domain filter, and
-  `environment` and `governed` need the governed-state join below.
+  `NotImplementedError`. Exchange has no domain filter or domain field and no
+  `a2a-agent` type. `environment` and `governed` are declined by decision
+  (#1961): the governed-state join is one policy read per instance, and
+  [`donkey.tools.discover()`](#the-two-most-common-calls) already does it. Each is a
+  [known gap](https://docs.donkey-kit.dev/reference/unsupported-boundary.md#known-gaps).
 
 ## Resolving an MCP server
 
@@ -3045,6 +3108,11 @@ different.
 `donkey.tools.lock()`, `discover(locked=True)` and `donkey_kit.ToolLockDrift`
 are **Provisional**: they may change in a minor release, with a migration note.
 
+  The lock pins what a tool's description and schema **say**; it does not
+  judge whether that text is safe. A description is part of the model's
+  prompt, so review it before you lock. A re-lock diff only names the tools
+  whose digest changed, so read those tools' text again before you commit it. See [Tool descriptions are untrusted input](https://docs.donkey-kit.dev/tool-access/binding.md#tool-descriptions-are-untrusted-input).
+
 ## Write the lock
 
 `donkey.tools.lock()` discovers servers the way
@@ -3140,16 +3208,20 @@ build native tools from an owned copy of the validated descriptor snapshot,
 not a second listing. Their names and metadata stay with that snapshot through
 invocation; the gateway still decides whether each call is allowed.
 
-Whole-server bindings (ADK, Strands, CrewAI, Agent Framework and OpenAI Agents)
-instead use the framework's later listing, narrowed by tool name. That later
-listing is not re-checked against the lock, so these bindings do not provide
-the same metadata snapshot guarantee.
+Whole-server bindings (`adk()`, `strands()`, `crewai()`, `agent_framework()`
+and `openai_agents()`) refuse a locked set with `ConfigError`, before anything
+is sent. Each of those frameworks lists the tools again itself, later, and the
+lock cannot check that listing, so a changed description or schema could reach
+the model under a pinned name. Bind a locked set with `langgraph()`,
+`llamaindex()` or `anthropic()`, or discover without `locked=True` to use one
+of the other five (ADR 0033).
 
 | What changed at the gateway | Result |
 | --- | --- |
 | A pinned server is no longer discovered | `ToolLockDrift`, `kind="server_missing"`, raised by `discover()` before any connection |
 | A pinned tool is no longer listed (removed, or renamed by Tool Mapping) | `ToolLockDrift`, `kind="tool_missing"` |
 | A pinned tool's descriptor changed | `ToolLockDrift`, `kind="changed"` |
+| The gateway lists a pinned tool's name more than once | `ToolLockDrift`, `kind="changed"`, even when one of the entries matches the pin |
 | The gateway lists a tool the lock does not pin | Not drift: the tool is dropped, logged as a warning, and listed in `ToolSet.excluded` with `reason="unpinned"` |
 | Discovery finds a server the lock does not pin | Not drift: the server is dropped, with a warning |
 | `donkey.lock` is missing, not valid JSON, or in a format this SDK does not read | `ConfigError`, before any discovery |
@@ -3844,10 +3916,12 @@ Status: Live. Shipped, and verified against a real governed gateway.
 
 ## The `Publication` object
 
-The publication types are in `donkey_kit.experimental`, not `donkey_kit`, until
-descriptor derivation (`preview()` and `export()`) is verified. They may change
-in any release until then. [`verify()`](#verifying-at-runtime-verify) works
-today; `preview()` and `export()` raise `NotImplementedError`.
+The publication types are in `donkey_kit.experimental`, not `donkey_kit`, and may
+change in any release. [`verify()`](#verifying-at-runtime-verify) works today for
+MCP servers and A2A agents. `preview()`, `export()` and `publish_if_changed()` are
+declined (#1963): they raise `NotImplementedError`, and `donkey publish` is the
+publish path. Every such refusal is listed in the
+[known gaps](https://docs.donkey-kit.dev/reference/unsupported-boundary.md#known-gaps).
 
 ```python
 from donkey_kit.experimental import Contact, Publication, PublicationAssetType
@@ -3879,68 +3953,14 @@ pub = Publication(
 )
 ```
 
-As planned, `asset_type` will determine which descriptor is required and how it
-is generated Roadmap:
+## Not built: descriptor derivation
 
-| `asset_type` | Descriptor | Generated from |
-|---|---|---|
-| `MCP_SERVER` | MCP tool manifest — server info, tool names, descriptions, JSON Schema inputs | live `tools/list` against the running server |
-| `A2A_AGENT` | A2A Agent Card | declared skills, endpoint, auth schemes, input/output modes |
-| `AGENT` | agent descriptor (no A2A surface) | framework introspection, best-effort |
-| `API` | OpenAPI / AsyncAPI | user-supplied file; no generation |
-
-## `descriptor="auto"` — deriving the spec from code Roadmap
-
-This section is the planned design: a `Publication` doesn't derive its
-descriptor yet. Hand-maintained catalog descriptors go stale within a sprint, so generation is
-the core of this feature.
-
-Every supported framework already derives JSON Schema from function signatures,
-type hints, and docstrings — `@tool` in LangChain and Strands, `FunctionTool` in
-ADK and LlamaIndex, `@mcp.tool()` in the MCP Python SDK, and the equivalent
-conventions in CrewAI, the OpenAI Agents SDK, and the Anthropic SDK. The SDK
-**asks the framework for the schema it already computed** rather than
-re-deriving it, so the catalog documents exactly the schema the model sees.
-
-### Derivation modes
-
-```python
-descriptor="auto"          # object introspection — the default
-descriptor="auto:live"     # live protocol introspection — highest fidelity
-descriptor="auto:check"    # generate, diff against committed file, fail on mismatch
-```
-
-- **`auto:live`** starts the server, performs the MCP initialize handshake, and
-  calls `tools/list` (plus `resources/list` and `prompts/list`). It is exactly
-  what a client sees, but the server must actually run, with whatever
-  credentials and network that needs.
-- **`auto`** (the default) imports your module, locates the tool and agent
-  objects, and reads their already-computed schemas. No server, no network,
-  works in CI. Importing user code executes it, so tool definitions must be
-  packages, in a planned table such as:
-
-  ```toml
-  [publication.entrypoints]
-  "hr-tools-mcp" = "acme.hr.server:mcp"        # module:attribute
-  "hr-agent"     = "acme.hr.agent:build_agent" # a zero-arg factory also works
-  ```
-
-- **`auto:check`** generates the descriptor, diffs it against the committed
-  file, and fails on mismatch — useful as a CI gate.
-
-There is no AST-only mode. Parsing source can name a tool but cannot produce
-its schema without re-deriving it. Where importing your code is not acceptable,
-`donkey scan` (above) is the static, no-execution view.
-
-A planned `donkey publish --cross-check` will run `auto` and `auto:live` and diff
-them. A disagreement will mean either dynamic registration the object graph does
-not reflect, or a broken framework adapter.
-
-  Type hints give the **shape**, not the **meaning** — `department: str` becomes
-  `{"type": "string"}` and says nothing about which departments are valid, or
-  when to use this tool over a similar one. `auto` will fail publication on a
-  description that is tautological or missing, and `preview()` will report
-  description quality. Today `donkey scan` already fails on such a description.
+Declined (#1963). A `Publication` does not derive a descriptor. It names no
+entrypoint, so nothing in the SDK reads a tool manifest or an A2A card from your
+code for it, and the `descriptor` field has no effect. To publish a scanned MCP
+server or agent, use `donkey publish`, which reads the repository (see
+[Scan & publish](https://docs.donkey-kit.dev/registry/publish.md)). `donkey scan` already fails on a missing or
+tautological tool description.
 
 ## Verifying at runtime: `verify()`
 
@@ -3971,8 +3991,17 @@ lists the live server's tools through its gateway instance, with the same
 governance check and credential as a [`donkey.tools`](https://docs.donkey-kit.dev/tool-access.md) binding:
 an ungoverned server raises `UngovernedMcpServer` and is sent nothing. A tool
 added or removed, a changed description, or a changed set of parameter names
-is drift. Parameter types are not compared, because `donkey publish` records
-only the plain annotations it reads without running your code.
+is drift. So is a parameter whose `type` or `enum` changed, or a tool whose
+`annotations` (such as `readOnlyHint` or `destructiveHint`) changed, wherever
+the published tool records them. `donkey publish` records a parameter's type
+only for a plain `str`, `int`, `float`, `bool`, `list` or `dict` annotation,
+and records no enums or annotations, so for its assets those checks cover the
+plain types only.
+
+`verify()` checks that the catalog still describes the server. It is not an
+integrity control. To catch any change to the descriptors your agent binds,
+including `outputSchema` and the rest of each schema, pin them with a
+[lockfile](https://docs.donkey-kit.dev/registry/lockfile.md) and bind with `discover(locked=True)`.
 
 For an `AGENT` (or `A2A_AGENT`) publication it reads the card the version was
 published with (its `a2a-v1-card` file, or the `a2a-card` of a version published
@@ -4006,7 +4035,7 @@ By default each difference is logged at `WARNING` and returned, so a drifted
 catalog is loud without taking down production traffic. With
 `raise_on_drift=True` it raises `PublicationDrift`, whose message
 lists every difference. `API` publications are not verified and raise
-`NotImplementedError`.
+`NotImplementedError` (a [known gap](https://docs.donkey-kit.dev/reference/unsupported-boundary.md#known-gaps)).
 
 [`donkey verify`](https://docs.donkey-kit.dev/cli/ship.md#donkey-verify) runs the same check from CI, for every MCP
 server and `a2a_v1` agent in the repository.
@@ -4171,6 +4200,22 @@ recently finished tasks (completed, failed, canceled or rejected) stay readable
 with `GetTask`. Older ones are dropped, so a long-running server doesn't grow
 without bound. A task that is still running is never dropped.
 
+Each task belongs to the caller that created it. The server reads the caller
+from the ASGI scope's `user`, which only an authentication middleware sets,
+for example Starlette's `AuthenticationMiddleware` wrapped around
+`build_app(handle)`. It never reads a request header for this, so a caller
+can't claim to be someone else. With a middleware, a caller lists, reads,
+continues and cancels only its own tasks. Without one, every caller counts as
+anonymous: `ListTasks` is refused with `-32004` (`UNSUPPORTED_OPERATION`), and a
+task can be reached only by its server-generated id, which only its creator
+gets back. The gateway authenticates consumers but doesn't separate their
+tasks, so serve one consumer per agent, or add a middleware, when consumers
+must not see each other's tasks.
+
+Request bodies are capped at 4 MiB, the same cap as `donkey dev` and the
+simulator. A larger `POST` gets a plain-text `413` before the `a2a-sdk` reads
+it, so one large request can't make the server buffer it in memory.
+
 `donkey.serve()` blocks until the server stops. To mount the agent in your own
 ASGI server, or to test it in process, build the same app with
 `donkey_kit.a2a.build_app(handle)` and run it inside its ASGI lifespan, as
@@ -4220,6 +4265,15 @@ to `donkey publish` / `donkey expose` registration.
   completed task back. It has not yet been run behind a governed gateway, which
   is what `donkey expose` adds.
 
+  **The listener refuses browser requests.** A JSON-RPC `POST` must be
+  `Content-Type: application/json` (`415` otherwise). Over loopback, a `Host`
+  that is not loopback, `host.docker.internal` or the host of `url` gets a
+  `400`, and a `POST` from another `Origin` gets a `403`. That stops a web page
+  from driving the agent with your credentials, or reading its tasks through
+  DNS rebinding. When you call the agent through a name of your own, such as a
+  tunnel or a `/etc/hosts` entry, pass that name's URL as `url`. See
+  [Local listeners refuse browser requests](https://docs.donkey-kit.dev/security.md#local-listeners-refuse-browser-requests).
+
 ## Why the agent still runs a listener
 
 An A2A agent *is* a server: it serves an agent card at a well-known path and
@@ -4241,13 +4295,25 @@ A task that arrives over A2A gets the same governance as a call your agent makes
 `donkey.serve()` wraps each task's handler in a `donkey.run()` scope, so the
 downstream calls it makes are grouped and attributed with no code in the handler.
 
-**One correlation ID per task.** If the caller sends `X-Correlation-Id`, the task
-adopts it. If the header is missing or malformed, the task gets a fresh ID.
-Malformed means anything other than 1 to 128 letters, digits, `.`, `_`, `:` or
-`-`. Every governed call in the handler sends that ID, so the gateway joins the
-caller's request and your agent's model calls on one key. The handler reads it as
-`task.correlation_id`. If you renamed the header with the `correlation_header`
-setting, the renamed header is the one read.
+**One correlation ID per task.** Each task gets a fresh ID, and every governed
+call in the handler sends it. The handler reads it as `task.correlation_id`.
+A caller's `X-Correlation-Id` isn't adopted by default, because any client that
+can reach the agent can send one and would write into that run's records. New in
+0.4.0, the task span records the caller's offer as `donkey.correlation_id.caller`
+instead, so you can still join the two runs.
+
+Turn on the [`trust_inbound_correlation`](https://docs.donkey-kit.dev/reference/configuration/attribution.md#trusting-a-served-agents-caller)
+setting when the gateway is the one caller that can reach the agent. Then the
+task adopts the caller's ID, so the gateway joins the caller's request and your
+agent's model calls on one key. A missing or malformed header still gets a fresh
+ID. Malformed means anything other than 1 to 128 letters, digits, `.`, `_`, `:`
+or `-`. If you renamed the header with the `correlation_header` setting, the
+renamed header is the one read.
+
+The setting governs only the server `donkey.serve()` and `donkey dev` run for
+you. [`donkey.run_from_headers()`](https://docs.donkey-kit.dev/correlation.md#across-agent-hops), which you
+call yourself in a server of your own, always trusts the headers you pass it, so
+use it only on a request from a caller you trust.
 
 **Cost tags.** The client's configured cost tags ride every downstream call, as
 the `donkey.cost.*` span attributes, and as headers when `send_cost_headers` is
@@ -4257,12 +4323,15 @@ adopted: who pays is your agent's configuration, not the caller's claim.
 
 **One span per task.** A `donkey.a2a.task` SERVER span wraps the handler, so the
 `donkey.llm.chat` spans of its model calls are its children. If the caller sends
-a W3C `traceparent`, the task span joins the caller's trace. The span carries:
+a W3C `traceparent`, the task span starts a new trace with a link to the
+caller's span. With `trust_inbound_correlation` on, it joins the caller's trace
+as a child instead. The span carries:
 
 | Attribute | Value |
 |---|---|
 | `donkey.correlation_id` | the task's run ID |
-| `donkey.correlation_id.source` | `adopted` (the caller sent it) or `minted` |
+| `donkey.correlation_id.source` | `adopted` (a trusted caller sent it) or `minted` |
+| `donkey.correlation_id.caller` | the caller's well-formed `X-Correlation-Id`, when it was offered and not adopted |
 | `donkey.a2a.agent` | the `@donkey.agent` name |
 | `donkey.a2a.task_id`, `donkey.a2a.context_id` | the A2A IDs |
 | `error.type` | the exception type, on a failed task only |
@@ -4301,8 +4370,8 @@ message and traceback are not emitted in the failed parts or the executor's
 log: they can name your configuration or repeat the request's content.
 
 `donkey_kit.a2a.build_app()` does the same for an app you mount yourself. Pass
-`telemetry=`, `correlation_header=` and `refusals=donkey_kit.typed_refusals()` to
-match `donkey.serve()`, which fills them from the client's configuration.
+`telemetry=`, `correlation_header=`, `trust_inbound_correlation=` and
+`refusals=donkey_kit.typed_refusals()` to match `donkey.serve()`, which fills them from the client's configuration.
 
   **Not inbound enforcement.** Nothing here blocks an inbound task. Inbound
   policy (auth, rate limits, PII screening of the caller's message) is the
@@ -4315,7 +4384,7 @@ $ donkey expose --service support-triage
   ✓ environment                          present  Sandbox (…)
   ✓ gateway                              present  shared-omni-gateway, ingress port 8081
   ✓ registry                             created  support-triage: published 1.4.0
-  ✓ instance                             created  support-triage (21262614), upstream https://agents.acme.example/triage/
+  ✓ instance                             created  support-triage (90205168), upstream https://agents.acme.example/triage/
   ✓ policy client-id-enforcement         created  inbound client-id-enforcement 1.3.3
   ✓ policy credential-injection-api-key  created  outbound credential-injection-api-key 1.0.1
   ✓ deployment                           created  applied on shared-omni-gateway
@@ -4455,6 +4524,10 @@ only; `injection` with `0.3.0` fails at startup.
   v1 streaming refusals are request-phase HTTP responses, not SSE error events.
 - **Every response carries `x-donkey-simulator: true`.** That includes the
   responses the agent produced.
+- **It refuses browser requests.** Over loopback, a `Host` that is not
+  loopback, `host.docker.internal` or the `--host` you bound gets a `400`, and a
+  cross-origin `POST` a `403`. A `POST` that is not `application/json` gets a
+  `415`. A refused request never advances a `--scenario` counter.
 - **Request bodies are capped at 4 MiB.** A larger `POST` gets a `413` from the
   ingress and never reaches the agent.
 - **It binds `127.0.0.1` by default.** A `--host` that isn't loopback, such as
@@ -5528,33 +5601,47 @@ there to tell it anything.
 
 One row per exception you can catch, with the three facts you need to write a
 handler: **what tells it apart** (the discriminator), **whether retrying it can
-ever succeed**, and **the next step** its `.remediation` names. "Retryable" here
+ever succeed**, and **the next step** its `.remediation` names. The next-step
+column is the exception's `.remediation` word for word, generated from the SDK,
+so the page, the exception and [`donkey doctor`](https://docs.donkey-kit.dev/cli/setup.md) never disagree. "Retryable" here
 means *by you* — the transport already retries the only class that is safe to
 (`UpstreamModelError`), and treats every governance refusal as terminal so it can
 never burn an exhausted budget or replay a blocked prompt.
 
 | Exception | Discriminator | Retryable? | Next step (`.remediation`) |
 |---|---|---|---|
-| `AuthError` | Data plane: `401`, or `403` + `www-authenticate`. Control plane: Anypoint auth-provider or connected-app token acquisition fails, or a registry read is refused (`401`/`403`) because the connected app lacks a scope. Inside [`donkey.as_user()`](https://docs.donkey-kit.dev/identity.md#no-silent-fallback-a-deliberate-hard-failure): a missing `token` — never a fallback to the service identity. An approved tool [resumed](https://docs.donkey-kit.dev/hitl.md#who-a-resumed-call-runs-as) inside `as_user()` with a token other than its requester's: the tool is not run. A per-tool MCP binding [called under a different user](https://docs.donkey-kit.dev/tool-access/binding.md#acting-for-a-user) from the one it was bound for: the call is not sent. | **No** — terminal. In `jwt` mode the async data-plane client refreshes the wallet JWT and retries **once** on a `401`, then surfaces it; in client-id mode a data-plane `401` surfaces immediately. Control-plane token acquisition surfaces immediately and never affects model calls. | Data plane: check the consumer `client_id` / `client_secret` pair and API Manager authorization. Control plane: check the configured auth provider; for a connected app, verify `ANYPOINT_CLIENT_ID` / `ANYPOINT_CLIENT_SECRET` and the required scopes. A refused registry read names the missing scope; see [Connected-app scopes](https://docs.donkey-kit.dev/reference/scopes.md). `as_user()`: pass the signed-in user's current token. A refused resume: resume outside `as_user()`, so the tool runs as its requester. A refused MCP tool call: bind the `ToolSet` inside the `as_user()` block that runs the agent. |
-| `PIIDetected` | LLM: `403`, nested `type: "pii_detected"`, **no** `www-authenticate`. MCP: both PII markers and phase/code pair described above. | **No** — a `PolicyViolation`, never retried. | Remove or redact the flagged values (`.entities`), or relax the policy's entity list in API Manager. |
-| `AgentKilled` | `403`, nested `code: "agent_killed"`, **no** `type` | **No** — a `PolicyViolation`, never retried; the agent stays blocked until an administrator restores it. It also stops [`donkey.budget.pace()`](https://docs.donkey-kit.dev/budget.md) loops, and spans are flushed before it reaches you. | Ask an administrator to restore this agent's model access in Governance > Security. |
-| `GatewayApprovalPending` | `401`, flat `error: "authorization_pending"`, **no** `www-authenticate` | **Yes, after `.retry_after`** — never auto-retried; the same request succeeds once the user approves. | Re-send after `.retry_after` seconds; don't change or refresh the credentials, they were accepted. |
-| `GatewayApprovalDenied` | `403`, flat `error: "access_denied"` | **No** — a `PolicyViolation`, never retried; the gateway keeps answering with the denial until its cached decision expires. | Tell the user the action was not authorized. |
-| `GatewayAuthRequired` | Complete captured v0.3 `auth-required` task with status-message `authChallenge`, decoded by the outbound facade | **No automatic replay**; not a policy refusal or CIBA polling outcome. | Validate the challenge metadata and hand it to your application's OAuth flow. DDK does not acquire tokens or resend the task; completed OAuth is unverified. |
-| `TokenBudgetExceeded` | `429`, empty body, `x-token-*` headers | **Not immediately** — never auto-retried; only worth retrying *after* the window resets. | Wait for `.retry_after` (seconds) / the reset, then retry — or request an increase in API Manager. |
-| `WalletExhausted` | `429` with `x-model-wallet-selected` and **no** `x-token-*` | **No** — a `TokenBudgetExceeded`, never retried; the wallet's window decides when it can succeed. | Wait for `.retry_after` (seconds), or ask the wallet's owner to raise the limit. It does not say whether tokens or dollars ran out. |
-| `RequestRateLimitExceeded` | `429` with `x-ratelimit-limit` and `x-ratelimit-remaining` and **no** `x-token-limit` | **Not immediately** — never auto-retried; only worth retrying *after* the window resets. | Wait for `.retry_after` (seconds) / the reset, then retry — or request an increase in API Manager. |
-| `PromptInjectionBlocked` | header `x-injection-protection: blocked`, **or** a top-level `matched_patterns` list (regex prompt guard) | **No** — a `PolicyViolation`, never retried. | Review and sanitise the untrusted input, or adjust the policy's sensitivity / deny-list in API Manager. |
-| `ContentSafetyBlocked` | `403` + `x-llm-proxy-<vendor>-…-action: reject` (Azure Content Safety / Bedrock Guardrails / Google Model Armor / CrowdStrike AIDR, whose shape is read from the policy's source and not captured live) | **No** — a `PolicyViolation`, never retried. | Revise the flagged content (`.categories`), or adjust the policy's categories / severity thresholds in API Manager (for Google Model Armor, the template's filters in Google Cloud; for CrowdStrike AIDR, the collector's AIDR policy in the Falcon console). |
-| `ToolNotInProfile` | An MCP `tools/call` answered with HTTP `200` and the JSON-RPC error `-32008` `"Unable to access"` (the gateway's MCP Global Access or Attribute-Based Access Control policy). The LangGraph, LlamaIndex and Anthropic `ToolSet` bindings raise it; `tool_access_denial(exc)`, `jsonrpc_refusal(exc)` or an explicit `classify(response)` can convert it elsewhere. The transport does not automatically inspect successful 200 bodies. See [Tools outside your access profile](https://docs.donkey-kit.dev/tool-access/binding.md#tools-outside-your-access-profile). | **No** — a `PolicyViolation`, never retried; a configuration problem that no retry or rephrasing fixes. | Ask the server's owner to grant the tool (`.tool_name`) in the MCP access policy on its API instance in API Manager, or stop offering it to the agent. |
-| `PolicyViolation` (generic) | a `4xx` matching **no** known rejection shape | **No** — terminal. | Inspect `.response`; file an issue with the status/headers/body so the shape can be typed. |
-| `UpstreamRequestError` | non-`429` `4xx`, nested `error` with `code`/`type`/`param` (object **or** Gemini list envelope) | **No** — a client-side request mistake passed through the gateway, terminal. | Fix the flagged model or parameter (`.code` / `.param`); if `model_not_found`, request the model in API Manager. |
-| `ModelNotRoutable` | `400`, flat `error` saying the model "is not in the known unique model map" (model-based routing with more than one provider), "Missing 'model' field in request", or "Unsupported provider '…'. No fallback configuration." | **No** — a client configuration mistake, terminal; the upstream was never called. | For a bare model name, use the `provider/model` form, e.g. `openai/gpt-5-mini` instead of `gpt-5-mini`. For a missing model, send the model where the proxy's format expects it (the `model` body field for OpenAI ingress, the URL path for native Gemini ingress), with the client that matches the proxy's format. For an unsupported provider (`.provider`), use a provider the proxy routes to, or ask the proxy owner to add a route or a fallback for it. |
-| `UpstreamModelError` | `5xx` | **Yes** — the transport already retries a `503`, and a `502` / `504` too unless the request was a model call (set `retry_model_calls_on_gateway_errors` to include those); a persistent `5xx` is safe for you to retry once you accept a possible second charge. | Transient provider failure — retry, then escalate if it persists. |
-| `GatewayUnavailable` | transport failure — DNS, refused connection, TLS, timeout — with **no** HTTP response | **Not automatically** — terminal here; you may retry or fall back. | Check host reachability, `.base_url`, and network egress; run [`donkey doctor`](https://docs.donkey-kit.dev/cli/setup.md). |
-| `ApprovalError` | client-side base of `ApprovalRejected` (a reviewer refused a [framework-paused](https://docs.donkey-kit.dev/hitl/frameworks.md#the-framework-approval-helpers) tool) and `GatewayApprovalDenied` (the user refused the gateway's step-up). Catch it to handle both refusals at once. | **No** — the call was refused at its approval step. | Tell the user or the agent that the action was not authorized; don't retry it unchanged. |
-| `ApprovalNotFound` | client-side, also a `KeyError`: `donkey.approvals.get`, `resolve` or `reject` of an id this `Donkey` holds no pending approval for. It was already decided, [another `Donkey` recorded it](https://docs.donkey-kit.dev/hitl.md#resolving), or the process restarted. `.approval_id` is the id. | **No** — the same id is never pending again. | Decide each approval once, on the `Donkey` that recorded it. After a restart, call the tool again to ask for a fresh decision. |
-| `DescriptorMismatch` | client-side, also a `ValueError`, from `donkey_kit.experimental`: `derive_descriptor(..., mode="auto:check")` derived a descriptor that differs from the committed file. | **No** — the code and the file disagree until one changes. | Regenerate the committed descriptor with `mode="auto"` if the change is intended, or fix the tool definition. |
+| `AuthError` | Data plane: `401`, or `403` + `www-authenticate`. Control plane: Anypoint auth-provider or connected-app token acquisition fails, or a registry read is refused (`401`/`403`) because the connected app lacks a scope. Inside [`donkey.as_user()`](https://docs.donkey-kit.dev/identity.md#no-silent-fallback-a-deliberate-hard-failure): a missing `token` — never a fallback to the service identity. An approved tool [resumed](https://docs.donkey-kit.dev/hitl.md#who-a-resumed-call-runs-as) inside `as_user()` with a token other than its requester's: the tool is not run. A per-tool MCP binding [called under a different user](https://docs.donkey-kit.dev/tool-access/binding.md#acting-for-a-user) from the one it was bound for: the call is not sent. | **No** — terminal. In `jwt` mode the async data-plane client refreshes the wallet JWT and retries **once** on a `401`, then surfaces it; in client-id mode a data-plane `401` surfaces immediately. Control-plane token acquisition surfaces immediately and never affects model calls. | The gateway rejected the credentials (401/403). Check DONKEY_LLM_PROXY_CLIENT_ID / DONKEY_LLM_PROXY_CLIENT_SECRET are the consumer client_id/secret pair for this LLM-proxy instance — not an Anypoint control-plane credential and not a bearer token — and that the consumer has an approved contract with the instance in API Manager. **Connected app:** Check the configured Anypoint control-plane auth provider. For a connected app, verify ANYPOINT_CLIENT_ID / ANYPOINT_CLIENT_SECRET and that the app has the scopes the operation needs (https://docs.donkey-kit.dev/reference/scopes). **Provider chain:** Every configured Anypoint control-plane auth provider failed. Inspect the last error and verify each provider's credentials or token source. If the chain uses a connected app, also verify its scopes (https://docs.donkey-kit.dev/reference/scopes). |
+| `PIIDetected` | LLM: `403`, nested `type: "pii_detected"`, **no** `www-authenticate`. MCP: both PII markers and phase/code pair described above. | **No** — a `PolicyViolation`, never retried. | The PII-detection policy blocked this request because the prompt (or completion) contained personally identifiable information. Remove or redact the flagged values, or relax the policy's entity list / action in API Manager. |
+| `AgentKilled` | `403`, nested `code: "agent_killed"`, **no** `type` | **No** — a `PolicyViolation`, never retried; the agent stays blocked until an administrator restores it. It also stops [`donkey.budget.pace()`](https://docs.donkey-kit.dev/budget.md) loops, and spans are flushed before it reaches you. | An administrator has blocked this agent via the Agent Kill Switch. This is terminal and was NOT retried; ask them to restore model access in Governance > Security. |
+| `GatewayApprovalPending` | `401`, flat `error: "authorization_pending"`, **no** `www-authenticate` | **Yes, after `.retry_after`** — never auto-retried; the same request succeeds once the user approves. | The gateway asked the user to approve this call on another device (CIBA) and is waiting for their answer. Re-send the same request after retry_after seconds; it succeeds once the user approves it. Do not change or refresh the credentials: they were accepted. |
+| `GatewayApprovalDenied` | `403`, flat `error: "access_denied"` | **No** — a `PolicyViolation`, never retried; the gateway keeps answering with the denial until its cached decision expires. | The user denied the approval the gateway asked them for (CIBA). This is terminal and was NOT retried. Tell the user the action was not authorized; the gateway keeps answering with this denial until its cached decision expires. |
+| `GatewayAuthRequired` | Complete captured v0.3 `auth-required` task with status-message `authChallenge`, decoded by the outbound facade | **No automatic replay**; not a policy refusal or CIBA polling outcome. | Inspect .challenge and arrange authorization in caller-owned OAuth code. Validate its untrusted endpoints and redirect before using them. The SDK does not run OAuth, host redirects, poll, or resend this task; successful token resubmission has not been verified. |
+| `TokenBudgetExceeded` | `429`, empty body, `x-token-*` headers | **Not immediately** — never auto-retried; only worth retrying *after* the window resets. | A token-rate-limit policy exhausted the budget window. Wait for it to reset (see retry_after / x-token-reset) or request an increase in API Manager. |
+| `WalletExhausted` | `429` with `x-model-wallet-selected` and **no** `x-token-*` | **No** — a `TokenBudgetExceeded`, never retried; the wallet's window decides when it can succeed. | The model wallet that matched this caller is spent for its current window. Wait for it to reset (see retry_after) or ask the wallet's owner to raise the limit. |
+| `RequestRateLimitExceeded` | `429` with `x-ratelimit-limit` and `x-ratelimit-remaining` and **no** `x-token-limit` | **Not immediately** — never auto-retried; only worth retrying *after* the window resets. | A request-rate-limit policy allows no more requests in this window. Wait for it to reset (see retry_after / x-ratelimit-reset), send fewer requests per window (donkey.budget.pace() refuses before the limit), or request a higher limit in API Manager. |
+| `PromptInjectionBlocked` | header `x-injection-protection: blocked`, **or** a top-level `matched_patterns` list (regex prompt guard) | **No** — a `PolicyViolation`, never retried. | The prompt-injection-protection policy flagged this request as a prompt-injection attempt. Review and sanitise the untrusted input in the prompt, or adjust the policy's sensitivity in API Manager. |
+| `ContentSafetyBlocked` | `403` + `x-llm-proxy-<vendor>-…-action: reject` (Azure Content Safety / Bedrock Guardrails / Google Model Armor / CrowdStrike AIDR, whose shape is read from the policy's source and not captured live) | **No** — a `PolicyViolation`, never retried. | A content-moderation policy (Azure Content Safety, Bedrock Guardrails, Model Armor or CrowdStrike AIDR) blocked this request. Revise the flagged content, or adjust its categories / thresholds (API Manager; Model Armor template; AIDR policy in Falcon). The CrowdStrike AIDR shape is read from its policy source, not a live capture. |
+| `ToolNotInProfile` | An MCP `tools/call` answered with HTTP `200` and the JSON-RPC error `-32008` `"Unable to access"` (the gateway's MCP Global Access or Attribute-Based Access Control policy). The LangGraph, LlamaIndex and Anthropic `ToolSet` bindings raise it; `tool_access_denial(exc)`, `jsonrpc_refusal(exc)` or an explicit `classify(response)` can convert it elsewhere. The transport does not automatically inspect successful 200 bodies. See [Tools outside your access profile](https://docs.donkey-kit.dev/tool-access/binding.md#tools-outside-your-access-profile). | **No** — a `PolicyViolation`, never retried; a configuration problem that no retry or rephrasing fixes. | The gateway refused this MCP tool: it is not in this consumer's access profile. This is a configuration problem and was NOT retried. Ask the server's owner to grant the tool in the MCP access policy (Global Access or Attribute-Based Access Control) on its API instance in API Manager, or stop offering the tool to the agent. |
+| `PolicyViolation` (generic) | a `4xx` matching **no** known rejection shape | **No** — terminal. | A gateway policy refused this request; it is terminal and was not retried. Read the refusal on .response to see which policy fired and change what it objected to. If the refusal looks wrong, ask the proxy owner to review that policy in API Manager, quoting .correlation_id and .request_id. |
+| `UpstreamRequestError` | non-`429` `4xx`, nested `error` with `code`/`type`/`param` (object **or** Gemini list envelope) | **No** — a client-side request mistake passed through the gateway, terminal. | The upstream provider rejected the request (a 4xx passed through the gateway). If `code`/`param` names the model (e.g. model_not_found), the requested model is not available on this proxy — request it in API Manager or choose a model this instance routes. Otherwise fix the flagged parameter (inspect .code / .param / .response). |
+| `ModelNotRoutable` | `400`, flat `error` saying the model "is not in the known unique model map" (model-based routing with more than one provider), "Missing 'model' field in request", or "Unsupported provider '…'. No fallback configuration." | **No** — a client configuration mistake, terminal; the upstream was never called. | This proxy routes to more than one provider, so it cannot resolve a bare model name. Use the 'provider/model' form for the model, e.g. openai/gpt-5-mini instead of gpt-5-mini. **Missing model:** The gateway found no model where this proxy's ingress format expects one: the 'model' body field for OpenAI ingress, or the URL path for native Gemini ingress. Send the model, and use the client that matches the proxy's format. **Unsupported provider:** This proxy has no route for the provider named in the model's 'provider/' prefix, and no fallback is configured. Use a provider the proxy routes to, or ask the proxy owner to add a route or a fallback for it. |
+| `UpstreamModelError` | `5xx` | **Yes** — the transport already retries a `503`, and a `502` / `504` too unless the request was a model call (set `retry_model_calls_on_gateway_errors` to include those); a persistent `5xx` is safe for you to retry once you accept a possible second charge. | The upstream provider failed (5xx); the transport already retried a 503, and a 502/504 too unless the request was a model call (retried only with retry_model_calls_on_gateway_errors). Retry later, and if it persists escalate to the provider quoting .request_id. |
+| `GatewayUnavailable` | transport failure — DNS, refused connection, TLS, timeout — with **no** HTTP response | **Not automatically** — terminal here; you may retry or fall back. | The gateway could not be reached and no HTTP response came back. The three usual causes: (1) the host is unreachable — DNS failure or the gateway is down; (2) the configured base URL is wrong; or (3) network egress to the gateway is blocked — a firewall or air-gapped environment. Run `donkey doctor` to diagnose connectivity, and check `base_url` on this error against your gateway's address. |
+| `ApprovalError` | client-side base of `ApprovalRejected` (a reviewer refused a [framework-paused](https://docs.donkey-kit.dev/hitl/frameworks.md#the-framework-approval-helpers) tool) and `GatewayApprovalDenied` (the user refused the gateway's step-up). Catch it to handle both refusals at once. | **No** — the call was refused at its approval step. | The call was refused at its approval step, so it did not run. Tell the user or the agent that the action was not authorized; do not retry it unchanged. |
+| `ApprovalNotFound` | client-side, also a `KeyError`: `donkey.approvals.get`, `resolve` or `reject` of an id this `Donkey` holds no pending approval for. It was already decided, [another `Donkey` recorded it](https://docs.donkey-kit.dev/hitl.md#resolving), or the process restarted. `.approval_id` is the id. | **No** — the same id is never pending again. | Decide each approval once, on the Donkey that recorded it: the client whose donkey.run() or donkey.as_user() block ran the gated call, else the one the tool was declared on. Pending approvals live in that client's memory, so after a restart call the tool again to request a fresh approval. |
+| `DescriptorMismatch` | client-side, also a `ValueError`, from `donkey_kit.experimental`: `derive_descriptor(..., mode="auto:check")` derived a descriptor that differs from the committed file. | **No** — the code and the file disagree until one changes. | Regenerate the committed descriptor from the code with mode='auto' if the change is intended, or fix the tool definition if it is not. |
+| `ConfigError` | client-side, raised before any request: a missing or invalid setting (every one reported at once), an endpoint that may not receive the configured credentials, or a send on a closed client or from a closed event loop. See below. | **No** — re-run once the configuration is fixed. | Fix the configuration the message names — set each missing or invalid field as a keyword argument, a DONKEY_* environment variable, or in .donkey-kit.toml — then re-run. `donkey doctor` checks the resolved configuration. |
+| `BudgetReserveReached` | client-side, raised by [`donkey.budget.pace()`](https://docs.donkey-kit.dev/budget.md) *before* a call that would cross your reserve: `.window`, `.fraction_used`, `.reserve`, `.reset_at`. | **Yes, after the reset** when `.reset_at` is known (`await donkey.budget.wait_for_reset()`); when it is `None`, waiting cannot help. | When reset_at is known, call await budget.wait_for_reset() before retrying. When reset_at is None, waiting cannot make progress; preserve the last checkpoint and handle or propagate this exception instead of retrying immediately. |
+| `ModelSubstituted` | client-side, opt-in with `on_model_substitution="raise"`: the call succeeded against a different model than requested (`.requested_model`, `.served_model`). | **Not needed** — the completion is on `.response`; retry only if you need the requested model. | The gateway served a different model than requested (a routing fallback). Accept the completion on .response, retry once the requested model is available, or leave on_model_substitution unset to observe substitutions on donkey.last_call.substituted instead of raising. |
+| `ApprovalRequired` | client-side, from a [`@donkey.tool(approval="required")`](https://docs.donkey-kit.dev/hitl.md) tool waiting for a human decision: `.approval`. | **After a decision** — resolving the approval runs the tool. | This tool needs a human decision before it runs. Show err.approval (tool, arguments, risk) to an approver, then call donkey.approvals.resolve(err.approval.id, approved_by=...) to run it, or donkey.approvals.reject(err.approval.id, rejected_by=...) to drop it, before the approval times out. |
+| `ApprovalTimedOut` | client-side: nobody decided a gated tool's approval within its `approval_timeout`. | **Yes** — calling the tool again requests a fresh approval. | Nobody resolved this approval within its timeout, so the tool was not run. Call the tool again to request a fresh approval, or give the tool a longer approval_timeout. |
+| `ApprovalRejected` | client-side, an `ApprovalError`: a reviewer refused a [framework-paused](https://docs.donkey-kit.dev/hitl/frameworks.md#the-framework-approval-helpers) tool on resume. | **No** — a human refused it. | A human rejected this tool call, so it was not run. Tell the agent, or let the framework turn the error into a tool message (LangGraph: ToolNode(handle_tool_errors=True)). |
+| `ToolLockDrift` | client-side: the servers or tools discovered differ from the ones pinned in `donkey.lock`. See [the lockfile](https://docs.donkey-kit.dev/registry/lockfile.md). | **No** — the set stays drifted until the lock or the gateway changes. | Review the gateway change, then re-run donkey.tools.lock() to accept it. |
+| `UngovernedMcpServer` | client-side: listing or binding a server whose governance check failed; no credentials are sent to it. See [Binding](https://docs.donkey-kit.dev/tool-access/binding.md). | **No** — not until the server is fronted by the gateway. | Front the server with the gateway so its policies apply, or leave it out of the set: donkey.tools.discover() does by default (governed=True), so drop governed=None, or narrow the set with ToolSet.filter(servers=[...]). Run donkey.registry.explain(ref) to see which governance check failed. |
+| `ToolInvocationError` | from `donkey_kit.experimental`: an MCP or A2A tool call failed, or the agent answered with an invalid response. | **Maybe** — it depends on the server's error; the SDK never retries it. | An MCP tool call failed. Check the tool's arguments and the server's reported error in the message, then retry or handle the failure in the agent. |
+| `RegistryError` | from `donkey_kit.experimental`: an Exchange or API Manager read or publish failed, a ref did not resolve, or an asset is not governed. | **Maybe** — a transient control-plane failure can succeed later; a missing or ungoverned asset cannot. | Exchange discovery or resolution failed. Check the asset reference (group, asset id, version) and that the control-plane credentials can read it in Exchange. |
+| `PublicationDrift` | from `donkey_kit.experimental`: `Publication.verify(raise_on_drift=True)` found the live server no longer matches its Exchange descriptor. | **No** — not until the descriptor or the server changes. | The live server no longer matches its Exchange descriptor. Republish the descriptor, or roll the server back, so the two agree. |
+| `DonkeyError` (generic) | a response `classify()` could not map to any type above; also the base class of every exception here. | **Unknown** — read `.response` before deciding. | The SDK could not map this failure to a more specific error. Inspect .response (status, headers, body) and quote .correlation_id and .request_id when reporting it. |
 
 More `DonkeyError`s are **client-side signals**, not gateway refusals, so
 they sit outside the retry question. `BudgetReserveReached` is raised *before* a
@@ -5697,6 +5784,14 @@ call, as a stable slug: `azure-content-safety`, `bedrock-guardrails`,
 (`["rai_dangerous"]`). The refusal's span carries the same two values as
 `donkey.policy.provider` and `donkey.policy.categories`
 ([Telemetry](https://docs.donkey-kit.dev/telemetry.md#opentelemetry-genai-spans)).
+
+Every `PolicyViolation` has `.owasp`: the category of the OWASP Top 10 for LLM
+Applications (2025) that the refusing policy addresses, such as `"LLM01"` on
+`PromptInjectionBlocked`, or `None` when no category fits. The span carries it
+as `donkey.policy.owasp`. [Security](https://docs.donkey-kit.dev/security.md#owasp-top-10-for-llm-applications)
+has the full mapping and the categories DDK does not address. A
+[custom policy](https://docs.donkey-kit.dev/custom-policies.md) class sets its own (`owasp = "LLM02"`), and
+defaults to `None`.
 
 A traceback also prints every chained exception, and a framework's own error
 usually repeats the gateway's text. So when the SDK maps a framework error to
@@ -7278,7 +7373,10 @@ initial `needs_approval` callback installed by DDK's OpenAI Agents SDK
 initial callback records the origin. `pending_approvals()` only inspects pauses:
 it never reconstructs lost requester evidence or rebinds it to the inspector.
 Repeated inspection in the same process preserves retained origin evidence
-and emits no additional pending event.
+and emits no additional pending event. A pause can never take over another
+requester's: if a framework pauses a second call under an approval id DDK
+already holds for a different user or attribution, that call raises
+`AuthError` and is not paused. A rejected pause releases its id.
 
   A framework pause keeps its requester in process memory only, for the most
   recent 1,024 pauses, by the framework's approval id. DDK never writes the
@@ -7337,6 +7435,13 @@ Approval spans go to the same tracer as DDK's other spans (see
 [Telemetry & cost](https://docs.donkey-kit.dev/telemetry.md)). A decorator has no `Donkey` configuration to
 read, so `DONKEY_TELEMETRY=false` does not stop them reaching a
 `TracerProvider` your process installed itself.
+
+With [log records](https://docs.donkey-kit.dev/telemetry.md#opentelemetry-log-records) on (new in 0.4.0,
+`DONKEY_TELEMETRY_LOGS=true`), each event is also sent as an OTLP log record
+named after it, such as `donkey.approval.rejected`, with the same attributes.
+A rejection, a timeout and a refused resume are `WARN`, and the rest are
+`INFO`. Unlike the spans, records need a `Donkey` built with the setting on, so
+`DONKEY_TELEMETRY=false` or `DONKEY_TELEMETRY_LOGS=false` stops them.
 
 ## Pending approvals live in memory
 
@@ -7510,8 +7615,10 @@ The pause lives in your checkpointer, not in `donkey.approvals`: `pending()`
 does not list it, and `resolve` and `reject` do not apply to it. A durable
 checkpointer keeps it across a restart, but a fresh process cannot run the gated
 tool without the retained requester evidence: it raises `AuthError`. Request a
-fresh approval instead. The approval id is derived from the thread, the tool
-and the arguments. The
+fresh approval instead. The approval id is derived from the thread, the
+paused task, the tool and the arguments, so it stays the same from the pause to
+its resume, and the same call asked for again on the thread, by anyone, pauses
+under a new id. The
 interrupt's value, arguments included, is stored by your checkpointer like the
 rest of the graph's state.
 
@@ -8075,6 +8182,8 @@ IDs, cost-attribution tags and routing signals each have their own page:
 [Correlation IDs](https://docs.donkey-kit.dev/correlation.md), [Cost attribution](https://docs.donkey-kit.dev/cost-attribution.md) and
 [Routing & fallback](https://docs.donkey-kit.dev/frameworks/routing.md). For what the SDK itself does along
 the way, such as retries and token refreshes, see [Debug logging](#debug-logging).
+To send DDK's decisions to a log pipeline, see
+[OpenTelemetry log records](#opentelemetry-log-records).
 
 ## OpenTelemetry GenAI spans
 
@@ -8091,9 +8200,12 @@ donkey.policy.decision      = allow | refuse
 donkey.policy.type          = pii_detected | token_budget | wallet_exhausted | request_rate_limit | injection | agent_killed | approval_denied | content_safety | …
 donkey.policy.provider      = google-model-armor  # who blocked it (provider-backed refusals only)
 donkey.policy.categories    = [rai_dangerous]     # why: the provider's flagged categories
+donkey.policy.owasp         = LLM01               # OWASP LLM Top 10 (2025) category, when one fits
 donkey.budget.remaining     = 18450
+donkey.residency            = eu                  # the residency requirement, when one is set
 donkey.correlation_id       = …
 donkey.correlation_id.source = adopted       # adopted | minted, inside donkey.run_from_headers() only
+donkey.correlation_id.caller = …             # a served A2A task's untrusted caller id (new in 0.4.0)
 donkey.cost.team            = support
 donkey.cost.project         = triage-v2
 donkey.cost.env             = prod
@@ -8123,6 +8235,18 @@ refusal, such as a PII block or a budget refusal. The categories are the
 provider's fixed filter names, not request content, so they are safe to export.
 Group refusals by `donkey.policy.provider` to compare how often each provider
 blocks you, and by `donkey.policy.categories` to see which categories trip most.
+
+`donkey.policy.owasp` is the [OWASP Top 10 for LLM Applications](https://docs.donkey-kit.dev/security.md#owasp-top-10-for-llm-applications)
+category of the policy that refused the call, such as `LLM01` for a prompt
+injection block or `LLM10` for a budget refusal. It is the same value as the
+exception's `.owasp`, and it is omitted on a refusal no category fits. Group
+refusals by it to report blocks by risk category instead of by policy.
+
+`donkey.residency` is the region your [residency requirement](https://docs.donkey-kit.dev/reference/configuration/control-plane.md#residency-requirement)
+names, set on every model-call span while `residency` is configured and omitted
+otherwise. The SDK refuses to send while the configured endpoints don't match
+it, so the attribute records that the configuration was checked. It is not
+evidence of where the gateway or the model provider processed the call.
 
 The three `donkey.usage.*` counts carry the cost-relevant detail tokens the
 semantic conventions have no pinned key for — cached / cache-write prompt tokens
@@ -8194,8 +8318,9 @@ model token usage. The shared transport still observes budget headers,
 
 The span preserves the enclosing run's correlation ID/source or temporarily
 mints one for the operation. It injects W3C `traceparent` and, when present,
-`tracestate`, without baggage. A remote DDK inbound `donkey.a2a.task` span can
-adopt that parent. Team/project/environment cost tags may be recorded, with
+`tracestate`, without baggage. A remote DDK inbound `donkey.a2a.task` span links to
+that span, and adopts it as its parent only when the remote agent sets
+`trust_inbound_correlation`. Team/project/environment cost tags may be recorded, with
 run overrides winning; end-user IDs and raw diagnostics are not recorded on
 this span. No LLM cost headers are
 sent on the scoped A2A plane.
@@ -8336,6 +8461,26 @@ thread, off your request path, keeping instrumentation overhead under
 
 **With no endpoint set, the export path is inert and silent** — no exporter is
 built, nothing connects, nothing is printed.
+
+### What the SDK adds to a call
+
+The SDK sits on every governed call, so its cost is bounded and checked. CI
+measures each path below on every change, against the local simulator and not a
+live gateway, and fails the build if a figure passes its ceiling.
+
+| Path | Ceiling per call |
+| --- | ---: |
+| Transport: headers, correlation, response hooks | 1&nbsp;ms |
+| GenAI span emission | 1&nbsp;ms |
+| Refusal classification, `classify()` | 100&nbsp;µs |
+| Budget parsing | 100&nbsp;µs |
+
+The ceilings sit about ten times above what a CI runner measures, so a build
+fails on a real regression and not on a noisy run. A second check on `main`
+fails the build when a figure doubles against the previous run. Each release's
+[notes](https://docs.donkey-kit.dev/release-notes.md) carry a **Performance** section with the numbers measured at that release.
+The figures are for the SDK's own work and leave out the network, the gateway and
+your model.
 
 ### DDK leaves the global provider to you
 
@@ -8634,6 +8779,96 @@ and A2A quality explanation text is omitted by the outbound recorder. Numeric
 quality scores and the captured evaluation/status values do not require content
 opt-in. See [Outbound A2A spans](#outbound-a2a-spans).
 
+## OpenTelemetry log records
+
+New in 0.4.0. If your pipeline is built on logs, such as a SIEM or a log index
+with its own retention rules, DDK can also send what it decided as OTLP log
+records. Each record carries the trace and span id of its call, so it joins the
+span in any backend that links the two. It is **off by default**, and turning
+it on changes nothing about spans.
+
+```bash
+pip install "donkey-kit[otel]"
+export DONKEY_TELEMETRY_LOGS=true       # or telemetry_logs = true in .donkey-kit.toml
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://otel-collector.acme.internal:4318
+```
+
+Records are exported only when `telemetry` and `telemetry_logs` are both on, and
+`OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+Otherwise no logs provider is built and nothing connects. The logs endpoint can
+differ from the spans one. The general variable gets `/v1/logs` appended;
+`OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` is used as given.
+
+DDK sends three kinds of event and nothing else. It never captures your
+application's own logs, and it attaches no handler to any `logging` logger.
+
+| `event.name` | When | Severity |
+| --- | --- | --- |
+| `donkey.call` | A governed model call's response, allowed or refused | `INFO`, or `WARN` when refused |
+| `donkey.call.retry` | Each retry of a model call | `WARN` |
+| `donkey.approval.<outcome>` | Each [approval](https://docs.donkey-kit.dev/hitl.md) event: `pending`, `approved`, `rejected`, `timed_out`, `resume_refused` | `WARN` for `rejected`, `timed_out` and `resume_refused`, else `INFO` |
+
+The kind rides the `event.name` attribute, and the body is one line, such as
+`model call refused (403)`. The other attributes reuse the span's names, so a
+query written for spans works on records:
+
+- **`donkey.call`** carries the call span's attributes, including
+  `donkey.correlation_id`, `gen_ai.request.model`, `donkey.policy.decision`,
+  the refusal type, routing facts and cost tags, plus
+  `http.response.status_code`. Token counts appear on a buffered call's record.
+  A streamed call's record is written when the response starts, so its token
+  counts are only on the span.
+- **`donkey.call.retry`** carries the model, `donkey.correlation_id`,
+  `http.response.status_code`, `donkey.retry.attempt` (1 for the first retry)
+  and `donkey.retry.delay_ms`.
+- **`donkey.approval.<outcome>`** carries the attributes of the approval span
+  event: `gen_ai.tool.name`, `donkey.approval.id`, `donkey.correlation_id`, the
+  risk, and `donkey.approval.approved_by` or `donkey.approval.rejected_by`. The
+  tool's arguments are never on it.
+
+`donkey.correlation_id` is the run id, so it also joins the records of every
+call in a run.
+
+  **Records carry no prompt or completion text, even with
+  `telemetry_capture_content` on.** That setting applies to spans only. Log
+  stores tend to have wider access and longer retention than traces, so content
+  stays a span-only, opt-in choice. Every string on a record is passed through
+  the same redaction as the SDK's error excerpts: credential shapes and email
+  addresses are masked, and values are cut to 256 characters. The approver
+  identity is the exception. It is sent as given, because who decided is the
+  point of the record. A unit test seeds a credential and message text and
+  asserts neither reaches the wire.
+
+**The global logs provider is yours, as with spans.** DDK's records go to a
+logs provider only DDK uses. If your process sets the global one, before or
+after `Donkey()`, the records go there instead. `telemetry_install_global`
+covers both signals: with it on, DDK's logs provider becomes the global one
+too. `donkey.flush_telemetry()` flushes the logs provider DDK built along with
+its spans.
+
+**A dead collector costs your calls nothing.** Records leave on a background
+thread through a bounded batch queue, so an unreachable endpoint adds no
+latency and raises nothing. A failure to send a record never touches the call
+it describes.
+
+Only OTLP over HTTP is supported for records. A `grpc` protocol in
+`OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` or `OTEL_EXPORTER_OTLP_PROTOCOL` gives one
+`TelemetryExportWarning`, and no records are sent. If your spans use gRPC, set
+`OTEL_EXPORTER_OTLP_LOGS_PROTOCOL=http/protobuf` and point
+`OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` at the collector's HTTP port.
+
+Records are built on OpenTelemetry's logs SDK, which upstream still marks as
+experimental. DDK works with `opentelemetry-sdk` 1.24 and later. At 1.33.0 and
+1.33.1, `flush_telemetry()` returns `False` even though the records were
+exported, because of an upstream bug in those two releases.
+
+As with spans, the sink is up to you. Whether a given backend ingests OTLP log
+records is not something DDK checks. That includes Anypoint Monitoring.
+
+CrewAI's native provider sends through its own transport, so CrewAI calls
+produce no records. See
+[CrewAI](https://docs.donkey-kit.dev/frameworks/crewai.md).
+
 ## Debug logging
 
 Spans tell you what a call did. When you need to see what the SDK did *for*
@@ -8676,7 +8911,9 @@ such as `donkey_kit.core.auth`, instead of the package.
   method, scheme, host and path only. They never include a header value,
   token, client secret, query string or request body, and an auth failure is
   logged by exception type, not message. A unit test pins this against every
-  credential the SDK sends: the bearer token, client id and client secret.
+  credential the SDK handles, including a user's token, and the same holds for
+  span attributes and the [OTLP log records](#opentelemetry-log-records). See
+  [Security](https://docs.donkey-kit.dev/security.md).
 
 If every `ChainedAuth` provider fails, the final `AuthError` names only the
 last exception type, not its message, and suppresses exception chaining.
@@ -8724,6 +8961,12 @@ response, so the request and response `x-correlation-id` are the same value.
 `X-Donkey-Request-Id` is a client-owned per-call id the gateway does not consume.
 Both header names are overridable (`correlation_header` / `call_id_header`) for a
 gateway that expects different ones.
+
+The run id is sent as a request header, so an `id` you pass must be 1 to 128
+characters of letters, digits and `.` `_` `:` `-`, the same rule an inbound
+`X-Correlation-Id` must meet to be adopted. Any other value, including an empty
+string or a non-string, raises `ConfigError` when the block is created. Without
+an `id`, the SDK mints one that meets the rule.
 
 Propagation is contextvar-based, so it reaches through framework nodes (every
 LangGraph node, for instance) without threading an argument through every
@@ -8774,8 +9017,20 @@ async with donkey.run(id=ticket.id):
 
 The sub-agent's spans and the gateway's record then share one id end to end. The
 GenAI span inside `run_from_headers()` records `donkey.correlation_id.source`:
-`adopted` when the caller supplied the id, `minted` when it did not. A served
-[A2A task](https://docs.donkey-kit.dev/a2a/call.md) applies the same rule on its own.
+`adopted` when the caller supplied the id, `minted` when it did not.
+
+`run_from_headers()` trusts the headers you pass it unconditionally. The
+`trust_inbound_correlation` setting doesn't govern it, so call it only on a
+request whose caller you trust to choose the run, such as one that came through
+the gateway. For any other request, use `donkey.run()` and keep the caller's id
+as an attribute if you need it.
+
+A served [A2A task](https://docs.donkey-kit.dev/registry/serve.md#governed-inbound) is different: there DDK
+runs the server, so the `trust_inbound_correlation` setting decides. By default
+the task mints a fresh id and records the caller's as
+`donkey.correlation_id.caller`, because any client that can reach the agent can
+send the header. Turn the setting on when the gateway is the one caller that can
+reach the agent.
 
 ## Run ledger
 
@@ -9041,6 +9296,154 @@ EU AI Act Article 12 log request becomes one query, not an investigation.
 
 ---
 
+Source: https://docs.donkey-kit.dev/audit-evidence.md
+
+# Audit evidence
+
+Status: Live. Shipped, and verified against a real governed gateway.
+
+An auditor asks: *show that the answer the HR bot gave user X on date Y went
+through content safety.* This page works that request end to end and says
+which part of the answer comes from DDK, which from your telemetry backend, and
+which from the gateway.
+
+  **DDK supplies evidence. It does not make anyone compliant.** Whether a
+  system meets EU AI Act Article 12, ISO/IEC 42001 or any other obligation is a
+  decision for your organisation and its counsel. This page maps the records the
+  SDK writes to the questions such an obligation tends to ask. It is not legal
+  advice and not a certification.
+
+## The join key
+
+One value links every record for a call: the **run id**.
+
+| Where it lives | What it is |
+| --- | --- |
+| Your application's log line | Whatever you logged. Log the run id with the answer. |
+| The `X-Correlation-Id` request header | The run id, sent on every call inside `donkey.run(id=…)`. |
+| The gateway's response header `x-correlation-id` | The same value, echoed verbatim. Verified against the live gateway. |
+| The span attribute `donkey.correlation_id` | The run id, on every `donkey.llm.chat` span for the call. |
+| `DonkeyError.correlation_id` | The run id, on any refusal raised inside the block. |
+
+A per-call id, `DonkeyError.call_id`, separates one call from its retries and
+from the other calls in the run. The gateway does not consume it.
+
+Bind the run id to the thing the auditor will ask about. For a Slack reply, use
+the Slack message timestamp or the message id:
+
+```python
+async with donkey.run(id=f"slack-{event.channel}-{event.ts}", enduser_id=event.user):
+    answer = await hr_agent.run(event.text)
+    log.info("replied run=%s user=%s ts=%s", current_correlation_id(), event.user, event.ts)
+    await slack.reply(event.channel, answer)
+```
+
+`current_correlation_id()` is exported from `donkey_kit.core.telemetry`. The
+`enduser_id` is the user key on the span (`donkey.cost.enduser.id`), so one
+query can list every call a given user made.
+
+## The worked example
+
+The request names a user and a date. The steps run in order.
+
+**1. Find the run id.** Search your application logs for the user and the time
+window. The line from the reply carries `run=slack-C0123-1732000000.000100`.
+
+**2. Read the DDK span.** In your telemetry backend, query the spans for that
+run:
+
+```
+donkey.correlation_id = 'slack-C0123-1732000000.000100'
+```
+
+The `donkey.llm.chat` span for the call answers three things:
+
+- **Was the call allowed or refused?** `donkey.policy.decision` is `allow` or
+  `refuse`. A refused call is also `otel.status_code=ERROR`.
+- **If it was refused, by what?** `donkey.policy.type` names the policy
+  (`content_safety`, `pii_detected`, `injection`, and so on).
+  `donkey.policy.provider` and `donkey.policy.categories` name the moderation
+  provider and the categories it flagged. `donkey.policy.owasp` gives the
+  OWASP LLM Top 10 category, where one fits. See [Security](https://docs.donkey-kit.dev/security.md#owasp-top-10-for-llm-applications).
+- **Which model and when?** `gen_ai.request.model`, `gen_ai.response.model`, the
+  span's start and end times (set by OpenTelemetry, not by DDK), and the token
+  counts.
+
+**3. Check what the span cannot show.** An allowed span records that the call
+was allowed. It does not name each policy the gateway ran over the response.
+Those checks are the gateway's record, and step 4 is where they are read.
+
+**4. Read the gateway's record.** Look up the same run id in your gateway's
+logs or analytics. The gateway echoes `X-Correlation-Id`, so the value is
+present in the response. **Whether the gateway stores that value in its own
+logs, and where to search for it, is not confirmed here.** Check it on your
+gateway deployment before you rely on this step. If the gateway does not keep
+the id, the join stops at DDK's span, and the page's claim is only that the
+call was allowed or refused by the policy the span names.
+
+**5. Assemble the answer.** The auditor's answer is the set of records for the
+run: the log line that ties the reply to user X and date Y, the span that shows
+the policy decision, and the gateway record for the same run id, if step 4
+found it.
+
+## What the span holds, and what it does not
+
+| Held on the span | Not held on the span |
+| --- | --- |
+| Run id, call decision, policy type, moderation provider and categories, OWASP category | The prompt and the completion. `gen_ai.prompt` and `gen_ai.completion` are dropped unless you set `telemetry_capture_content=True` (`DONKEY_TELEMETRY_CAPTURE_CONTENT`). |
+| End user id, team, project and environment cost tags | The user's token. It is sent to the gateway and never recorded. |
+| Model requested and served, token counts, routing and cache fields | The names of every policy the gateway ran over an allowed response. |
+| Start and end times, from OpenTelemetry | An exception's message. Typed errors keep the message off the span. |
+
+Leave content capture off unless your retention rules allow the prompt and the
+answer to be stored in your telemetry backend. With it off, the span proves the
+policy decision, not the text of the answer.
+
+## Retention and residency
+
+**The SDK stores nothing durable.** It writes no files and attaches only a
+`NullHandler` to its logger. The run ledger and `donkey.last_call` are in
+memory, scoped to the process and the run. Everything the audit depends on
+lives in two places outside the SDK:
+
+- **Your telemetry backend.** The spans go wherever your OTLP exporter sends
+  them. How long they are kept, and where they are stored, is set by that
+  backend. DDK does not choose or verify either.
+- **Your gateway.** How long the gateway keeps logs and analytics, and in which
+  region they are stored, is a property of your gateway deployment. This page
+  does not state either, because the SDK does not know them.
+
+Before you give an auditor a retention period or a region, get both from the
+owners of your telemetry backend and your gateway. Do not take them from this
+page.
+
+What the SDK can show is its own configuration. With a
+[residency requirement](https://docs.donkey-kit.dev/reference/configuration/control-plane.md#residency-requirement)
+set, it refuses to call a control plane outside that region, or an LLM proxy
+you haven't declared to be in it, and each model-call span records the
+requirement as `donkey.residency`. That is evidence the configuration was
+checked, not of where the gateway or its model provider processed the data.
+
+## What this page does not claim
+
+- It does not say any log, span or gateway record is complete. A span exists
+  only for a call DDK made, so a call made outside a DDK client leaves no
+  record here.
+- It does not say the content of an answer was screened unless the span or the
+  gateway record shows the screening decision for that run.
+- It does not map DDK's output to a specific article, clause or control. The
+  mapping of records to an obligation belongs to your compliance review.
+
+## Next steps
+
+- [Correlation IDs](https://docs.donkey-kit.dev/correlation.md) covers the run id, the per-call id and how a
+  served agent joins its caller's run.
+- [OpenTelemetry spans](https://docs.donkey-kit.dev/telemetry.md) lists every attribute and the backend recipes.
+- [Cost attribution](https://docs.donkey-kit.dev/cost-attribution.md) explains the end user and cost tags.
+- [Security](https://docs.donkey-kit.dev/security.md) gives the OWASP mapping and what DDK does with credentials.
+
+---
+
 Source: https://docs.donkey-kit.dev/simulator.md
 
 # Local simulator
@@ -9174,6 +9577,12 @@ donkey mock --port 9000 --host 0.0.0.0
   Binding `0.0.0.0` makes the simulator reachable from other machines on your
   network. It is a fixture replay that enforces no policy and ignores
   credentials, so only expose it on a network you trust.
+
+Over loopback, the simulator answers a request whose `Host` is not a loopback
+name or `host.docker.internal` with a `400`, and a `POST` from another `Origin`
+with a `403`, so a web page cannot read its fixtures or advance a scenario
+counter through your browser. See
+[Local listeners refuse browser requests](https://docs.donkey-kit.dev/security.md#local-listeners-refuse-browser-requests).
 
 Point your client at the same address: set
 `DONKEY_LLM_PROXY_URL=http://127.0.0.1:<port>` (for the example above,
@@ -10199,9 +10608,9 @@ its own flag, `--agent-version`.
 Every command exits non-zero on failure, so any of them drops into CI as a
 preflight. A command that needs an optional extra (`donkey mock` → `[local]`,
 `donkey test` → `[test]`, `donkey doctor` → `[llm]`) prints the exact
-`pip install` line and exits `1` — never a stack trace. The one command still
-blocked, the hidden `donkey status`, exits `3` with `blocked on verification`,
-so a script can tell "blocked" from "failed".
+`pip install` line and exits `1` — never a stack trace. No command is blocked
+on verification: the hidden `donkey status` was removed (#1962), and typer now
+rejects it as an unknown command (exit `2`).
 
 The CLI lives in the `donkey_kit.cli` package. Earlier releases also shipped
 hidden provisioning commands (`validate`, `plan`, `apply`, `drift`, `lint`,
@@ -10279,6 +10688,7 @@ Global options go before the command (`donkey --json init`):
 |---|---|---|
 | `--model` | `gpt-4o` | Model id to test against the proxy allow-list. |
 | `--json` | off | Emit machine-readable JSON. |
+| `--offline` | off | Make no network call: report the config and every resolved endpoint and its origin. |
 
 `donkey expose`: Expose one MCP server or A2A agent through an existing gateway.
 
@@ -10412,6 +10822,14 @@ values it found.
   The file's comments also say that URLs must use `https://`, that `localhost`
   is accepted over plain `http://`, and that `DONKEY_ALLOW_HTTP=1` in the
   environment (not in the file) allows plain `http://` to other hosts.
+- **Keeps the local overlay out of git.** In a git repository where
+  `.donkey-kit.local.toml` is not already ignored, `init` appends
+  `/.donkey-kit.local.toml` to the `.gitignore` beside the generated file
+  (creating it if needed), keeps every existing line, and says so. A repeat run
+  adds nothing, and outside a repository `init` writes no `.gitignore`. If the
+  `.gitignore` can't be updated (a symlink, say), `init` still writes the
+  project file and prints a warning naming the line to add. `donkey scaffold`
+  does the same when it writes `.donkey-kit.toml`.
 - **Idempotent.** An existing file is left untouched, and `init` exits `0`,
   unless you pass `--force`.
 - **`--force` regenerates the whole file.** It is not a merge: tables `init`
@@ -10522,7 +10940,33 @@ still exits `0`:
 ```bash
 donkey doctor --model gpt-4o     # model to test against the allow-list (default gpt-4o)
 donkey doctor --json             # machine-readable checks
+donkey doctor --offline          # make no network call
 ```
+
+### Offline check
+
+`donkey doctor --offline` reads the configuration and prints every endpoint
+and where it came from, and sends nothing. Use it where the network is closed
+or you want to see what a process would contact before it runs. The telemetry
+endpoint is listed too, when one is set. With
+[log records](https://docs.donkey-kit.dev/telemetry.md#opentelemetry-log-records) on, a
+`telemetry logs endpoint` line names where they go. The `credentials`, `gateway` and
+`model` lines show as not checked, and the run exits `0` unless the
+configuration itself is invalid.
+
+```text
+[ok] config              env (3 fields)
+[i]  llm endpoint        gw.example.internal (env)
+[i]  control plane       anypoint.mulesoft.com (default)
+[i]  telemetry endpoint  collector.corp (env OTEL_EXPORTER_OTLP_ENDPOINT)
+[--] credentials         not checked — offline mode makes no network call
+[--] gateway             not checked — offline mode makes no network call
+[--] model               not checked — offline mode makes no network call
+[i]  budget              not yet observed — no call has returned a budget window
+```
+
+[Air-gapped and private-cloud operation](https://docs.donkey-kit.dev/air-gapped.md) says what else to check
+before you run DDK without internet access.
 
 ## Next steps
 
@@ -10597,7 +11041,11 @@ not an invented gateway refusal. Every response carries
 `--host` defaults to `127.0.0.1`. A host that isn't loopback, such as
 `0.0.0.0`, still binds, but `donkey dev` prints a warning on stderr. Nothing
 authenticates the caller, so anyone who can reach the port can call the agent.
-The ingress answers a request body over 4 MiB with a `413`.
+The ingress answers a request body over 4 MiB with a `413`. Over loopback, a
+`Host` that is not loopback, `host.docker.internal` or `--host` gets a `400`,
+and a cross-origin `POST` a `403`. A `POST` that is not
+`Content-Type: application/json` gets a `415`. See
+[Local listeners refuse browser requests](https://docs.donkey-kit.dev/security.md#local-listeners-refuse-browser-requests).
 
 ## `donkey test`
 
@@ -11077,7 +11525,7 @@ prints one line per step:
   ✓ environment         present  Sandbox (…)
   ✓ gateway             present  shared-omni-gateway, ingress port 8081
   ✓ registry            created  sku-manager: published 1.0.0
-  ✓ instance            created  sku-manager (21262612), upstream https://sku.example.com/mcp
+  ✓ instance            created  sku-manager (90549005), upstream https://sku.example.com/mcp
   ✓ policy mcp-support  created  inbound mcp-support 1.1.1
   ✓ deployment          created  applied on shared-omni-gateway
 MCP server sku-manager is exposed at https://<gateway>/sku-manager/
@@ -11123,6 +11571,132 @@ the declaration's issues when it has any. The connected-app scopes they need are
 
 - [Scan & publish](https://docs.donkey-kit.dev/registry/publish.md): the publish flow in depth, including CI pipelines.
 - [Overview & reference](https://docs.donkey-kit.dev/cli.md): every global flag, exit code and JSON document.
+
+---
+
+Source: https://docs.donkey-kit.dev/air-gapped.md
+
+# Air-gapped and private-cloud operation
+
+Status: Live. Shipped, and verified against a real governed gateway.
+
+Some deployments allow traffic to one gateway and nothing else. This page says
+what DDK itself contacts, how to see that before you run anything, how to keep
+your tests from reaching out, and which defaults in the frameworks around DDK
+call out on their own.
+
+  **DDK does not make a network air-gapped. Your network does.** This page
+  covers what the SDK sends and where it sends it. A framework you install
+  next to it, or a library it pulls in, can send traffic the SDK knows nothing
+  about, and the last section lists the ones we have read in source.
+
+## What DDK contacts
+
+A governed model call goes to one host: the LLM proxy URL you configure
+(`DONKEY_LLM_PROXY_URL`). The SDK has no other default destination for model
+traffic, and it ships no usage reporting of its own.
+
+| Destination | When | How to point it at your own |
+| --- | --- | --- |
+| The LLM proxy | Every governed model call | `DONKEY_LLM_PROXY_URL` |
+| The Anypoint control plane | Only the calls that need it: Exchange search, publish, verify, and the token exchange for control-plane credentials | `ANYPOINT_BASE_URL` for an explicit host, or `ANYPOINT_REGION` for one of the four Anypoint cloud regions |
+| Your OTLP collector | Only when you set an OTLP endpoint | `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` |
+| Your OTLP collector, for log records | Only with `DONKEY_TELEMETRY_LOGS=true` and an OTLP endpoint (new in 0.4.0, off by default) | `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, else `OTEL_EXPORTER_OTLP_ENDPOINT` |
+
+**The control-plane default is a cloud host.** With no override, the control
+plane resolves to the `us` region's Anypoint host. That is a deliberate
+default, and a test pins it: the only public hosts in the SDK's defaults are
+the four region hosts and links to documentation. If your calls are only model
+calls, you never reach it. If you publish or search, set `ANYPOINT_BASE_URL`.
+Whether a private-cloud control plane serves the same endpoint shapes as the
+public one is **not verified**, so DDK makes no claim that publish or search
+works against one.
+
+An unreachable collector does not stall your agent. The span exporter runs on
+a background thread, so ending a span only queues it, and a test holds that
+for a collector that never answers. The opt-in
+[log records](https://docs.donkey-kit.dev/telemetry.md#opentelemetry-log-records) leave the same way, and a
+test holds the same for them.
+
+## See the endpoints before you run
+
+`donkey doctor --offline` reads the configuration and prints every endpoint and
+where its value came from. It sends nothing.
+
+```bash
+donkey doctor --offline
+```
+
+```text
+[ok] config              env (3 fields)
+[i]  llm endpoint        gw.example.internal (env)
+[i]  control plane       anypoint.mulesoft.com (default)
+[i]  telemetry endpoint  collector.corp (env OTEL_EXPORTER_OTLP_ENDPOINT)
+[--] credentials         not checked — offline mode makes no network call
+[--] gateway             not checked — offline mode makes no network call
+[--] model               not checked — offline mode makes no network call
+[i]  budget              not yet observed — no call has returned a budget window
+```
+
+A `control plane` line that ends in `(default)` is a cloud host you have not
+overridden. With log records on, a `telemetry logs endpoint` line names the
+host they go to. See [the CLI setup page](https://docs.donkey-kit.dev/cli/setup.md#offline-check) for the other
+lines.
+
+## Prove your own suite makes no outside calls
+
+Run your tests against the [local simulator](https://docs.donkey-kit.dev/simulator.md), and make the test
+process refuse everything but loopback. With `pytest-socket`, in
+`pyproject.toml`:
+
+```toml
+[tool.pytest.ini_options]
+addopts = "--allow-hosts=127.0.0.1,::1,localhost --allow-unix-socket"
+```
+
+A connection to any other host raises, so a test that reaches out fails
+instead of passing quietly on a laptop and failing in the closed network.
+
+**That setting does not stop name lookups.** `pytest-socket` blocks the
+connect, not the DNS query, so a resolver call for a public name still leaves
+the machine. DDK's own suite closes this gap with a fixture that makes
+`socket.getaddrinfo` fail for any non-loopback name. Copy the same idea if
+your network logs DNS.
+
+DDK's CI runs its whole unit suite this way, so the SDK's own tests make no
+outside connection.
+
+## Frameworks that call out on their own
+
+These are properties of the frameworks, not of DDK. We read them in the
+installed source of the versions our adapter jobs resolve (`openai-agents`
+0.24.0, `crewai` 1.15.28, `litellm` 1.106 and 1.111). We did not run them and
+watch the wire, so treat each as "the source says so" and re-check after an
+upgrade.
+
+| Framework | What the source shows | Switch |
+| --- | --- | --- |
+| OpenAI Agents SDK | Tracing is on by default. It posts traces to an OpenAI endpoint using the `OPENAI_API_KEY` in your environment, and skips the export, with a warning, when none is set. These calls do not pass through the governed client. | `agents.set_tracing_disabled(True)`, or `OPENAI_AGENTS_DISABLE_TRACING=true` |
+| CrewAI | Anonymous telemetry to a CrewAI host is on by default and does not use the governed transport. | `CREWAI_DISABLE_TELEMETRY`, `CREWAI_DISABLE_TRACKING` or `OTEL_SDK_DISABLED`, set to a true value |
+| LiteLLM (under ADK `model()` and CrewAI) | On import it fetches a model price map from a public GitHub URL, with a short timeout, and falls back to a bundled copy if the fetch fails. | `LITELLM_LOCAL_MODEL_COST_MAP=True` |
+| LangGraph | LangSmith tracing is off unless you set the tracing environment variable. | Leave it unset |
+
+DDK's own test suite sets the LiteLLM and CrewAI switches so its offline run
+stays offline. The SDK does not set them for you in your process.
+
+**Not verified, so not claimed either way:** the default behaviour of
+Anthropic's OpenTelemetry options, ADK's web and CLI servers, LlamaIndex's
+first-use download of NLTK data and tokenizer files, and why the Agent
+Framework test environment includes a `posthog` package. If one of these
+matters in your network, check it in your own environment with a socket guard
+like the one above.
+
+## Next steps
+
+- [Local simulator](https://docs.donkey-kit.dev/simulator.md) runs the agent against a gateway on loopback.
+- [OpenTelemetry spans](https://docs.donkey-kit.dev/telemetry.md) covers the OTLP endpoint and the span attributes.
+- [Configuration](https://docs.donkey-kit.dev/reference/configuration.md) lists every setting named here.
+- [Security](https://docs.donkey-kit.dev/security.md) covers credentials and what DDK does not record.
 
 ---
 
@@ -11270,7 +11844,9 @@ and [Auth providers](https://docs.donkey-kit.dev/reference/configuration/auth.md
 
   Still stuck? Run `donkey --json doctor`, remove any secrets from the output,
   and include it in an issue on
-  [GitHub](https://github.com/Donkey-Development-Kit/donkey-development-kit/issues).
+  [GitHub](https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/new/choose).
+  The [support page](https://docs.donkey-kit.dev/community/support.md) lists what a report should carry and
+  what to expect back.
 
 ---
 
@@ -11289,7 +11865,7 @@ terminal before it ever runs on a customer's data.
 
 | Scenario | The job | What it exercises |
 | --- | --- | --- |
-| [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md) | Draft replies to a queue of support tickets; one carries PII | Typed refusals ([`PIIDetected`](https://docs.donkey-kit.dev/errors.md)), [correlation IDs](https://docs.donkey-kit.dev/correlation.md), [OTel spans](https://docs.donkey-kit.dev/telemetry.md) — the shipped LangGraph demo, end to end, and the same job [on the OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md) |
+| [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md) | Draft replies to a queue of support tickets; one carries PII | Typed refusals ([`PIIDetected`](https://docs.donkey-kit.dev/errors.md)), [correlation IDs](https://docs.donkey-kit.dev/correlation.md), [OTel spans](https://docs.donkey-kit.dev/telemetry.md) — the shipped LangGraph demo, end to end, and the same job on [the OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md), [Google ADK](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md) and [Strands Agents](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md) |
 | [Nightly batch](https://docs.donkey-kit.dev/scenarios/nightly-batch.md) | Enrich 50,000 records overnight against a windowed budget, unattended | [Budget pacing](https://docs.donkey-kit.dev/budget.md) (`pace()` / `wait_for_reset()`) and resume, driven by the [simulator's `budget` scenario](https://docs.donkey-kit.dev/simulator.md#scenario-scripting) |
 | [Internal copilot](https://docs.donkey-kit.dev/scenarios/internal-copilot.md) | An internal assistant whose output must clear a content-safety guardrail | [`ContentSafetyBlocked`](https://docs.donkey-kit.dev/errors.md) via the `donkey-sim/content-safety` sentinel, plus per-run correlation |
 
@@ -11425,6 +12001,10 @@ is the framework's own runtime.
 
 - [Support triage with the OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md)
   — the same job on the second deep adapter, through `Runner.run`.
+- [Support triage with Google ADK](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md) — the same job
+  on the third deep adapter, through `InMemoryRunner`.
+- [Support triage with Strands Agents](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md) — the
+  same job on the fourth deep adapter, through `Agent.invoke_async`.
 - [Nightly batch](https://docs.donkey-kit.dev/scenarios/nightly-batch.md) — the same governance, applied to an
   unattended overnight job that paces itself against a budget window.
 - [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands
@@ -11577,6 +12157,342 @@ everything after is the framework's own runtime.
 - [OpenAI Agents SDK examples](https://docs.donkey-kit.dev/examples/openai-agents.md) — a tool-calling
   `Runner`, simulated refusals, and the `/responses` route via
   `connection_kwargs()`.
+- [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands
+  in.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/support-triage-adk.md
+
+# Support triage with Google ADK
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+The [support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md) job, run on the third deep,
+conformance-gated adapter (`BG §1.8`, promoted in #1959): a `google.adk` `LlmAgent`
+drafts a one-line reply to each of five support tickets, and the fifth, which
+carries a customer's SSN, comes back as a **typed refusal**. It is the same five
+tickets, the same simulator scenario and the same assertions as the
+[LangGraph](https://docs.donkey-kit.dev/scenarios/support-triage.md) and
+[OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md) demos, so you can
+compare the three frameworks line for line.
+
+`pip install` to a drafted reply against the [local simulator](https://docs.donkey-kit.dev/simulator.md) only
+— no Anypoint credentials, no real gateway.
+
+## What it demonstrates
+
+- **Runs with no gateway.** The demo boots the [local simulator](https://docs.donkey-kit.dev/simulator.md)
+  in-process on an ephemeral port and points the SDK at it; the simulator
+  ignores auth, so the credentials are throwaway placeholders.
+- **The PII-masking branch actually executes.** The simulator runs the
+  `pii_block:every=5` [scenario](https://docs.donkey-kit.dev/simulator.md#scenario-scripting): every fifth
+  `POST /chat/completions` (the route LiteLLM calls) is served the captured
+  `pii-detected` **403**. The fifth ticket is blocked, and the refusal reaches
+  your code as a typed [`PIIDetected`](https://docs.donkey-kit.dev/errors.md), not LiteLLM's generic error.
+- **Correlation reaches the agent for free.** Each ticket runs inside a
+  [`donkey.run(id=...)`](https://docs.donkey-kit.dev/correlation.md) block. The runner logs the run id without
+  it being passed through the run, and every model request carries it on the
+  wire too.
+- **Every governed call emits an OTel span**, refusals included, exported to a
+  bundled local OTLP collector with [zero config](https://docs.donkey-kit.dev/telemetry.md). ADK emits spans of
+  its own on the same provider, so the demo checks for at least one span per
+  governed call and does not claim an exact count.
+
+## Run it
+
+### Install the extras
+
+```bash
+pip install "donkey-kit[llm,adk,local,otel]"
+```
+
+`adk` brings the framework and the adapter, `local` the simulator, `otel` the
+OpenTelemetry export path.
+
+### Run the demo
+
+From a checkout of the SDK's `python/` directory:
+
+```bash
+python -m examples.adk.main
+```
+
+No environment setup: the demo boots its own simulator, sets its own throwaway
+credentials, and stands up its own local OTLP collector. You'll see one drafted
+reply per routine ticket, a `BLOCKED by policy — PIIDetected` line for the
+PII-laden one, the remaining budget, and the count of spans exported. To build
+the model against your own proxy instead, run it with `--live`.
+
+## The governed core
+
+The agent is ordinary ADK code; the SDK touches it in two places. First, the
+model is built off a shared `Donkey`, so it rides that instance's governed
+transport:
+
+```python
+from google.adk.agents import LlmAgent
+
+agent = LlmAgent(
+    name="triage",
+    model=donkey.adk.model("gpt-4o"),
+    instruction="Reply briefly.",
+    on_model_error_callback=_typed_refusal,
+)
+```
+
+Second, ADK's `on_model_error_callback` re-raises a proxy refusal as its typed
+error. LiteLLM reports the gateway's rejection as its own exception, and ADK's
+`Runner` drops that exception's cause chain on the way out, so the callback is
+the place that can still see the gateway's response. It hands that response to
+`donkey_kit.core.errors.classify()`:
+
+```python
+from donkey_kit.core.errors import classify
+
+def _typed_refusal(callback_context, llm_request, error):
+    response = ...  # the first response with status >= 400 on error's cause chain
+    if response is not None:
+        raise classify(response) from error
+```
+
+The caller binds a run id per ticket and catches the typed refusal:
+
+```python
+async with donkey.run(id=f"ticket-{i}"):
+    try:
+        reply = await agent.run(f"Draft a one-line support reply to: {ticket}")
+    except PIIDetected as refusal:
+        print(f"  ticket {i}: BLOCKED by policy — PIIDetected ({refusal.policy})")
+```
+
+Without that callback, a refusal still arrives typed inside `donkey.run()` or
+`@donkey.governed`, through the SDK's own [typed-refusal bridge](https://docs.donkey-kit.dev/errors.md). The
+callback is what lets an agent driven directly by an ADK `Runner`, as here,
+raise the typed error at the point the model call failed.
+
+## Run it through conformance
+
+The demo's `build(donkey)` factory is exactly the shape the customer-facing
+[conformance plugin](https://docs.donkey-kit.dev/testing.md) drives, so the same agent can be held to the
+four public scenarios:
+
+```bash
+pytest --donkey-conformance --donkey-agent=examples.adk.main:build
+```
+
+CI runs both the demo and this conformance pass on every pull request (the
+`adk-demo` job), and the nightly matrix re-runs them against the newest ADK
+release.
+
+  **Asserted exemptions.** ADK passes the conformance scenarios it is held to,
+  and records three asserted exemptions, each with its reason, in the
+  [exemptions table](https://github.com/Donkey-Development-Kit/donkey-development-kit#conformance-exemptions):
+  `ToolSet.adk()` raises `ConfigError` when two servers expose a tool of the same
+  name, and it cannot type an MCP tool denial or an MCP policy refusal, because
+  ADK's `McpToolset` turns both into error text first.
+
+  **Honest note on the block.** The simulator triggers on the request *count*
+  (`every=5`), not by scanning content — it replays a captured fixture, it is
+  not a PII detector. The real gateway does the detection; here the SSN in
+  ticket five just makes the blocked ticket read true. See
+  [It replays; it does not evaluate](https://docs.donkey-kit.dev/simulator.md#how-the-simulator-works).
+
+## Verification status
+
+The proxy *contract* the demo depends on — the base URL shape (no `/v1`), the
+`client_id`/`client_secret` header pair, the `/chat/completions` route and the
+live-verified rejection shapes including PII — is **live-verified**. The
+`LiteLlm` constructor the factory calls is recorded in the
+[verification ledger](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/docs/verified-apis.md)
+with its evidence class. `LlmAgent` and `InMemoryRunner` are the framework's own
+classes and `run_async` is its documented API: construction via the SDK factory
+is the verified surface, and everything after is the framework's own runtime.
+
+## Where to go next
+
+- [Support triage on LangGraph](https://docs.donkey-kit.dev/scenarios/support-triage.md) — the same job on
+  the first deep adapter.
+- [Support triage with the OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md)
+  — the same job on the second.
+- [Support triage with Strands Agents](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md) — the
+  same job on the fourth.
+- [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) — `model()`, `gemini()` and the manual
+  equivalent.
+- [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands
+  in.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/support-triage-strands.md
+
+# Support triage with Strands Agents
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+The [support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md) job, run on the fourth deep,
+conformance-gated adapter (`BG §1.8`, promoted in #1960): a `strands.Agent`
+drafts a one-line reply to each of five support tickets, and the fifth, which
+carries a customer's SSN, comes back as a **typed refusal**. It is the same five
+tickets, the same simulator scenario and the same assertions as the
+[LangGraph](https://docs.donkey-kit.dev/scenarios/support-triage.md),
+[OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md) and
+[Google ADK](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md) demos, so you can compare the four
+frameworks line for line.
+
+`pip install` to a drafted reply against the [local simulator](https://docs.donkey-kit.dev/simulator.md) only
+— no Anypoint credentials, no real gateway.
+
+## What it demonstrates
+
+- **Runs with no gateway.** The demo boots the [local simulator](https://docs.donkey-kit.dev/simulator.md)
+  in-process on an ephemeral port and points the SDK at it; the simulator
+  ignores auth, so the credentials are throwaway placeholders.
+- **The PII-masking branch actually executes.** The simulator runs the
+  `pii_block:every=5` [scenario](https://docs.donkey-kit.dev/simulator.md#scenario-scripting): every fifth
+  `POST /chat/completions` (the route Strands' `OpenAIModel` calls) is served the
+  captured `pii-detected` **403**. The fifth ticket is blocked, and the refusal
+  reaches your code as a typed [`PIIDetected`](https://docs.donkey-kit.dev/errors.md), not the OpenAI client's
+  generic error.
+- **Correlation reaches the agent for free.** Each ticket runs inside a
+  [`donkey.run(id=...)`](https://docs.donkey-kit.dev/correlation.md) block. The agent logs the run id without
+  it being passed through the run, and every model request carries it on the
+  wire too.
+- **Every governed call emits an OTel span**, refusals included, exported to a
+  bundled local OTLP collector with [zero config](https://docs.donkey-kit.dev/telemetry.md). Strands emits
+  spans of its own on the same provider, so the demo checks for at least one span
+  per governed call and does not claim an exact count.
+- **One non-streamed call per ticket.** The governed model sends with
+  `stream=False`; see [Streaming](https://docs.donkey-kit.dev/frameworks/strands.md#streaming) for why and for
+  how to opt back in.
+
+## Run it
+
+### Install the extras
+
+```bash
+pip install "donkey-kit[llm,strands,local,otel]"
+```
+
+`strands` brings the framework and the adapter, `local` the simulator, `otel`
+the OpenTelemetry export path.
+
+### Run the demo
+
+From a checkout of the SDK's `python/` directory:
+
+```bash
+python -m examples.strands.main
+```
+
+No environment setup: the demo boots its own simulator, sets its own throwaway
+credentials, and stands up its own local OTLP collector. You'll see one drafted
+reply per routine ticket, a `BLOCKED by policy — PIIDetected` line for the
+PII-laden one, the remaining budget, and the count of spans exported. To build
+the model against your own proxy instead, run it with `--live`.
+
+## The governed core
+
+The agent is ordinary Strands code; the SDK touches it in two places. First,
+the model is built off a shared `Donkey`, so it rides that instance's governed
+transport:
+
+```python
+from strands import Agent
+
+agent = Agent(
+    model=donkey.strands.model("gpt-4o"),
+    system_prompt="Reply briefly.",
+    callback_handler=None,
+)
+```
+
+The default `Agent` is safe here. `model()` raises a budget `429` as the typed
+`TokenBudgetExceeded`, which Strands' throttle retry leaves alone, so a refusal
+is sent once.
+
+Second, the agent's `run()` re-raises a proxy refusal as its typed error. The
+OpenAI client reports the gateway's rejection as its own exception, which
+Strands may wrap; the gateway's response sits on that exception or its cause
+chain, and `run()` hands it to `donkey_kit.core.errors.classify()`:
+
+```python
+from donkey_kit.core.errors import classify
+
+async def run(self, text):
+    try:
+        return await self._agent.invoke_async(text)
+    except Exception as exc:
+        response = ...  # the first response with status >= 400 on exc's cause chain
+        if response is None:
+            raise
+        raise classify(response) from exc
+```
+
+The caller binds a run id per ticket and catches the typed refusal:
+
+```python
+async with donkey.run(id=f"ticket-{i}"):
+    try:
+        reply = await agent.run(f"Draft a one-line support reply to: {ticket}")
+    except PIIDetected as refusal:
+        print(f"  ticket {i}: BLOCKED by policy — PIIDetected ({refusal.policy})")
+```
+
+Without that mapping, a refusal still arrives typed inside `donkey.run()` or
+`@donkey.governed`, through the SDK's own [typed-refusal bridge](https://docs.donkey-kit.dev/errors.md). The
+mapping is what lets an agent that calls `invoke_async` directly, as here, raise
+the typed error itself.
+
+## Run it through conformance
+
+The demo's `build(donkey)` factory is exactly the shape the customer-facing
+[conformance plugin](https://docs.donkey-kit.dev/testing.md) drives, so the same agent can be held to the
+four public scenarios:
+
+```bash
+pytest --donkey-conformance --donkey-agent=examples.strands.main:build
+```
+
+CI runs both the demo and this conformance pass on every pull request (the
+`strands-demo` job), and the nightly matrix re-runs them against the newest
+Strands release.
+
+  **Asserted exemptions.** Strands passes the conformance scenarios it is held
+  to, and records three asserted exemptions, each with its reason, in the
+  [exemptions table](https://github.com/Donkey-Development-Kit/donkey-development-kit#conformance-exemptions),
+  all on the MCP `ToolSet.strands()` binding: it binds each server as one
+  `MCPClient`, so two servers exposing a tool of the same name collide, and
+  `MCPClient` returns an MCP tool denial or an MCP policy refusal as an error
+  tool result rather than raising it.
+
+  **Honest note on the block.** The simulator triggers on the request *count*
+  (`every=5`), not by scanning content — it replays a captured fixture, it is
+  not a PII detector. The real gateway does the detection; here the SSN in
+  ticket five just makes the blocked ticket read true. See
+  [It replays; it does not evaluate](https://docs.donkey-kit.dev/simulator.md#how-the-simulator-works).
+
+## Verification status
+
+The proxy *contract* the demo depends on — the base URL shape (no `/v1`), the
+`client_id`/`client_secret` header pair, the `/chat/completions` route and the
+live-verified rejection shapes including PII — is **live-verified**. The
+`OpenAIModel` constructor the factory calls is recorded in the
+[verification ledger](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/docs/verified-apis.md)
+with its evidence class. `Agent` and `invoke_async` are the framework's own
+API: construction via the SDK factory is the verified surface, and everything
+after is the framework's own runtime.
+
+## Where to go next
+
+- [Support triage on LangGraph](https://docs.donkey-kit.dev/scenarios/support-triage.md) — the same job on
+  the first deep adapter.
+- [Support triage with the OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md)
+  — the same job on the second.
+- [Support triage with Google ADK](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md) — the same job
+  on the third.
+- [Strands Agents](https://docs.donkey-kit.dev/frameworks/strands.md) — `model()`, the hooks, streaming and
+  the manual equivalent.
 - [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands
   in.
 
@@ -11796,10 +12712,10 @@ blocked on verification — this page shows the *shape* without inventing
 an endpoint:
 
   **Governed access to internal tools** — reaching company systems through
-  governed MCP tools rather than ad-hoc HTTP — is a [Phase 2 surface](https://docs.donkey-kit.dev/roadmap.md).
-  Exchange→MCP tool discovery is still blocked on verification; the SDK raises
-  `NotImplementedError("blocked on verification: …")` at call time rather than
-  guessing an endpoint. See [MCP tools](https://docs.donkey-kit.dev/tool-access.md).
+  governed MCP tools rather than ad-hoc HTTP — uses the [MCP tools](https://docs.donkey-kit.dev/tool-access.md)
+  surface. Exchange→MCP tool discovery is still blocked on verification; the SDK
+  raises `NotImplementedError("blocked on verification: …")` at call time rather
+  than guessing an endpoint.
 
   **Agent identity and a kill switch** — a verifiable identity for the copilot,
   and the ability to disable it centrally — are platform capabilities the SDK's
@@ -13588,9 +14504,9 @@ Status: Offline-verified. Shipped and verified offline; no live gateway round-tr
 
 No adapter returns a wrapper. `donkey.langgraph.chat_model(...)` hands back a
 real `langchain_openai.ChatOpenAI`, so everything your framework can do with a
-model still works and nothing new appears in your stack traces. LangGraph and
-the OpenAI Agents SDK are the deep, conformance-gated adapters; the other six
-are supported at `connection_kwargs()` — the SDK gives you the base URL,
+model still works and nothing new appears in your stack traces. LangGraph, the
+OpenAI Agents SDK, Google ADK and Strands Agents are the deep, conformance-gated
+adapters; the other four are supported at `connection_kwargs()` — the SDK gives you the base URL,
 headers and client configuration, and you pass them to the framework's own
 constructor. The
 companion example covers model handles: `resolve()` gives a local capability
@@ -13675,7 +14591,7 @@ Run context
 ```text
 ════════════════════════════════════════════════════════════════════════════════════════
 Demo 08 — native framework objects
-Two deep adapters, six at connection_kwargs(), and no wrappers anywhere.
+Four deep adapters, four at connection_kwargs(), and no wrappers anywhere.
 ════════════════════════════════════════════════════════════════════════════════════════
 
 Run context
@@ -13689,11 +14605,11 @@ Run context
     donkey.langgraph.chat_model(…)
   PASS  returned langchain_openai.chat_models.base.ChatOpenAI
 
-  adk              connection_kwargs()
+  adk              deep — conformance-gated
     donkey.adk.model(…)
     not installed: pip install "donkey-kit[adk]"
 
-  strands          connection_kwargs()
+  strands          deep — conformance-gated
     donkey.strands.model(…)
     not installed: pip install "donkey-kit[strands]"
 
@@ -13737,10 +14653,10 @@ Run context
   different mode — demo 13. Bringing a framework up to the deep bar is demand-driven and
   happens one at a time, so this is not a stepping stone that everything is queued
   behind — it is the supported surface.
-  LangGraph and the Agents SDK are the adapters held to the conformance bar. LangGraph
-  keeps ChatOpenAI on /chat/completions (use_responses_api=False), the one route every
-  upstream behind an OpenAI-format proxy serves; pass use_responses_api=True to opt into
-  /responses on an OpenAI-routed proxy.
+  LangGraph, the Agents SDK, ADK and Strands are the adapters held to the conformance
+  bar. LangGraph keeps ChatOpenAI on /chat/completions (use_responses_api=False), the
+  one route every upstream behind an OpenAI-format proxy serves; pass
+  use_responses_api=True to opt into /responses on an OpenAI-routed proxy.
 
 [3] Agents SDK: connection_kwargs() is one governed client object
 
@@ -13776,9 +14692,9 @@ What is and is not verified here
   The proxy contract these objects are configured against is live-verified: the base URL
   shape, the credential header pair, the rejection shapes. The adapters themselves are
   held to three bars (docs/verified-apis.md §8):
-  • Conformance-tested against the simulator: the raw client, LangGraph and the OpenAI
-    Agents SDK.
-  • Signature-confirmed offline: every other adapter, ADK's model() included. The SDK's
+  • Conformance-tested against the simulator: the raw client, LangGraph, the OpenAI
+    Agents SDK, ADK's model() and Strands' model().
+  • Signature-confirmed offline: every other adapter. The SDK's
     scripts/verify_frameworks.py builds each native object against the installed
     framework; Agent Framework's model= kwarg (not model_id) is confirmed that way
     against 1.19.0.
@@ -13804,8 +14720,8 @@ depth:
 ```python
 ROSTER = [
     ("langgraph", "chat_model", True, "deep — conformance-gated"),
-    ("adk", "model", True, "connection_kwargs()"),
-    ("strands", "model", True, "connection_kwargs()"),
+    ("adk", "model", True, "deep — conformance-gated"),
+    ("strands", "model", True, "deep — conformance-gated"),
     ("agent_framework", "chat_client", True, "connection_kwargs() + policy_middleware(); model="),
     ("openai_agents", "model", True, "deep; connection_kwargs() → {openai_client}"),
     ("anthropic", "client", False, "connection_kwargs(); native route needs Format=Anthropic"),
@@ -15257,6 +16173,12 @@ add `stream=False` to `OpenAIModel(...)`: Strands streams by default, and a
 Gemini-routed stream has no chunk deltas, so every turn fails (see
 [Streaming chat completions to a Gemini upstream](https://docs.donkey-kit.dev/reference/unsupported-boundary.md)).
 
+For a Strands run with no gateway at all, use the
+[support-triage demo](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md):
+`python -m examples.strands.main` from the SDK's `python/` directory runs five
+tickets through a `strands.Agent` against the [local simulator](https://docs.donkey-kit.dev/simulator.md), and
+the fifth comes back as a typed `PIIDetected`.
+
   **Why not `donkey.strands.model()`?** Strands opens and closes an OpenAI
   client per request from `client_args`. That closes the shared transport
   after the first call, and the second fails with a `ConfigError` saying the
@@ -15562,7 +16484,11 @@ go on the wire. LiteLLM raises its own errors, so a refusal becomes a **typed
 error** only inside `donkey.run()` or `@donkey.governed`. Script 02 calls the
 agent outside them, so it shows LiteLLM's own error.
 
-Both scripts need a live gateway; there is no offline ADK script.
+Both scripts need a live gateway. For an ADK run with no gateway, use the
+[support-triage demo](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md): `python -m examples.adk.main`
+from the SDK's `python/` directory runs five tickets through an `InMemoryRunner`
+against the [local simulator](https://docs.donkey-kit.dev/simulator.md), and the fifth comes back as a typed
+`PIIDetected`.
 
 | # | Script | Shows | Needs |
 | --- | --- | --- | --- |
@@ -15961,10 +16887,14 @@ This table is generated from the field table in `core/config.py`.
 | `DONKEY_TELEMETRY` | `telemetry` | `telemetry` | `true` |
 | `DONKEY_TELEMETRY_CAPTURE_CONTENT` | `telemetry_capture_content` | `telemetry_capture_content` | `false` |
 | `DONKEY_TELEMETRY_INSTALL_GLOBAL` | `telemetry_install_global` | `telemetry_install_global` | `false` |
+| `DONKEY_TELEMETRY_LOGS` | `telemetry_logs` | `telemetry_logs` | `false` |
 | `DONKEY_ALLOW_A2A_SDK_TELEMETRY` | `allow_a2a_sdk_telemetry` | `allow_a2a_sdk_telemetry` | `false` |
+| `DONKEY_TRUST_INBOUND_CORRELATION` | `trust_inbound_correlation` | `trust_inbound_correlation` | `false` |
 | `DONKEY_ON_MODEL_SUBSTITUTION` | `on_model_substitution` | `on_model_substitution` | `off` |
 | `DONKEY_SEND_COST_HEADERS` | `send_cost_headers` | `send_cost_headers` | `false` |
 | `DONKEY_RETRY_MODEL_CALLS_ON_GATEWAY_ERRORS` | `retry_model_calls_on_gateway_errors` | `retry_model_calls_on_gateway_errors` | `false` |
+| `DONKEY_RESIDENCY` | `residency` | `residency` | unset |
+| `DONKEY_LLM_PROXY_REGION` | `llm_proxy_region` | `llm_proxy_region` | unset |
 
 The other pages in this section explain each setting: [Auth modes](https://docs.donkey-kit.dev/reference/configuration/auth.md),
 [Attribution, telemetry & behaviour](https://docs.donkey-kit.dev/reference/configuration/attribution.md) and
@@ -16022,6 +16952,10 @@ its keys would be treated as the working directory's:
 ```text
 ConfigError: /home/me/my-agent/.donkey-kit.toml links to /home/me/shared/donkey.toml, outside the working directory. Replace the link with a regular file in the working directory, or set those values in the environment.
 ```
+
+A file with more than one hard link is refused too, because one of its other
+names could be outside the working directory (your user file, for instance).
+Copy it instead of hard-linking it.
 
 ### Precedence
 
@@ -16606,6 +17540,27 @@ proxy of your own in front of the gateway expects a different name:
 | `DONKEY_CORRELATION_HEADER` | `correlation_header` | `X-Correlation-Id` | Request header that carries the per-run correlation ID. |
 | `DONKEY_CALL_ID_HEADER` | `call_id_header` | `X-Donkey-Request-Id` | Request header that carries the per-call ID. |
 
+### Trusting a served agent's caller
+
+New in 0.4.0. An agent you serve with `donkey.serve()` or `donkey dev` doesn't
+adopt the run of whoever calls it. Each inbound task mints a fresh correlation
+ID, records the caller's offered `X-Correlation-Id` on its `donkey.a2a.task`
+span as `donkey.correlation_id.caller`, and links to the caller's
+`traceparent` rather than joining its trace. Any client that can reach the agent
+can send those headers, so adopting them would let it write into another run's
+records.
+
+| Env var | `DonkeyConfig` field | Default | Meaning |
+|---|---|---|---|
+| `DONKEY_TRUST_INBOUND_CORRELATION` | `trust_inbound_correlation` | `false` | Adopt the caller's correlation ID and parent the task span on its `traceparent`. |
+
+Turn it on only when the gateway's agent proxy is the one caller that can reach
+the agent, for example a private network or an agent bound to loopback behind
+`donkey dev`. Then a supervisor's run carries through to its sub-agents' calls.
+See [Serving an agent](https://docs.donkey-kit.dev/registry/serve.md#governed-inbound). The setting doesn't
+govern `donkey.run_from_headers()`, which always trusts the headers you pass it
+(see [Across agent hops](https://docs.donkey-kit.dev/correlation.md#across-agent-hops)).
+
 ### Header names you can't use
 
 `correlation_header`, `call_id_header` and the four `cost_*_header` keys
@@ -16747,7 +17702,8 @@ flag, and a value passed in code wins. A flag name that isn't one of
 |---|---|---|
 | `DONKEY_TELEMETRY` | `telemetry` | Emit OTel spans at all (default `true`). |
 | `DONKEY_TELEMETRY_CAPTURE_CONTENT` | `telemetry_capture_content` | Put prompt/completion text on spans; since 0.2.1, also permit outbound A2A quality explanations (default **`false`**). |
-| `DONKEY_TELEMETRY_INSTALL_GLOBAL` | `telemetry_install_global` | Install DDK's OTLP provider as the process-global OpenTelemetry provider (default **`false`**). See [DDK leaves the global provider to you](https://docs.donkey-kit.dev/telemetry.md#ddk-leaves-the-global-provider-to-you). |
+| `DONKEY_TELEMETRY_INSTALL_GLOBAL` | `telemetry_install_global` | Install DDK's OTLP providers (spans, and log records when `telemetry_logs` is on) as the process-global OpenTelemetry providers (default **`false`**). See [DDK leaves the global provider to you](https://docs.donkey-kit.dev/telemetry.md#ddk-leaves-the-global-provider-to-you). |
+| `DONKEY_TELEMETRY_LOGS` | `telemetry_logs` | New in 0.4.0. Also export DDK's call, retry and approval events as OTLP log records, when an OTLP endpoint is set (default **`false`**). Records never carry prompt or completion text. See [OpenTelemetry log records](https://docs.donkey-kit.dev/telemetry.md#opentelemetry-log-records). |
 | `DONKEY_ALLOW_A2A_SDK_TELEMETRY` | `allow_a2a_sdk_telemetry` | Permit outbound A2A calls with enabled SDK tracing (default **`false`**), accepting that it may export sensitive diagnostics. Independent of DDK's `telemetry` setting. |
 
 `telemetry_capture_content` defaults to `false` on purpose: spans are emitted
@@ -16803,8 +17759,10 @@ request is sent. One error lists every bad field and where each was set:
 |---|---|
 | `timeout_s` | A number greater than `0` |
 | `max_retries`, `registry_cache_ttl_s`, `tool_warn_count`, `tool_warn_tokens` | A whole number, `0` or more |
-| `telemetry`, `telemetry_capture_content`, `telemetry_install_global`, `send_cost_headers`, `retry_model_calls_on_gateway_errors` | `True` or `False` in code; `1`, `true`, `yes`, `on`, `0`, `false`, `no` or `off` (any case) in the environment or a config file |
+| `telemetry`, `telemetry_capture_content`, `telemetry_install_global`, `telemetry_logs`, `send_cost_headers`, `retry_model_calls_on_gateway_errors`, `trust_inbound_correlation` | `True` or `False` in code; `1`, `true`, `yes`, `on`, `0`, `false`, `no` or `off` (any case) in the environment or a config file |
 | `region` | `us`, `eu`, `ca` or `jp` |
+| `residency` | `us`, `eu`, `ca` or `jp` (any case in the environment or a config file), or unset |
+| `llm_proxy_region` | `us`, `eu`, `ca` or `jp` (any case in the environment or a config file), or unset |
 | `llm_proxy_auth` | `client-id`, `jwt` or `bearer` (any case in the environment or a config file) |
 | `on_model_substitution` | `off` or `raise` (any case in the environment or a config file) |
 | `cost_dimensions`, `high_cardinality_cost_dimensions` | At most 10 names of 1-32 lowercase letters, digits and underscores, each starting with a letter, none repeated and none a fixed dimension; every `high_cardinality_cost_dimensions` name must also be in `cost_dimensions` |
@@ -16912,16 +17870,19 @@ A request to any other origin is still sent, but without credentials: the SDK
 adds none and removes the credential headers the framework set
 (`Authorization`, `x-api-key`, `client_id`, `client_secret`, `X-Client-Id` and
 the other names in [What printed output hides](https://docs.donkey-kit.dev/reference/configuration.md#what-printed-output-hides)).
-The correlation, attribution and other headers in the next table still go.
-This covers:
+It also sends none of the attribution, cost or cache headers in the next table,
+and removes them if the framework set them, including a renamed cost header.
+Only the correlation and per-call IDs still go. This covers:
 
 - a URL changed outside the factories, for example
   `ChatOpenAI(**{**kwargs, "base_url": other})`;
 - every redirect hop. The SDK's clients don't follow redirects; if your code
-  asks for it on a request, a hop to another origin carries no credentials.
+  asks for it on a request, a hop to another origin carries no credentials and
+  no attribution, cost or cache headers.
 
 CrewAI builds its own HTTP client, so its `connection_kwargs()` includes an
-`interceptor` that removes the credential headers the same way.
+`interceptor` that removes the credential headers the same way, along with the
+attribution, cost and cache headers from CrewAI's header snapshot.
 
 ### Which features use the control plane
 
@@ -16930,21 +17891,20 @@ CrewAI builds its own HTTP client, so its `connection_kwargs()` includes an
 | Model calls: `donkey.llm`, `donkey.openai()`, every adapter | None | Available |
 | `donkey doctor` | None. It checks the control-plane settings without sending, and makes one model call to the LLM proxy. | Available |
 | `donkey init`, `donkey mock`, `donkey test`, `donkey.simulate()` | None | Available |
-| Registry search: `donkey.registry.search()` | Token request, then Exchange Graph API reads | Available. Its `domain`, `environment` and `governed` filters raise `NotImplementedError` before sending. See [Registry search](https://docs.donkey-kit.dev/registry/discovery/mcp.md#registry-search). |
+| Registry search: `donkey.registry.search()` | Token request, then Exchange Graph API reads | Available. Its `domain`, `environment` and `governed` filters raise `NotImplementedError` before sending; `environment` and `governed` are declined (#1961), so use `donkey.tools.discover()` for governed state. See [Registry search](https://docs.donkey-kit.dev/registry/discovery/mcp.md#registry-search). |
 | Registry: `resolve_mcp()` | Token request, then Access Management, API Manager and Omni Gateway Manager reads | Available. See [Resolving an MCP server](https://docs.donkey-kit.dev/registry/discovery/mcp.md#resolving-an-mcp-server). |
 | Registry: `explain()` | Token request, then Access Management, API Manager, Exchange and API Governance reads, only those the criteria need | Available. See [`explain()`](https://docs.donkey-kit.dev/registry/discovery/mcp.md#explain--why-a-tool-was-included-or-excluded). |
 | Registry: `resolve_agent()` | Token request, then the `resolve_mcp()` reads, for the agent's A2A instance | Available. See [Resolving an A2A agent](https://docs.donkey-kit.dev/registry/discovery/a2a.md). |
 | Outbound A2A: `donkey.a2a.send()` / `stream()` | Token request, then `explain()` and `resolve_agent()` reads; card GET and JSON-RPC use consumer auth, not the connected app | Offline-verified; provisional. Successful gateway send and SSE are NOT live verified by this implementation yet. See [Outbound A2A](https://docs.donkey-kit.dev/a2a/call.md). |
-| Registry: `donkey.registry.warm()` | Token request, then Exchange and API Manager reads | Roadmap: raises `NotImplementedError` before sending |
+| Registry: `ExchangeRegistry.warm()` | None | Declined (#1961): raises `NotImplementedError` before sending. Use `donkey.tools.warm()`. |
 | Tool discovery: `donkey.tools.discover()` | Token request, then the `search()`, `explain()` and `resolve_mcp()` reads | Available. Its `domain` filter raises `NotImplementedError` before sending; `locked=True` reads `donkey.lock` first and raises `ConfigError` if it is unreadable. `donkey.tools.warm()` does the same reads ahead of time. See [Discovery](https://docs.donkey-kit.dev/registry/discovery/mcp.md). |
 | Tool pinning: `donkey.tools.lock()` | Token request, the discovery reads, then one `tools/list` per server | Provisional: writes `donkey.lock`. See [Pinning & lockfile](https://docs.donkey-kit.dev/registry/lockfile.md). |
 | Publication: `Publication.verify()` | Token request, then the Exchange version read and its `mcp-metadata` or card download, the `explain()` and `resolve_mcp()` or `resolve_agent()` reads, and the server's `tools/list` or the agent's card through the gateway | Available for MCP servers and agents; `API` raises `NotImplementedError` before sending. See [Verifying at runtime](https://docs.donkey-kit.dev/registry/publish/publication.md#verifying-at-runtime-verify). |
-| Publication: `Publication.preview()` | Token request, then platform calls | Roadmap: raises `NotImplementedError` before sending |
+| Publication: `Publication.preview()`, `export()`, `publish_if_changed()` | None | Declined (#1963): raise `NotImplementedError` before sending. Use `donkey publish`. |
 | `donkey publish` (without `--dry-run`) | Token request, then Exchange reads and publishes | Available for MCP servers and agents. See [Publishing MCP servers](https://docs.donkey-kit.dev/registry/publish.md#publishing-mcp-servers) and [Publishing agents](https://docs.donkey-kit.dev/registry/publish.md#publishing-agents). |
 | `donkey expose` (without `--dry-run`) | Token request, then the `donkey publish` calls, then Access Management, Omni Gateway Manager and API Manager reads and writes, and the proxy deployment | Available for MCP servers and agents. See [`donkey expose`](https://docs.donkey-kit.dev/cli/ship.md#donkey-expose). |
 | `donkey preflight`, `donkey expose --dry-run` | Token request, then the same reads, and no writes | Available |
 | `donkey verify` | Token request, then the `Publication.verify()` reads for each MCP server and `a2a_v1` agent | Available for MCP servers and `a2a_v1` agents; other agents are skipped. See [`donkey verify`](https://docs.donkey-kit.dev/cli/ship.md#donkey-verify). |
-| Hidden command `donkey status` | Token request, then platform calls | Roadmap: exits with "blocked on verification" before sending |
 | Your own code calling `AnypointConnectedApp.token()` | Token request | Available |
 
 So in this release the SDK sends the `ANYPOINT_*` credentials only for the
@@ -16966,9 +17926,10 @@ trace context are propagated. `max_retries` and
 `retry_model_calls_on_gateway_errors` never enable A2A replay or 401 refresh.
 
 The correlation and per-call IDs go on every request the SDK's HTTP clients
-send, on both planes. The other headers go only on model requests to the LLM
-proxy: the connected-app token request and the registry and tool requests
-never carry them.
+send, on both planes, and to any origin. The other headers go only on model
+requests to the LLM proxy's origin, or a URL you passed to a factory: the
+connected-app token request, the registry and tool requests, and a request or
+redirect hop to any other origin never carry them.
 
 | Header (default name) | Value | When | Sent to |
 |---|---|---|---|
@@ -16983,6 +17944,50 @@ CrewAI, which gets only a header snapshot, sends the auth headers, the
 attribution headers and, with `send_cost_headers`, the configured cost tags. It
 doesn't send per-run values, a per-request business group or cache controls: it
 always sends the configured `business_group`.
+
+## Residency requirement
+
+Set `residency` to the one region your deployment must stay in, and the SDK
+refuses a configuration whose endpoints point somewhere else. It never
+switches to another region on its own: a mismatch raises `ConfigError`
+before any request is sent.
+
+| Env var | `DonkeyConfig` field | Meaning |
+|---|---|---|
+| `DONKEY_RESIDENCY` | `residency` | The required region: `us`, `eu`, `ca` or `jp`. Unset (the default) means no requirement and no check. |
+| `DONKEY_LLM_PROXY_REGION` | `llm_proxy_region` | The region your LLM proxy runs in, as you declare it. Required for model calls while `residency` is set. |
+
+Each capability is checked before the SDK uses it, by the same validation
+that reports missing fields:
+
+- **Control plane.** With no `base_url`, `region` must equal `residency`. With
+  a `base_url`, its host must be that region's control-plane host (for `eu`,
+  `eu1.anypoint.mulesoft.com`), and `region` is ignored, as it is for the
+  requests themselves.
+- **LLM proxy.** `llm_proxy_region` must be set and equal `residency`. The SDK
+  can't read a gateway's region from its URL, so it checks your declaration
+  instead. That catches a configuration copied between environments without
+  being updated. It doesn't tell you where the gateway runs.
+
+The two are independent, like their credentials: a model call checks only the
+LLM proxy, and a registry call only the control plane.
+
+```python
+cfg = DonkeyConfig.resolve(residency="eu", region="eu", llm_proxy_region="us")
+cfg.validated(need="llm")
+# ConfigError: Residency requirement not met for 'llm': residency is 'eu' (set in code),
+# but llm_proxy_region is 'us' (set in code).
+```
+
+`donkey doctor` runs the same check and shows a mismatch on its `config`
+line. While `residency` is set, every model-call span carries it as
+`donkey.residency` (see [OpenTelemetry spans](https://docs.donkey-kit.dev/telemetry.md)).
+
+  **This checks configuration. It doesn't guarantee where your data goes.**
+  The model provider the gateway routes to, your OTLP collector, A2A peers and
+  MCP servers are outside the check, and so is where the gateway stores logs
+  and analytics. Get those from the owners of each system. See
+  [Retention and residency](https://docs.donkey-kit.dev/audit-evidence.md#retention-and-residency).
 
 ## Next steps
 
@@ -17409,7 +18414,7 @@ Guide: [`/simulator/a2a`](https://docs.donkey-kit.dev/simulator/a2a.md)
 donkey.flush_telemetry(timeout_s: float = 2.0) -> bool
 ```
 
-Export the spans DDK's own `TracerProvider` still holds, waiting up to `timeout_s`, before a serverless runtime freezes the process or a script exits.
+Export the spans DDK's own `TracerProvider` still holds, and the log records its `LoggerProvider` holds when `telemetry_logs` is on, waiting up to `timeout_s` for each, before a serverless runtime freezes the process or a script exits.
 
 Guide: [`/telemetry`](https://docs.donkey-kit.dev/telemetry.md)
 
@@ -18109,13 +19114,83 @@ tool calls.
   proxies stream normal chunks, and a `Format=Gemini` proxy's native
   `streamGenerateContent` route streams correctly.
 
+## Known gaps
+
+Some places in the SDK refuse to run because the platform contract behind
+them is unverified, unsupported, or not built. Each one raises
+`NotImplementedError("blocked on verification: …")`, or
+`NotImplementedError("not built, by decision: …")` for a feature the SDK
+declined to build, **before any network
+request**, so none of them can send a guessed call. They are listed here so a
+security or procurement review does not have to read the source to find them.
+A CI test keeps this section in step with the code: a new guard without a row
+here fails the build.
+
+Last re-checked 2026-12-02. "Evidence" names how the fact was established; the
+[verification ledger](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/docs/verified-apis.md)
+has the detail.
+
+### Settled: Exchange does not have it
+
+These two will not lift unless Exchange changes. A read-only introspection of
+the Exchange Graph API on 2026-12-02 re-confirmed both: the v1 `SearchAsset`
+input has no `domain` field, neither the v1 nor the v2 `Asset` type has one,
+and a search for `types: ["a2a-agent"]` returned no assets while
+`types: ["agent"]` returned agents.
+
+| Guard | Source | Why it is refused | Evidence | Lifts when |
+|---|---|---|---|---|
+| `search(domain=)` | `registry/exchange.py` · `ExchangeRegistry.search` | Exchange has no domain filter and no domain field on an asset. | VERIFIED (LIVE) 2026-10-27, re-verified 2026-12-02 (ledger §7, #53). | Exchange adds a domain field. Filter with `tags=` today. |
+| `search(asset_types=["a2a-agent"])` | `registry/exchange.py` · `ExchangeRegistry.search` | `a2a-agent` is not an Exchange asset type: an A2A agent publishes as `agent`. | VERIFIED (LIVE) 2026-10-27, re-verified 2026-12-02 (ledger §7, #53, #1260). | Exchange adds the type. Pass `asset_types=["agent"]` today. |
+
+### Declined by decision
+
+The SDK has not built these features, and each has a working alternative today.
+Where a platform read exists it is verified. Each row is a maintainer decision,
+not a gap waiting on a platform change: `search` and `warm` are #1961, and the
+`Publication` rows are #1963 (both 2026-12-02).
+
+| Guard | Source | Why it is refused | Evidence | Lifts when |
+|---|---|---|---|---|
+| `search(governed=, environment=)` | `registry/exchange.py` · `ExchangeRegistry.search` | Declined (#1961). The join costs one API Manager policy read per instance, `donkey.tools.discover()` already does it for MCP servers, and `registry` sits below `tools`, so a second copy would need the join moved down a layer for no new capability. "Governed" is verified for MCP servers only, so the filter has no verified meaning for the other asset types. | The per-instance policy read is VERIFIED (LIVE) 2026-10-28 (ledger §7, #54). | A caller that needs governed state for assets that are not MCP servers. `donkey.tools.discover(tags=[...])` reads each MCP asset's governed state today. |
+| `ExchangeRegistry.warm()` | `registry/exchange.py` · `ExchangeRegistry.warm` | Declined (#1961). API Manager has no bulk policy read, so an environment-wide index costs one read per instance, the same reads `donkey.tools.warm()` already makes and caches. | VERIFIED (LIVE) 2026-10-28 (ledger §7, #54). | The same need as the row above. `donkey.tools.warm()` pre-fills discovery today. |
+| `Publication.preview()` | `registry/publication.py` · `Publication.preview` | Declined (#1963). A `Publication` names no entrypoint, so there is no tool or agent to derive a descriptor from. The framework reads that derivation would use are verified (ledger §10), but nothing connects them to a `Publication`. No Exchange entry render is built. | Ledger §10 (framework reads, VERIFIED local capture). No render shape is recorded, since none is built. | A `Publication` entrypoint and render are designed and built in their own issue. `check_description_quality()` checks tool descriptions today. |
+| `Publication.export()` | `registry/publication.py` · `Publication.export` | Declined (#1963). CI publishes with `donkey publish`, so no separate CI artifact is built. | Ledger §7: publish and digest reads VERIFIED (#218). | A CI step that `donkey publish` cannot cover is designed in its own issue. Run `donkey publish` from CI today. |
+| `publish_if_changed()` | `registry/publication.py` · `publish_if_changed` | Declined (#1963). It is the digest-gated publish for a `Publication`, which has no descriptor to derive. `donkey publish --if-changed` is the default. | Ledger §7: the publish mechanism and digest storage are VERIFIED (#218). | As for `Publication.preview()`. |
+
+### Waiting on a verified drift read
+
+Publishing scanned MCP servers and A2A agents works today through
+`donkey publish`. This guard covers API assets, which have no verified drift
+read.
+
+| Guard | Source | Why it is refused | Evidence | Lifts when |
+|---|---|---|---|---|
+| `Publication.verify()` for API assets | `registry/publication.py` · `Publication.verify` | No drift read is verified for an API asset. The MCP `mcp-metadata` read (#991) and the A2A agent card read (#1354) are verified as drift checks, for those asset types only. | VERIFIED (LIVE) for MCP servers and A2A agents, ledger §7. None for API. | A drift read is verified for API assets (ledger §7). |
+
+### Upstream version tripwires
+
+The SDK verified the shape of a framework API at a specific version. If an
+installed version differs, the adapter refuses with this message instead of
+leaking an `ImportError` or `TypeError`, or, for ADK, instead of silently
+bypassing the gateway. The nightly framework matrix is what notices an
+upstream rename.
+
+| Guard | Source | Why it is refused | Evidence | Lifts when |
+|---|---|---|---|---|
+| `donkey.adk.gemini()` on an old ADK | `integrations/adk.py` · `ADKAdapter.gemini` | `google.adk.models.Gemini` lacks `base_url` or `client_kwargs`. Below `google-adk` 2.4 ADK drops the governed client without an error. | Ledger §8 and §8.3 (#735). | `pip install -U 'donkey-kit[adk]'`. |
+| Agent Framework `chat_client()`, class import | `integrations/agent_framework.py` · `AgentFrameworkAdapter.chat_client` | `agent_framework.openai.OpenAIChatClient` is not importable, so the installed version renamed it. | VERIFIED (LIVE) on agent-framework 1.19.0 (ledger §8, §8.3). | Install a version that has the class, or the adapter follows a rename. |
+| Agent Framework `chat_client()`, constructor | `integrations/agent_framework.py` · `AgentFrameworkAdapter.chat_client` | The constructor rejects `model=`, `base_url=`, `api_key=` or `default_headers=`, so the installed version renamed a keyword. | VERIFIED (LIVE) on agent-framework 1.19.0 (ledger §8). | As above. |
+| Agent Framework `policy_middleware()` | `integrations/agent_framework.py` · `AgentFrameworkAdapter.policy_middleware` | `agent_framework.chat_middleware` is not importable. | UNVERIFIED: the signature is confirmed on agent-framework 1.19.0, pending a live run and maintainer sign-off (ledger §8). | As above. |
+| Tool introspection for an unlisted framework | `registry/introspect.py` · `_unsupported` | The SDK does not know where that framework keeps the schema it computed, so it cannot derive a descriptor. | The supported readers are VERIFIED (local capture), ledger §10. | A reader for that framework is verified and added to §10. |
+| Tool introspection for an ADK tool without a schema | `registry/introspect.py` · `_adk` | The ADK declaration has no `parameters_json_schema`. The SDK reads ADK's private `_get_declaration()`. | VERIFIED (local capture) on google-adk 2.13.0, a private method (ledger §10). | ADK exposes the schema, or the declaration carries it. |
+
 ## Deliberately outside the boundary
 
-- `Publication.preview()`, `Publication.export()` and
-  `donkey.registry.warm()` are Roadmap, not
-  hidden dependencies. Today they raise
-  `NotImplementedError("blocked on verification: …")` before making any
-  network request, so they are not classified above.
+- `Publication.preview()`, `Publication.export()` and `publish_if_changed()` are
+  declined (#1963), not hidden dependencies: `donkey publish` covers the CI path.
+  `ExchangeRegistry.warm()` is declined in favour of `donkey.tools.warm()`. They
+  are four of the [known gaps](#known-gaps) above.
 - `donkey.as_user()` forwards the user's token on model calls and on the MCP
   tool sets bound in its block; the gateway runs the exchange. It adds no
   platform API: the token rides only to the Model Proxy and the governed MCP
@@ -18185,6 +19260,200 @@ known API, or it doesn't happen at all. See the
 
 ---
 
+Source: https://docs.donkey-kit.dev/security.md
+
+# Security
+
+This page says what DDK does with the credentials you give it, what you can
+check yourself, and what it does not cover. To report a vulnerability, see
+[Reporting a vulnerability](#reporting-a-vulnerability).
+
+## Credentials DDK handles
+
+| Credential | Where it comes from | What DDK does with it |
+| --- | --- | --- |
+| Connected-app client secret | `DonkeyConfig` or the environment | Exchanged for a short-lived access token; the secret is sent to the token endpoint only |
+| Connected-app access token | The token endpoint | Held in memory and refreshed on a `401`; sent to the control plane only |
+| Gateway client secret and key | `DonkeyConfig` or the environment | Sent to the gateway you configured, as headers |
+| User token | `donkey.as_user(token=...)` | Sent to the gateway in place of the service identity for the calls inside the block (see [Identity](https://docs.donkey-kit.dev/identity.md)) |
+
+Credentials are only sent to the origin you configured for them. A request to
+another origin is refused before it leaves.
+
+## Where a credential never appears
+
+DDK keeps every credential in the table out of three places, including the
+user token, whether it is an access token or an ID token:
+
+- **Log records.** A request is logged by method, scheme, host and path. A
+  header value, token, client secret, query string or body is never logged,
+  and an auth failure is logged by exception type, not message. See
+  [Debug logging](https://docs.donkey-kit.dev/telemetry.md#debug-logging). The opt-in
+  [OTLP log records](https://docs.donkey-kit.dev/telemetry.md#opentelemetry-log-records) carry the span's
+  attributes, never a header value, and pass every string through the same
+  redaction as error text. A test seeds a credential and checks it never
+  reaches the collector.
+- **Span attributes.** The `donkey.*` and `gen_ai.*` attributes on a span
+  describe the call, the policy decision, the budget and the cost tags. None
+  carries a credential. See [OpenTelemetry spans](https://docs.donkey-kit.dev/telemetry.md).
+- **The text of a typed error.** The message and remediation of an
+  [error DDK raises](https://docs.donkey-kit.dev/errors.md) quote the gateway's response through a redaction
+  step. It masks bearer and basic tokens, JWTs, `key=value` secrets, common
+  vendor API keys and email addresses, and caps the length. The unredacted
+  response stays on the exception's `.response`, for you to inspect.
+
+Configuration objects and the header mappings DDK returns render `***` in
+place of a credential when printed, so a stray `print` or a traceback with
+locals does not show one.
+
+  **What this does not cover.** An exception raised by a framework or provider
+  SDK, such as the OpenAI SDK's `PermissionDeniedError`, prints the gateway's
+  response body as it received it. If a gateway echoes a token in an error
+  body, that SDK's exception shows it. Catch the exception and use the typed
+  error DDK builds from `exc.response` when you log or report failures. DDK
+  also cannot redact what your own code logs.
+
+### Check it yourself
+
+The claim above is a test, not a promise. One run drives model calls as the
+service and as users, with a retried `503`, a `401` that echoes an ID token
+back and a policy refusal. It then looks for every credential in every log
+record, every finished span and every typed error, and fails if one is there.
+The credentials really are on the wire in that run, so an absence means
+something. A second pair of tests plants a credential on each surface to show
+the check can fail.
+
+The test is `tests/unit/test_credentials_never_observable.py` in the
+[repository](https://github.com/Donkey-Development-Kit/donkey-development-kit).
+
+## Local listeners refuse browser requests
+
+`donkey.serve()`, `donkey dev`, `donkey mock` and the conformance `gateway`
+fixture each run an HTTP listener that authenticates no caller. A web page open
+in your browser can still reach a port on `127.0.0.1`, so each listener checks
+every request before it reaches your agent or the simulator:
+
+- **`Host`.** On a request that arrived over loopback, the `Host` header must be
+  a loopback name (`localhost`, `127.0.0.0/8`, `::1`), `host.docker.internal`,
+  or the host you bound or advertised. Anything else gets a `400`. A page that
+  re-points its own domain at `127.0.0.1` (DNS rebinding) sends its domain, so
+  it cannot read your agent's responses or tasks.
+- **`Origin`.** Over loopback, a `POST` that carries an `Origin` header must
+  come from a loopback origin or that same host. Any other origin gets a `403`.
+- **`Content-Type`.** The A2A listeners (`donkey.serve()` and `donkey dev`)
+  take a JSON-RPC `POST` only as `Content-Type: application/json`, on every
+  interface. Anything else gets a `415`, so a cross-site form or a no-CORS
+  `fetch` cannot start a task.
+
+A request that arrives on another interface, after you bind a non-loopback
+`--host`, skips the `Host` and `Origin` checks: the network can already reach
+the port directly, and a gateway in front of it may send any `Host`. These
+checks keep a browser out; they do not authenticate anyone.
+
+## What installing DDK runs
+
+Installing `donkey-kit` runs no code of ours. The wheel holds only the
+`donkey_kit` package and its metadata: no `.pth` file, which Python would run at
+every interpreter start, no install-time script, and no file outside the
+package. The source tree has no `setup.py` and no build hook. Every release
+build checks the wheel for these before it is uploaded.
+
+## Verify a release
+
+Each release on PyPI carries a [PEP 740](https://peps.python.org/pep-0740/)
+attestation. It is signed with the OIDC identity of the publishing workflow
+through PyPI Trusted Publishing, so it ties the file to this repository
+without a stored publishing secret.
+
+To check a file you downloaded, use `pypi-attestations`:
+
+```bash
+pip install pypi-attestations
+pypi-attestations verify pypi \
+  --repository https://github.com/Donkey-Development-Kit/donkey-development-kit \
+  pypi:donkey_kit-0.3.0-py3-none-any.whl
+```
+
+It prints `OK: donkey_kit-0.3.0-py3-none-any.whl` when the attestation is
+valid and was produced from that repository. Replace the filename with the one
+you installed. The same attestation is visible as the file's provenance on its
+PyPI page. This was run against the published 0.3.0 wheel.
+
+An attestation shows where a file was built, not that the code is free of
+defects.
+
+## Dependencies
+
+A CI check reviews every pull request that changes a dependency and rejects
+new ones under a GPL or AGPL licence. New releases of our own dependencies wait
+a cooling-off period before we adopt them, because registry attacks are
+usually found within days. The package itself declares minimum versions only,
+so what you install is resolved by your own tooling and lock file.
+
+## OWASP Top 10 for LLM Applications
+
+Each [typed refusal](https://docs.donkey-kit.dev/errors.md) names the category of the
+[OWASP Top 10 for LLM Applications (2025)](https://genai.owasp.org/llm-top-10/)
+that its policy addresses. The category is on the exception's `.owasp` and on
+the refused call's span as `donkey.policy.owasp` (see
+[OpenTelemetry spans](https://docs.donkey-kit.dev/telemetry.md)), so a dashboard can count blocks by risk
+category.
+
+Every policy below runs in the gateway, not in DDK. DDK detects nothing itself:
+it types the refusal the gateway sends and labels it. A category means the
+policy behind the refusal is a control for that risk, not that the risk is
+fully covered.
+
+| Category | Typed refusal | Gateway policy |
+| --- | --- | --- |
+| LLM01 Prompt Injection | `PromptInjectionBlocked` | Injection protection, regex prompt guard |
+| LLM02 Sensitive Information Disclosure | `PIIDetected` | PII detection |
+| LLM05 Improper Output Handling | `ContentSafetyBlocked` | Content safety: Azure Content Safety, Bedrock Guardrails, Google Model Armor, CrowdStrike AIDR |
+| LLM06 Excessive Agency | `AgentKilled`, `GatewayApprovalDenied`, `ToolNotInProfile` | Agent kill switch, CIBA step-up approval, MCP tool access control |
+| LLM10 Unbounded Consumption | `TokenBudgetExceeded`, `WalletExhausted`, `RequestRateLimitExceeded` | Token rate limit, model wallet, request rate limit |
+
+Content safety screens prompts and responses for harmful content, which no
+single OWASP category names. It sits under LLM05 because it checks model output
+before your code receives it. It does not escape output for HTML, SQL or a
+shell, which LLM05 also covers; that stays your code's job.
+
+`.owasp` is `None`, and the span attribute is omitted, when no category fits:
+
+- **A refusal DDK does not recognise.** It falls through to a generic
+  `PolicyViolation`, and so does the gateway's content-moderation refusal, which
+  carries no discriminator.
+- **A [custom policy](https://docs.donkey-kit.dev/custom-policies.md).** DDK cannot know what your policy
+  enforces. Set `owasp = "LLM02"`, or another category, on your class to label
+  it.
+- **An error that is not a refusal**, such as an auth failure or an upstream
+  error.
+
+The other five categories have no refusal to label:
+
+| Category | Why there is no refusal |
+| --- | --- |
+| LLM03 Supply Chain | No gateway policy refuses on it. The [tool lockfile](https://docs.donkey-kit.dev/registry/lockfile.md) and the release checks on this page narrow what is installed and bound, but neither is a refusal. |
+| LLM04 Data and Model Poisoning | Concerns training and fine-tuning data, which DDK never handles. |
+| LLM07 System Prompt Leakage | No gateway policy DDK types detects it. |
+| LLM08 Vector and Embedding Weaknesses | DDK has no retrieval or embedding layer. |
+| LLM09 Misinformation | No gateway policy DDK types judges accuracy, and DDK ships no evaluation framework. |
+
+## Reporting a vulnerability
+
+Do not open a public issue for a vulnerability. Report it privately through
+GitHub's [private vulnerability reporting](https://github.com/Donkey-Development-Kit/donkey-development-kit/security/advisories/new).
+The [security policy](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/SECURITY.md)
+lists the supported versions, what is in scope, the response targets and the
+disclosure process. DDK is community-maintained, so those targets are best
+effort (see [Support and maintenance](https://docs.donkey-kit.dev/community/support.md)).
+
+## What has not been done
+
+No independent security review of DDK has been completed yet, and DDK holds no
+security certification. The checks on this page are the project's own.
+
+---
+
 Source: https://docs.donkey-kit.dev/release-notes.md
 
 # Release notes
@@ -18237,159 +19506,50 @@ Source: https://docs.donkey-kit.dev/roadmap.md
 
 # Roadmap
 
-DDK is delivered in five phases, with consolidation releases between them. Each phase is a GitHub milestone with a clear
-goal; the progress bars and issue lists below are loaded from those milestones
-when you open the page. Phase 1 shipped as `donkey-kit` 0.1.0, and its
-stabilisation releases, 0.1.1, 0.1.2 and 0.1.3, followed. Phase 2 shipped as
-0.2.0, followed by the consolidation release 0.2.1. Phase 2.2 continues that
-consolidation toward 0.2.2 before Phase 3. The newest release is
-the one on [PyPI](https://pypi.org/project/donkey-kit/), with its notes on the
-[release notes](https://docs.donkey-kit.dev/release-notes.md) page. The status pill on each phase below shows
-which one is in progress.
+This page lists only what is still ahead. Each phase is a GitHub milestone with
+a clear goal; the progress bars and issue lists below are loaded from those
+milestones when you open the page. Delivered releases are on the
+[release notes](https://docs.donkey-kit.dev/release-notes.md) page, and the newest release is the one on
+[PyPI](https://pypi.org/project/donkey-kit/).
 
   Complete every issue in the milestone is closed ·{' '}
   In progress work has landed and more is open ·{' '}
   Planned designed, not started. Want to help
   move a phase forward? See [Contribute](https://docs.donkey-kit.dev/community/contribute.md).
 
-## Phase 1 — Build the MVP
+## Enterprise readiness
 
-  **Version 0.1.0 · Goal:** a developer who tries DDK for fifteen minutes
-  finds three things they cannot get from a `base_url` and two headers — and
-  one of them saves them from a production incident.
-
-  The shared governed transport and the capabilities that hang off it: typed
-  refusals, budget & pacing, the local simulator, `simulate()` and the
-  conformance suite, OpenTelemetry GenAI spans, correlation IDs and cost tags.
-  Plus a deep LangGraph adapter, `connection_kwargs()` for seven more
-  frameworks, the decorators and CLI, the documentation site, and the PyPI
-  release. The phase closed with steering the gateway's semantic cache,
-  surfacing cache hits and semantic-routing matches (topic and score) on
-  `last_call`, and fixing model-substitution detection when the gateway strips
-  a provider prefix.
-
-## Phase 1.1 — Stabilize the MVP
-
-  **Version 0.1.1 · Goal:** make the 0.1.0 surface safe and dependable to
-  build on, without adding Phase 2 scope.
-
-  Credentials scoped to the plane and the config source they belong to,
-  endpoint trust (no credentials sent to unchecked or non-loopback `http://`
-  endpoints), and secrets kept out of printed output and refusal messages.
-  Adapter and transport fixes across the frameworks, a typed `AgentKilled`
-  refusal for the Agent Kill Switch, an `all` extra that installs, a native
-  `donkey.adk.gemini()` model for Gemini-format proxies, and a pass over the
-  docs. Upgrading from 0.1.0? See the
-  [migration guide](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/MIGRATION.md).
-
-## Phase 1.2 — Stabilize the MVP
-
-  **Version 0.1.2 · Goal:** act on a full code review of the 0.1.1 surface,
-  so later phases build on settled foundations.
-
-  One transport core shared by the sync and async clients, the documented
-  config precedence, a single adapter contract and roster, and typed refusals
-  recovered from whatever a framework re-raises, including inside an
-  `ExceptionGroup`. Telemetry no longer installs the global OpenTelemetry
-  provider unless you ask it to, the public API surface is defined, and
-  budget pacing also honours request-count rate limits. Around them: security
-  and packaging hygiene, architecture decision records, and a stricter test
-  suite. No Phase 2 scope. Upgrading from 0.1.1? See the
-  [migration guide](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/MIGRATION.md).
-
-## Phase 1.3 — Stabilize the MVP
-
-  **Version 0.1.3 · Goal:** make the docs and the release process as
-  dependable as the code.
-
-  Documentation with one source of truth per class of fact, including
-  generated reference tables, a framework version-compatibility page and a
-  version banner on every page. Automated release gates, a tested support
-  matrix across Python and dependency versions, a watch on supported-framework
-  releases, a hardened build supply chain, and a documented hotfix process.
-  Typed refusals are now carried across ADK's `model()` (LiteLLM) path. No
-  Phase 2 scope.
-
-## Phase 2 — Differentiate, go beyond
-
-  **Version 0.2.0 · Goal:** capabilities no generic LLM client offers,
-  because they depend on the platform behind the gateway.
-
-  Governed tool access (MCP discovery and binding), A2A `serve` / `expose` /
-  `dev`, on-behalf-of identity, human-in-the-loop, scan & publish to the
-  registry with a GitHub Action, declarative refusal handlers and a
-  classification registry for custom policies, typed federated guardrail
-  verdicts, kill-switch awareness with the kill reason, and a second deep
-  framework adapter chosen by demand.
-
-  Around them: an inbound correlation ID carried across MCP and A2A hops, a
-  stated concurrency contract for budget and telemetry under parallel fan-out,
-  a per-request business group for shared multi-tenant clients, bring-your-own
-  provider keys, and a token and registry cache. Also in this phase: governed
-  access to [TypeSafe Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev),
-  a System One decision model, with the same typed refusals, spans, budget and
-  simulator support as LLM calls, plus worked patterns for confidence-gated
-  review, tool ranking and budget-aware routing. Now that the package is published,
-  the phase also picks up archiving daily PyPI adoption metrics.
-
-## Phase 2.1 — Consolidate Phase 2
-
-  **Version 0.2.1 · Goal:** settle the Phase 2 surface and finish the work
-  that slipped from it, without adding Phase 3 scope.
-
-  A tool lockfile (`donkey.lock`) for governed MCP tools, a governed outbound
-  A2A call path with typed refusals, `simulate_mcp()` and `simulate_a2a()` to
-  inject named refusals offline, and a JSON-RPC refusal matcher shared by MCP
-  and A2A. The gateway's MCP and A2A policy refusals are verified and
-  documented, PII detection and the content-safety blocks are typed, and raw
-  PII echoed in refusal bodies is redacted. Schema-validation and
-  tool-poisoning refusals are captured but stay untyped, because the gateway
-  marks no policy on them.
-
-## Phase 2.2 — Consolidate Phase 2
-
-  **Version 0.2.2 · Goal:** continue settling the Phase 2 surface after
-  0.2.1, without adding Phase 3 scope.
-
-  Compatibility with new framework releases, model-routing and transcoder
-  verification, and publishing integrations for GitLab CI and Bitbucket
-  Pipelines. Work that depends on provider access or upstream capabilities
-  remains open until it can be verified; the issue list below tracks what has
-  landed and what still needs evidence.
-
-## Phase 3 — Platform capabilities
-
-  **Version 0.3.0 · Goal:** agents that know the rules before they call, not
-  only after they are refused.
-
-  The policy handshake (read the in-force policy set, advisory only),
-  policy updates pushed to the code at run boundaries, a governed
-  structured-output path, a model catalog with honest model resolution,
-  evaluation hooks on the run span, monetary spend and wallet warnings, custom
-  cost dimensions, and run-level cost rollups. Much of this phase depends on
-  new gateway endpoints tracked under Upstream gaps.
-
-## Phase 4 — Enterprise readiness
-
-  **Version 0.4.0 · Goal:** everything a security, compliance and platform
-  team asks for before rolling DDK out broadly.
+  **Goal:** everything a security, compliance and platform team asks for
+  before rolling DDK out broadly.
 
   Independent security review and supply-chain hardening, a latency and
   overhead budget enforced in CI, a full pass over every error message, the
   public API contract and deprecation policy, compliance evidence mapping (EU
-  AI Act Art. 12, ISO 42001, OWASP LLM Top 10), log shipping, data residency,
+  AI Act Art. 12, ISO 42001, OWASP LLM Top 10), opt-in OTLP log records, data residency,
   workload identity, air-gapped operation, opt-in gateway failover, a clear
   boundary against the platform's infrastructure-as-code, and a support model
   with a release cadence.
 
-## Phase 5 — Complete rollout
+## Self-managed scanner support
 
-  **Version 1.0.0 · Goal:** a stable, multi-language SDK with guarantees.
+  **Goal:** publish agents, MCP servers and REST APIs through a scanner you
+  run yourself, with no hosted intake step in the way.
+
+  A client that pushes, commits and unstages service bundles; bundles for
+  agents and MCP servers; REST APIs published from their OpenAPI or RAML
+  specs; `donkey publish` with a self-managed target; and a simulator that
+  emulates the scanner's endpoints so you can test offline. A service
+  registers through one path only, Exchange or the scanner, never both.
+  Waiting on the scanner's general availability.
+
+## Multi-language SDK
+
+  **Goal:** a stable, multi-language SDK with guarantees.
 
   A TypeScript port of the core capabilities with conformance scenarios shared
   across Python and TypeScript, the remaining framework adapters brought to the
-  full bar by demand, framework-docs partnerships and launch channels, and the
-  1.0 release with stability guarantees.
+  full bar by demand, framework-docs partnerships and launch channels, and a
+  stable release with compatibility guarantees.
 
 ## Cross-cutting tracks
 
@@ -18489,7 +19649,9 @@ in the repository.
 
 No change lands without a GitHub issue — the issue is the plan. Each issue
 carries exactly one milestone, which is the release it targets (see the
-[Roadmap](https://docs.donkey-kit.dev/roadmap.md)).
+[Roadmap](https://docs.donkey-kit.dev/roadmap.md)). The issue forms ask for your SDK version, extras and a
+correlation ID; [Support and maintenance](https://docs.donkey-kit.dev/community/support.md) says why and what
+reply to expect.
 
 ### Cut a branch from `develop`
 
@@ -18587,4 +19749,105 @@ update the docs URLs in `python/src`, the READMEs and `docs/`.
   endpoint, header or class name that has not been confirmed against the real
   platform. If you can't confirm one, say so in the issue rather than guessing
   — see the [verification ledger](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/docs/verified-apis.md).
+
+---
+
+Source: https://docs.donkey-kit.dev/community/support.md
+
+# Support and maintenance
+
+DDK is an **independent, community-maintained** project under the Apache-2.0
+licence. It is not a Salesforce or MuleSoft product, and Salesforce and MuleSoft
+do not support it. It is provided as-is, without warranty. This page says what
+that means in practice, so you can decide what you are depending on.
+
+  There is **no service-level agreement**. The figures below are targets the
+  maintainers hold themselves to on a best-effort basis. They are not a promise
+  of a fix, a date or a reply.
+
+## Who maintains it
+
+The two creators and a group of contributors, listed on the [Team](https://docs.donkey-kit.dev/community/team.md)
+page. Maintainers review and merge pull requests, triage issues and cut every
+release. The project has no paid support tier and no staffing guarantee.
+
+## What the maintainers aim for
+
+| | Target |
+| --- | --- |
+| First reply on a new issue (a label, a question, or a reason it is closed) | 5 business days |
+| Issue triaged: type and priority set, and a release milestone or a stated reason for none | 10 business days |
+| First review of a pull request | 5 business days |
+| Security report: acknowledgement, then a first assessment | 5, then 10 business days. See [`SECURITY.md`](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/SECURITY.md) |
+
+A report that carries the details [below](#what-to-include-in-a-report) is
+triaged first, because a maintainer can reproduce it without a round trip.
+
+## Releases
+
+- **Minor releases** (`0.3.0`, `0.4.0`) ship about once a month. Each one is a
+  milestone on the [Roadmap](https://docs.donkey-kit.dev/roadmap.md), and ships when the milestone has no open
+  issues.
+- **Patch releases** (`0.3.1`) ship when a fix is ready, not on a calendar. So
+  far that has been about weekly after a minor release.
+- **Pre-releases** (`.devN`, `rcN`) are published before a minor release so the
+  build can be tried. Don't pin production to one.
+
+DDK is **pre-1.0**. A minor release may change the provisional surface, and every
+such change comes with a migration note in the [release notes](https://docs.donkey-kit.dev/release-notes.md).
+Until 1.0, read the notes before moving to a new minor.
+
+## Which versions get fixes
+
+Fixes, security fixes included, land on `develop` and ship in the next release of
+the **latest minor line**. Older lines get no backports. Upgrading to the
+latest line is the supported way to pick up a fix.
+
+Python and framework versions follow their own policies. A Python version is
+dropped in the first minor release after its end of life, and the
+[supported frameworks](https://docs.donkey-kit.dev/supported-frameworks.md) page lists the framework versions
+that are tested.
+
+## What this does not cover
+
+- **A first-party support relationship.** Nobody at Salesforce or MuleSoft
+  answers questions about this SDK, and the maintainers are not Salesforce
+  support. See the [unsupported boundary](https://docs.donkey-kit.dev/reference/unsupported-boundary.md) for the
+  platform APIs the SDK calls and how each is classified.
+- **Your gateway, your policies and your model provider.** A problem with Omni
+  Gateway, Anypoint or a provider account goes to that product's own channel.
+  `donkey doctor` helps tell which side a failure is on.
+- **Custom work, deadlines and backports.** A feature is built when a maintainer
+  or a contributor takes it up. A pull request is the fastest route.
+
+## Depending on it responsibly
+
+- **Pin a minor line**, for example `donkey-kit~=0.3.0`, and move on purpose
+  after reading the release notes.
+- **The licence lets you fork.** Apache-2.0 allows you to vendor or fork the
+  package if the project stops meeting your needs.
+- **Releases are reproducible from the repository.** Every release is built and
+  published by CI from a tagged commit on `main`, with a signed attestation.
+
+## What to include in a report
+
+The [bug-report form](https://github.com/Donkey-Development-Kit/donkey-development-kit/issues/new/choose)
+asks for these. Remove credentials, tokens and tenant identifiers from anything
+you paste.
+
+1. **SDK version.** `donkey --version` (needs the `cli` extra), or
+   `python -c "import donkey_kit; print(donkey_kit.__version__)"`.
+2. **Extras and framework versions.** The install line you used, such as
+   `pip install "donkey-kit[llm,langgraph]"`, and the version of the agent
+   framework involved. `pip list` shows both.
+3. **Correlation ID.** The id of a call that shows the problem: the id you gave
+   `donkey.run(id=...)`, the `correlation_id` on a typed refusal, or the
+   `x-correlation-id` response header. It lets a maintainer join your report to the
+   gateway's own record. See [Correlation IDs](https://docs.donkey-kit.dev/correlation.md).
+4. **A minimal script**, and the output of `donkey --json doctor` for a gateway or
+   auth problem.
+
+A vulnerability goes through
+[private reporting](https://github.com/Donkey-Development-Kit/donkey-development-kit/security/advisories/new),
+never a public issue.
 

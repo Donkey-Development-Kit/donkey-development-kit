@@ -1,5 +1,5 @@
 """Pins the SDK's data-plane contract to LIVE captures from a real governed
-LLM proxy (`openai-sdk`, instance 21133858) deployed to `agent-network-ingress-gw`
+LLM proxy (`openai-sdk`, instance 90648222) deployed to `agent-network-ingress-gw`
 and called end-to-end on 2026-08-28. See
 src/donkey_kit/simulator/_fixtures/anypoint/llm_proxy/README.md and docs/verified-apis.md §2/§3/§4.
 
@@ -70,7 +70,7 @@ def test_success_headers_carry_gateway_governance_and_identity() -> None:
     assert h["x-llm-proxy-llm-provider"] == "openai"
     assert h["x-llm-proxy-routing-type"] == "ModelBased"
     # instance id + environment id are embedded here (api-instance-<id>.<envId>.svc)
-    assert h["x-envoy-decorator-operation"].startswith("api-instance-21133858.")
+    assert h["x-envoy-decorator-operation"].startswith("api-instance-90648222.")
     assert "x-correlation-id" in h
 
 
@@ -86,7 +86,7 @@ def test_client_id_enforcement_rejection_classifies_as_auth() -> None:
     err = classify(resp)
     assert isinstance(err, AuthError)
     assert "consumer client_id/client_secret pair" in str(err)
-    assert "docs/verified-apis.md §2" in str(err)
+    assert "contract with this LLM-proxy instance in API Manager" in str(err)
     assert "connected-app" not in str(err)
 
 

@@ -1,6 +1,6 @@
 # A2A instance policy captures
 
-Captured 2026-11-02 on `ddk-langgraph-agent` (instance `21206128`), Sandbox,
+Captured 2026-11-02 on `ddk-langgraph-agent` (instance `90518709`), Sandbox,
 through the managed `shared-omni-gateway`, Omni Gateway **1.14.4**. These are
 actual JSON-RPC HTTP responses, not examples copied from policy documentation.
 These are the test provenance copies. `donkey dev` replays packaged copies of
@@ -48,7 +48,7 @@ requests do not send `A2A-Version`. The JSON-RPC request ID is `1393`.
 
 ## V1 Captures
 
-Captured 2026-11-02 on temporary instance `21269788`,
+Captured 2026-11-02 on temporary instance `90574533`,
 `ddk-capture1393v1-agent` `1.0.0`, on the same Sandbox gateway (1.14.4).
 The separate Exchange asset used `agent-metadata.protocol: a2a_v1`,
 `properties.protocol: a2a_v1`, and classifier `a2a-v1-card`; the instance
@@ -98,7 +98,7 @@ The method suffixes use `SendMessage` and `SendStreamingMessage`; messages and
 request headers use the v1 shape above, including numeric request ID 1393.
 
 - `v1-azure-block-{send,stream}`: `a2a-v1-azure-guardrails` **0.1.0**,
-  temporary instance `21269937`. Existing Azure resource and subscription key,
+  temporary instance `90202984`. Existing Azure resource and subscription key,
   `moderateRequest: true`, `moderateResponse: false`,
   `moderateStreamingResponse: false`, `defaultSeverityThreshold: 2`,
   `advancedConfiguration: {failOpen: false, apiTimeoutMs: 10000, enablePromptShield: true}`.
@@ -113,7 +113,7 @@ request headers use the v1 shape above, including numeric request ID 1393.
   `service_unavailable`. This is a deliberately induced credential failure,
   not evidence of an Azure outage.
 - `v1-bedrock-unavailable-{send,stream}`: `a2a-v1-bedrock-guardrails` **1.0.0**,
-  temporary instance `21269936`. Runtime endpoint and AWS region `us-west-2`,
+  temporary instance `90020015`. Runtime endpoint and AWS region `us-west-2`,
   existing dedicated ApplyGuardrail IAM credentials, guardrail ID `rmeems7x7gk6`,
   version `999999` (deliberately nonexistent), `moderateRequest: true`,
   `moderateResponse: false`, `advancedConfiguration: {failOpen: false, apiTimeoutMs: 10000}`.
@@ -125,7 +125,7 @@ request headers use the v1 shape above, including numeric request ID 1393.
   the guardrail identifier or version does not exist. No Bedrock content block
   was observed; do not treat this service failure as a moderation verdict.
 - `v1-bedrock-block-{send,stream}`: `a2a-v1-bedrock-guardrails` **1.0.0**, temporary `a2a_v1`
-  instance `21279653` on `shared-omni-gateway` (Omni Gateway 1.14.4), captured 2026-11-06.
+  instance `90094131` on `shared-omni-gateway` (Omni Gateway 1.14.4), captured 2026-11-06.
   Runtime endpoint and region `us-west-2`, the dedicated ApplyGuardrail IAM credentials,
   guardrail `6q7y92mbhqzj` version `1` (`amazon-bedrock-guardrail`), `moderateRequest: true`,
   `moderateResponse: false`, `failOpen: false`. Request text was synthetic investment-advice
@@ -147,7 +147,7 @@ message, unlike Azure's machine-readable reason.
 
 ## V0.3 Authorization-Code Challenges
 
-Captured 2026-11-02 on isolated `a2a` instance `21270026`, asset
+Captured 2026-11-02 on isolated `a2a` instance `90644105`, asset
 `ddk-capture1393-auth` `1.0.0`, shared gateway 1.14.4 in the same Sandbox.
 Exchange metadata/property protocol `a2a`, classifier `a2a-card`;
 `intask-authorization-code-policy` **1.0.1** attached outbound to its upstream
@@ -186,7 +186,7 @@ Official reference: https://docs.mulesoft.com/gateway/latest/policies-outbound-a
 
 `v03-quality-send` retains selected response headers from the 2026-11-02
 20:44:58 GMT capture on existing `ddk-langgraph-agent` `0.1.0`, instance
-`21206128`, shared gateway 1.14.4. Inbound `a2a-quality-evaluation-policy`
+`90518709`, shared gateway 1.14.4. Inbound `a2a-quality-evaluation-policy`
 **1.0.0** (policy `9714700`) ran alongside the unchanged outbound Credential
 Injection - API Key policy `9682382`. The evaluator used
 `qualityLlmUrl: https://api.openai.com`, `qualityLlmModel: gpt-4o-mini`,
@@ -214,7 +214,7 @@ Official reference: https://docs.mulesoft.com/gateway/latest/policies-included-a
 ## V0.3 Quality Pending Headers
 
 `v03-quality-pending-send` retains only status, content type and quality headers
-from one bounded 2026-11-05 capture on isolated `a2a` instance `21277325`, asset
+from one bounded 2026-11-05 capture on isolated `a2a` instance `90812567`, asset
 `ddk-capture1393v03-quality-failure-agent` `1.0.0`, shared gateway in the same
 Sandbox. Inbound `a2a-quality-evaluation-policy` **1.0.0**, policy `9748586`,
 used `qualityLlmUrl: https://api.openai.com`, `qualityLlmModel: gpt-4o-mini`,
@@ -236,7 +236,7 @@ The body, nested model metadata and unrelated headers (including signed
 reporting URLs) are deliberately omitted, not empty on the wire. Raw evidence
 and the sanitized receipt remain in ignored provisioning capture storage.
 The instance was deleted and asset version hard-deleted; independent GETs
-returned 404 for both. The baseline LangGraph instance `21206128`, its upstreams
+returned 404 for both. The baseline LangGraph instance `90518709`, its upstreams
 and complete policy records `9682382` / `9714700` compared unchanged.
 This capture is test-only, not packaged or replayed; it verifies neither v1
 evaluation, streaming, a score range nor live SDK facade success. #1393 stays open.
@@ -244,7 +244,7 @@ evaluation, streaming, a score range nor live SDK facade success. #1393 stays op
 ## Accepted V0.3 Rate Headers
 
 `v03-rate-accepted-send` retains selected headers from the 2026-11-04
-21:00:04 GMT response on LangGraph instance `21206128`, shared gateway.
+21:00:04 GMT response on LangGraph instance `90518709`, shared gateway.
 Temporary `a-two-a-token-rate-limit` **1.0.1**, policy `9739904`, used
 `maximumTokens: 1000`, `timePeriodInMilliseconds: 60000` and
 `keySelector: #["ddk-1393-accepted-rate"]`. Existing quality policy `9714700`
@@ -267,7 +267,7 @@ accepted v1 rate headers, streaming or SDK budget updates on A2A calls.
 ## Accepted V1 Rate Headers
 
 `v1-rate-accepted-send` retains selected headers from the 2026-11-05
-07:20:57 GMT response on isolated `a2a_v1` instance `21276773`, asset
+07:20:57 GMT response on isolated `a2a_v1` instance `90291213`, asset
 `ddk-capture1393v1-rate-agent` `1.0.0`, shared gateway. Registration used the
 v1 card classifier and metadata described above. Temporary
 `a-two-a-v1-token-rate-limit` **1.0.1**, policy `9746203`, used
@@ -287,7 +287,7 @@ on the wire. The capture remains test-only, not a passing-call replay contract.
 
 The temporary instance was deleted and asset version hard-deleted; independent
 GETs returned 404 and the original LangGraph policy records (`9682382`,
-`9714700`) compared equal. A prior isolated attempt (`21276757`, rate `9746156`,
+`9714700`) compared equal. A prior isolated attempt (`90247315`, rate `9746156`,
 credential `9746157`) disconnected before any HTTP response and was also fully
 removed; it establishes no header contract. The successful attempt used curl
 with a 90-second deadline after a 90-second propagation wait. No root cause

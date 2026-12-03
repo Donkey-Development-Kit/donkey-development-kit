@@ -1,10 +1,11 @@
 """Types outside the stable namespace, most of them for surfaces still blocked
 on verification (§0.3).
 
-The governed-state search join (BG §2.7) and ``Publication``'s
-descriptor derivation (BG §2.5) raise ``NotImplementedError("blocked on
-verification: …")``; the registry and tool-call types those surfaces share have
-no settled tier yet. The types are importable so code can be written against
+The governed-state search join (BG §2.7) and ``Publication.verify()`` for an
+API asset (§7) raise ``NotImplementedError("blocked on verification: …")``.
+``Publication.preview()``, ``export()`` and ``publish_if_changed()`` are declined
+(#1963). The registry and tool-call types those surfaces share have no settled
+tier yet. The types are importable so code can be written against
 them, but they are not part of the stable ``donkey_kit`` namespace, and they may
 change in any release (ADR 0006).
 
@@ -62,7 +63,7 @@ if not TYPE_CHECKING:
             raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
         _warnings.warn(
             f"donkey_kit.experimental.{name} is deprecated; import it from donkey_kit "
-            "(its surface is verified, #1425).",
+            "(its surface is verified).",
             DeprecationWarning,
             stacklevel=2,
         )
