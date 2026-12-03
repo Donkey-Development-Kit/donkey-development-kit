@@ -8,7 +8,7 @@ outbound ``donkey.run()`` binds, so those calls join the caller's run:
 * **Correlation.** A served task mints its own run id by default and records a
   well-formed caller ``X-Correlation-Id`` as ``donkey.correlation_id.caller``: the
   server authenticates no caller, so a caller must not choose the id every
-  downstream call sends (#1988, ADR 0034). With ``trust_inbound_correlation`` the
+  downstream call sends (#1988, ADR 0037). With ``trust_inbound_correlation`` the
   caller's id is adopted when it is well-formed, and a fresh one is minted when it
   is absent or malformed (:func:`correlation_id_from_headers`). Every downstream
   call in the task sends the run id.
@@ -266,7 +266,7 @@ def inbound_task(
     installed. An exception leaving the block marks the span as an error with its
     type name only, never its message, which may repeat request content.
 
-    By default the caller is not trusted (#1988, ADR 0034): the task mints its
+    By default the caller is not trusted (#1988, ADR 0037): the task mints its
     own id, a well-formed caller id is recorded on the span as
     ``donkey.correlation_id.caller``, and a caller ``traceparent`` is a span link
     on a new trace, not the span's parent. ``trust_correlation`` adopts both, as

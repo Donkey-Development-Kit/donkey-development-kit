@@ -17,10 +17,11 @@ The ``alert`` job renders ``impact.json`` with :func:`render_impact`, imported b
 string the model returns is treated as untrusted too: :func:`validate_review`
 keeps only the schema's fields and enums, and the renderer escapes Markdown,
 drops HTML and comment markers (the issue's own markers are HTML comments),
-neutralises mentions and issue references, and keeps only ``http(s)``
-citations. A review that holds credential-shaped text is dropped whole. The
-review is advisory: it never flips a ``docs/verified-apis.md`` §8 row and never
-counts as verification (§0.3).
+neutralises mentions and issue references, and links only ``https`` citations on
+the hosts the review step can fetch (:data:`CITATION_HOSTS`); a citation on any
+other host is shown as plain code text, never as a link. A review that holds
+credential-shaped text is dropped whole. The review is advisory: it never flips a
+``docs/verified-apis.md`` §8 row and never counts as verification (§0.3).
 
 Standard library only, like the rest of the watch's scripts.
 """
@@ -36,6 +37,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 _PYTHON_ROOT = Path(__file__).resolve().parents[1]
 _REPO_ROOT = _PYTHON_ROOT.parent
@@ -71,7 +73,8 @@ SCHEMA: dict[str, Any] = {
                     },
                     "citation": {
                         "type": "string",
-                        "description": "https URL of the release note, commit or diff",
+                        "description": "https URL of the release note, commit or diff, on "
+                        "github.com, raw.githubusercontent.com or pypi.org",
                     },
                 },
             },
@@ -94,6 +97,11 @@ UNAVAILABLE = (
 )
 
 _URL = re.compile(r"^https?://[^\s<>()\[\]`|\"']+$")
+#: The hosts a citation may link to: exactly the ``WebFetch`` domains the
+#: ``ai-review`` job allows (``framework-release-watch.yml``), so a citation is
+#: something the review could have read. Injected release notes can steer the
+#: model to cite any host; one outside this set is not rendered as a link.
+CITATION_HOSTS = frozenset({"github.com", "raw.githubusercontent.com", "pypi.org"})
 #: Credential-shaped text: an Anthropic key, a GitHub token. A review that holds
 #: one is dropped whole, in case injected release notes led the model to a secret.
 _SECRET = re.compile(r"sk-ant-|gh[pousr]_[A-Za-z0-9]{20}|github_pat_")
@@ -217,8 +225,9 @@ def build_prompt(
             "to match.",
             "- `affected`: one entry per changed symbol or kwarg the adapter touches. "
             "`usage` says where the adapter uses it. `citation` is the https URL of the "
-            "release note, commit or diff that states the change. Leave out anything you "
-            "cannot cite.",
+            "release note, commit or diff that states the change, on github.com, "
+            "raw.githubusercontent.com or pypi.org; a citation on any other host is "
+            "not linked. Leave out anything you cannot cite.",
             "- `action`: `bump` when nothing the adapter uses changed; `adapt adapter` when "
             "the adapter code must change; `record §8.1` for an upstream break to document "
             "in section 8.1 (never a version ceiling); `watch` for a deprecation that will "
@@ -289,6 +298,29 @@ def validate_review(raw: object) -> dict[str, Any] | None:
     }
 
 
+def is_citable(url: str) -> bool:
+    """True for an ``https`` URL on an allowed host, with no userinfo or port."""
+    try:
+        parts = urlsplit(url)
+        return (
+            parts.scheme == "https"
+            and parts.hostname in CITATION_HOSTS
+            and parts.username is None
+            and parts.password is None
+            and parts.port is None
+        )
+    except ValueError:
+        return False
+
+
+def _source(citation: str) -> str:
+    """The table cell for a citation: a link on an allowed host, else its text as
+    a code span (a bare URL would be auto-linked, a code span is not)."""
+    if is_citable(citation):
+        return f"[source]({citation})"
+    return _code(_text(citation, 120))
+
+
 def _prose(text: str) -> str:
     """Escape Markdown and stop ``@user`` and ``#123`` from notifying anyone."""
     text = _MARKDOWN.sub(r"\\\1", text)
@@ -322,7 +354,7 @@ def render_impact(impact: Mapping[str, Any]) -> str:
         for item in review["affected"]:
             lines.append(
                 f"| {_code(item['symbol'])} | {item['change']} | {_prose(item['usage'])} "
-                f"| [source]({item['citation']}) |"
+                f"| {_source(item['citation'])} |"
             )
     else:
         lines.append("No affected symbols found.")

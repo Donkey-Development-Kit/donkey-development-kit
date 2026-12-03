@@ -236,3 +236,25 @@ def test_protocol_is_wired_to_server_and_ingress(
     assert result.exit_code == 0, _combined(result)
     assert seen == [protocol, protocol]
     assert f"protocol {protocol}" in result.stdout
+
+
+async def test_dev_answers_a_body_one_byte_over_the_cap_with_a_413(
+    project: dict[str, Any],
+) -> None:
+    """#1984: the app ``donkey dev`` runs refuses cap+1 bytes, at the cap
+    ``donkey.serve()`` shares, before the agent sees them."""
+    import httpx
+
+    from donkey_kit.a2a.limits import MAX_BODY_BYTES
+    from donkey_kit.simulator.ingress import MAX_BODY_BYTES as INGRESS_MAX
+
+    assert INGRESS_MAX == MAX_BODY_BYTES == 4 * 1024 * 1024
+    result = runner.invoke(app, ["dev", "dev_agent_1284:handle"])
+    assert result.exit_code == 0, _combined(result)
+    transport = httpx.ASGITransport(app=project["app"])
+    async with httpx.AsyncClient(transport=transport, base_url="http://agent") as c:
+        response = await c.post(
+            "/", content=b"x" * (MAX_BODY_BYTES + 1), headers={"A2A-Version": "1.0"}
+        )
+    assert response.status_code == 413
+    assert response.headers["x-donkey-simulator"] == "true"

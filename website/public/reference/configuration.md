@@ -149,6 +149,10 @@ its keys would be treated as the working directory's:
 ConfigError: /home/me/my-agent/.donkey-kit.toml links to /home/me/shared/donkey.toml, outside the working directory. Replace the link with a regular file in the working directory, or set those values in the environment.
 ```
 
+A file with more than one hard link is refused too, because one of its other
+names could be outside the working directory (your user file, for instance).
+Copy it instead of hard-linking it.
+
 ### Precedence
 
 Highest first, per key:

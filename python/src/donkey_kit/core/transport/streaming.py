@@ -29,6 +29,10 @@ _STREAM_CONTENT_TYPE = "text/event-stream"
 # (#805). Proxy error envelopes are a few hundred bytes; past the cap the body is
 # left for the caller and the span falls back to what the headers say.
 _ERROR_BODY_CAP = 64 * 1024
+# The longest SSE line the usage scanner holds (#1983). Large, because the
+# Responses API's terminal ``response.completed`` event carries the whole
+# response, output included, on one ``data:`` line.
+_SSE_LINE_CAP = 4 * 1024 * 1024
 
 
 # --- streaming span lifecycle (#193, BG §1.6) -------------------------------
@@ -156,25 +160,57 @@ class _SseUsageScanner:
     CPU stay bounded no matter how long the completion is (buffering the whole
     body would defeat the point of streaming). ``counts`` holds the six usage
     fields (:func:`parse_usage`); a scanned value fills its field, so a later
-    partial event never nulls a count already seen."""
+    partial event never nulls a count already seen.
 
-    __slots__ = ("_buf", "counts")
+    Each chunk is split once and a partial line is held as a list of pieces, so
+    the work is linear in the bytes streamed. A line longer than
+    :data:`_SSE_LINE_CAP` is dropped unscanned, up to its newline, so a stream
+    with no newline holds at most that many bytes (#1983). The stream itself is
+    passed through untouched; only the usage on that one line is lost."""
+
+    __slots__ = ("_held", "_parts", "_skipping", "counts")
 
     def __init__(self) -> None:
-        self._buf: bytes = b""
+        self._parts: list[bytes] = []
+        self._held = 0
+        self._skipping = False
         self.counts: dict[str, int | None] = parse_usage(None)
 
     def feed(self, chunk: bytes) -> None:
-        self._buf += chunk
-        *lines, self._buf = self._buf.split(b"\n")
-        for line in lines:
-            self._scan(line)
+        *ends, tail = chunk.split(b"\n")
+        for piece in ends:
+            self._hold(piece)
+            skipped = self._skipping
+            line = self._take()
+            if not skipped:
+                self._scan(line)
+        self._hold(tail)
 
     def close(self) -> None:
         """Scan any trailing partial line (a final event without a newline)."""
-        if self._buf:
-            self._scan(self._buf)
-            self._buf = b""
+        skipped = self._skipping
+        line = self._take()
+        if line and not skipped:
+            self._scan(line)
+
+    def _hold(self, piece: bytes) -> None:
+        if self._skipping or not piece:
+            return
+        self._held += len(piece)
+        if self._held > _SSE_LINE_CAP:
+            _log.debug("an SSE line passed %d bytes; it is not scanned for usage", _SSE_LINE_CAP)
+            self._parts.clear()
+            self._skipping = True
+            return
+        self._parts.append(piece)
+
+    def _take(self) -> bytes:
+        """The held line, emptied; the next byte starts a new line."""
+        line = b"".join(self._parts)
+        self._parts.clear()
+        self._held = 0
+        self._skipping = False
+        return line
 
     def _scan(self, line: bytes) -> None:
         # ``"usage`` matches both OpenAI's ``"usage"`` and Gemini's ``"usageMetadata"``.

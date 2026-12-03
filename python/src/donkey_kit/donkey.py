@@ -892,7 +892,7 @@ class Donkey:
 
         It trusts the headers you pass it unconditionally: the
         ``trust_inbound_correlation`` setting does not govern it (#1988, ADR
-        0034). That setting governs only the server ``donkey.serve()`` and
+        0037). That setting governs only the server ``donkey.serve()`` and
         ``donkey dev`` run for you, which by default mints its own ID. Call
         this only on a request whose caller you trust to choose the run, such
         as one that reached you through the gateway; for any other request,
@@ -1485,7 +1485,7 @@ class Donkey:
         a stack trace. The caller's ``X-Correlation-Id`` and ``traceparent`` are
         recorded, not adopted, unless the ``trust_inbound_correlation`` setting
         is on: turn it on only when the gateway is the one caller that can reach
-        the agent (#1988, ADR 0034). :func:`donkey_kit.a2a.build_app` returns the
+        the agent (#1988, ADR 0037). :func:`donkey_kit.a2a.build_app` returns the
         same server as an ASGI app, and :func:`donkey_kit.a2a.serve` is this
         method as a function.
 

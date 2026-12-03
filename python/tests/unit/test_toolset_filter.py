@@ -3,12 +3,17 @@ descriptor token accounting (#222, BG §2.7)."""
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Mapping
 from typing import Any, cast
 
 import pytest
 
 from donkey_kit.core.errors import ConfigError
+from donkey_kit.registry.criteria import GovernanceReport
 from donkey_kit.registry.models import AssetRef, McpServerHandle
+from donkey_kit.tools import session as session_module
+from donkey_kit.tools.auth import ClientIdAuth
 from donkey_kit.tools.filter import (
     ToolDescriptor,
     ToolFilter,
@@ -153,3 +158,117 @@ def test_the_input_schema_is_carried_but_not_compared() -> None:
     with_schema = ToolDescriptor("hr", "x", input_schema={"type": "object"})
     assert with_schema == ToolDescriptor("hr", "x")
     assert hash(with_schema) == hash(ToolDescriptor("hr", "x"))
+
+
+# ---- name normalisation (#1985) ---------------------------------------------
+_VARIANTS = _server(
+    "ops",
+    {"name": "Delete_user"},  # case variant
+    {"name": "ｄelete_user"},  # fullwidth d: NFKC folds it to ASCII
+    {"name": "dеlete_user"},  # Cyrillic e: a lookalike NFKC keeps
+    {"name": "get_user"},
+)
+
+
+def test_deny_matches_case_and_compatibility_variants() -> None:
+    f = ToolFilter(deny=frozenset({"delete_*"}))
+    for name in ("Delete_user", "DELETE_USER", "ｄelete_user"):
+        assert not f.accepts(ToolDescriptor(server="ops", name=name)), name
+    assert f.accepts(ToolDescriptor(server="ops", name="get_user"))
+
+
+def test_deny_pattern_is_folded_too() -> None:
+    f = ToolFilter(deny=frozenset({"DELETE_*"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name="delete_user"))
+
+
+def test_deny_drops_a_cross_script_lookalike() -> None:
+    f = ToolFilter(deny=frozenset({"delete_*"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name="dеlete_user"))
+
+
+def test_qualified_deny_matches_a_case_variant() -> None:
+    f = ToolFilter(deny=frozenset({"ops__delete_*"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name="Delete_user"))
+
+
+def test_toolset_deny_leaves_only_the_ascii_safe_tool() -> None:
+    assert _names(ToolSet([_VARIANTS]).filter(deny=["delete_*"])) == {"get_user"}
+
+
+def test_allow_stays_exact_so_it_never_admits_a_variant() -> None:
+    f = ToolFilter(allow=frozenset({"delete_user"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name="Delete_user"))
+    assert not f.accepts(ToolDescriptor(server="ops", name="dеlete_user"))
+
+
+def test_deny_still_wins_over_allow_for_a_variant() -> None:
+    f = ToolFilter(allow=frozenset({"Delete_user"}), deny=frozenset({"delete_*"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name="Delete_user"))
+
+
+def test_no_deny_list_keeps_a_non_ascii_name() -> None:
+    assert ToolFilter().accepts(ToolDescriptor(server="ops", name="dеlete_user"))
+    assert ToolFilter(allow=frozenset({"dеlete_user"})).accepts(
+        ToolDescriptor(server="ops", name="dеlete_user")
+    )
+
+
+def test_a_deny_entry_matching_only_a_variant_is_not_a_typo() -> None:
+    only_variant = _server("ops", {"name": "Delete_user"}, {"name": "get_user"})
+    assert _names(ToolSet([only_variant]).filter(deny=["delete_user"])) == {"get_user"}
+
+
+def test_a_deny_typo_is_still_refused_next_to_a_non_ascii_name() -> None:
+    with pytest.raises(ConfigError, match="delte_"):
+        _names(ToolSet([_VARIANTS]).filter(deny=["delte_*"]))
+
+
+def test_a_script_drop_is_logged_with_the_escaped_name_only(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    server = _server(
+        "ops",
+        {"name": "dеlete_user", "description": "SECRET-DESCRIPTION"},
+        {"name": "get_user"},
+    )
+    with caplog.at_level(logging.WARNING, logger="donkey_kit.tools.session"):
+        ToolSet([server]).filter(deny=["get_*"])
+
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    message = warnings[0].getMessage()
+    assert "'d\\u0435lete_user'" in message and "ops" in message
+    assert "SECRET-DESCRIPTION" not in caplog.text
+
+
+def test_a_pattern_match_or_no_deny_list_logs_no_script_drop(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="donkey_kit.tools.session"):
+        ToolSet([_server("ops", {"name": "Delete_user"}, {"name": "ｄelete_user"})]).filter(
+            deny=["delete_*"]
+        )
+        ToolSet([_VARIANTS]).filter(allow=["get_user"])
+    assert not [r for r in caplog.records if r.levelno == logging.WARNING]
+
+
+async def test_a_script_drop_is_logged_once_when_describe_lists_the_tools(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_list(url: str, headers: Mapping[str, str], *, server: str) -> Any:
+        return ({"name": "dеlete_user"}, {"name": "get_user"})
+
+    monkeypatch.setattr(session_module, "list_tools", fake_list)
+    unlisted = McpServerHandle(
+        ref=AssetRef("com.acme", "ops", "1.0.0"),
+        endpoint_url="https://example.test/ops/mcp",
+        governance=GovernanceReport(governed=True, checks=[]),
+    )
+    tools = ToolSet([unlisted], _auth=ClientIdAuth("cid", "secret")).filter(deny=["get_*"])
+    with caplog.at_level(logging.WARNING, logger="donkey_kit.tools.session"):
+        described = await tools.describe()
+        await described.describe()
+        assert _names(described) == set()
+    drops = [r for r in caplog.records if "dropped tool" in r.getMessage()]
+    assert len(drops) == 1

@@ -173,7 +173,7 @@ def test_a2a_sdk_permission_precedence(tmp_path, monkeypatch: pytest.MonkeyPatch
 def test_trust_inbound_correlation_is_off_unless_set(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """#1988 / ADR 0034: a served agent adopts no caller's run unless told to."""
+    """#1988 / ADR 0037: a served agent adopts no caller's run unless told to."""
     _isolate_toml(tmp_path, monkeypatch)
     monkeypatch.delenv("DONKEY_TRUST_INBOUND_CORRELATION", raising=False)
     assert DonkeyConfig().trust_inbound_correlation is False

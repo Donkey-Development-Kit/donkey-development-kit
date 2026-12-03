@@ -250,6 +250,44 @@ def test_a_long_summary_is_truncated() -> None:
     assert "…" in block and len(block) < 2000
 
 
+@pytest.mark.parametrize(
+    "citation",
+    [
+        "https://github.com/o/r/releases/tag/v1",
+        "https://raw.githubusercontent.com/o/r/main/CHANGES.md",
+        "https://pypi.org/project/anthropic/1.0.0/",
+    ],
+)
+def test_a_citation_on_an_allowed_host_is_a_link(citation: str) -> None:
+    item = _review()["affected"][0] | {"citation": citation}
+    block = rfr.render_impact(_impact(_review(affected=[item])))
+    assert f"[source]({citation})" in block
+
+
+@pytest.mark.parametrize(
+    "citation",
+    [
+        "https://evil.test/github.com",
+        "https://github.com.evil.test/o/r",
+        "https://evil.test/?u=https://github.com/o/r",
+        "https://github.com@evil.test/o/r",
+        "https://user:pw@github.com/o/r",
+        "https://github.com:8443/o/r",
+        "https://gist.github.com/o/1",
+        "https://GITHUB.COM.evil.test/o/r",
+        "http://github.com/o/r/releases",
+    ],
+)
+def test_a_citation_off_the_allowed_hosts_is_plain_code_not_a_link(citation: str) -> None:
+    """The link host is the one thing injected release notes could still steer."""
+    item = _review()["affected"][0] | {"citation": citation}
+    block = rfr.render_impact(_impact(_review(affected=[item])))
+    assert "[source](" not in block
+    assert f"({citation})" not in block
+    row = next(line for line in block.splitlines() if line.startswith("| `AsyncAnthropic"))
+    assert row.rstrip().endswith("` |")  # last cell is a code span: never auto-linked
+
+
 def test_a_non_url_run_link_is_left_out() -> None:
     block = rfr.render_impact(_impact(model="m", run_url="javascript:alert(1)"))
     assert "javascript" not in block and "Reviewed by `m`." in block

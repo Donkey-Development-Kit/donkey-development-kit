@@ -24,6 +24,7 @@ from donkey_kit.core.config import DonkeyConfig
 from donkey_kit.core.errors import AuthError, PublicationDrift, RegistryError
 from donkey_kit.core.runtime import Runtime
 from donkey_kit.donkey import ToolsFacade
+from donkey_kit.registry import exchange_publish
 from donkey_kit.registry.criteria import Check, GovernanceReport
 from donkey_kit.registry.exchange import ExchangeRegistry
 from donkey_kit.registry.models import AgentHandle, AssetRef
@@ -234,6 +235,28 @@ async def test_the_live_card_is_read_with_the_gateway_credential(
     assert card.headers["client_id"] == "cid"
     assert card.headers["client_secret"] == "contracted"
     assert "authorization" not in card.headers
+
+
+async def test_an_oversized_live_card_is_not_read(
+    runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The gateway's card is read within a byte cap (#1983)."""
+    monkeypatch.setattr(discovery_module, "_CARD_CAP", 64)
+    _, discovery = _wire(runtime, monkeypatch, _Anypoint())
+
+    with pytest.raises(RegistryError, match="larger than 64 bytes"):
+        await discovery.agent_card(REF)
+
+
+async def test_an_oversized_published_card_is_not_read(
+    runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pre-signed download is read within a byte cap (#1983)."""
+    monkeypatch.setattr(exchange_publish, "_DOWNLOAD_CAP", 64)
+    registry, _ = _wire(runtime, monkeypatch, _Anypoint())
+
+    with pytest.raises(RegistryError, match="larger than 64 bytes"):
+        await registry.published_card(REF)
 
 
 @pytest.mark.parametrize("capture", ["no-client-id.401", "uncontracted.401"])

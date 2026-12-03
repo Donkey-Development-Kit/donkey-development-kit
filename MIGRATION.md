@@ -108,7 +108,7 @@ the gateway answers.
 `traceparent` carrying through, for example a supervisor whose run should reach
 its sub-agents' model calls. Any client that could reach the agent could choose
 that ID, so it is no longer trusted by default (#1988,
-[ADR 0034](docs/adr/0034-inbound-correlation-is-untrusted-by-default.md)).
+[ADR 0037](docs/adr/0037-inbound-correlation-is-untrusted-by-default.md)).
 
 **Symptom:** `task.correlation_id` and the downstream `X-Correlation-Id` are a
 fresh 32-character hex ID, not the caller's. The `donkey.a2a.task` span's

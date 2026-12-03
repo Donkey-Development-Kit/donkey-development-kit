@@ -34,11 +34,19 @@ import errno
 import os
 import secrets
 import stat
+import subprocess
 from pathlib import Path
 
 from ..core.config import LOCAL_TOML_NAME
 
-__all__ = ["UnsafeDestination", "WriteConflict", "check_destination", "create_new", "replace"]
+__all__ = [
+    "UnsafeDestination",
+    "WriteConflict",
+    "check_destination",
+    "create_new",
+    "ensure_local_overlay_ignored",
+    "replace",
+]
 
 # Basenames that hold secrets in a DDK project, so never receive generated content.
 _SECRET_NAMES = frozenset({LOCAL_TOML_NAME, ".env", ".envrc", "donkey.lock.local"})
@@ -134,6 +142,53 @@ def replace(path: Path, content: str, *, expected: bytes | None = None) -> None:
         os.replace(staged, path)
     finally:
         _discard(staged)
+
+
+def ensure_local_overlay_ignored(project_file: Path) -> str | None:
+    """Keep the ``.donkey-kit.local.toml`` beside ``project_file`` out of git (#1990).
+
+    The generated project file is committed and points secrets at that overlay,
+    so a new project must not be one ``git add .`` away from committing them.
+    When the directory is inside a git work tree and git does not already ignore
+    the overlay, ``/.donkey-kit.local.toml`` is appended to the ``.gitignore``
+    beside ``project_file`` (created if missing). Existing lines are kept, and
+    nothing is written when the overlay is already ignored, wherever the rule
+    lives, so a repeat run is a no-op. Outside a repository, or when git is
+    unavailable, nothing happens.
+
+    Returns a one-line message for the user, or ``None`` when nothing changed. A
+    failed update returns a warning that names the line to add by hand; this
+    never raises, since the project file it accompanies is already written.
+    """
+    directory = project_file.parent
+    try:
+        checked = subprocess.run(
+            ["git", "-C", str(directory), "check-ignore", "-q", "--", LOCAL_TOML_NAME],
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if checked.returncode != 1:  # 0: already ignored; 128: not a repository or git error
+        return None
+    entry = f"/{LOCAL_TOML_NAME}"
+    gitignore = directory / ".gitignore"
+    try:
+        check_destination(gitignore)
+        if gitignore.exists():
+            before = gitignore.read_bytes()
+            text = before.decode("utf-8")
+            joiner = "" if not text or text.endswith("\n") else "\n"
+            replace(gitignore, f"{text}{joiner}{entry}\n", expected=before)
+        else:
+            create_new(gitignore, f"{entry}\n")
+    except (UnsafeDestination, WriteConflict, UnicodeDecodeError, OSError):
+        return (
+            f"warning: could not update {gitignore}. Add `{entry}` to it so secrets in "
+            f"{LOCAL_TOML_NAME} are never committed."
+        )
+    return f"Added {entry} to {gitignore} so secrets in {LOCAL_TOML_NAME} are not committed."
 
 
 def _stage(path: Path, content: str) -> Path:

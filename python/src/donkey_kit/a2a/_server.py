@@ -28,6 +28,7 @@ from ..core.errors import ConfigWarning, DonkeyError, PolicyViolation
 from ..core.inbound import InboundRun, inbound_task
 from ..core.refusals import TypedRefusals
 from ..core.toolspec import AgentSpec, agent_spec
+from .limits import BodyLimit
 from .protocol import matches_protocol_version
 from .types import A2AResult, A2ATask
 
@@ -178,7 +179,7 @@ def build_app(
     ``X-Correlation-Id`` is recorded on the task span as
     ``donkey.correlation_id.caller``, and its ``traceparent`` as a span link;
     with ``trust_inbound_correlation`` both are adopted instead (#1988, ADR
-    0034). A ``donkey.a2a.task`` span wraps the handler, parenting its calls'
+    0037). A ``donkey.a2a.task`` span wraps the handler, parenting its calls'
     spans. If the handler raises, the task fails
     with a text part naming the exception type and an ``error`` data part
     (``type``, ``refusal``, ``correlation_id``, and the failed call's ``call_id``
@@ -191,6 +192,9 @@ def build_app(
     most recently finished ones (completed, failed, canceled or rejected) stay
     readable with ``GetTask``; an older one is dropped, so a long-running server
     does not grow without bound. A running task is never dropped.
+
+    A request body over 4 MiB (:data:`~donkey_kit.a2a.limits.MAX_BODY_BYTES`)
+    is answered with a ``413`` before the ``a2a-sdk`` reads it.
 
     The app authenticates no caller: the gateway in front of it does.
 
@@ -247,6 +251,7 @@ def build_app(
         from a2a.types import AgentCard, TaskState
         from a2a.utils.errors import VersionNotSupportedError
         from starlette.applications import Starlette
+        from starlette.middleware import Middleware
     except ImportError as exc:
         raise _missing_extra(exc) from exc
 
@@ -372,7 +377,9 @@ def build_app(
         yield
         await handler_.aclose()
 
-    app: _ASGIApp = Starlette(routes=routes, lifespan=lifespan)
+    # The a2a-sdk dispatcher reads the whole body (`await request.json()`), so
+    # the cap answers an oversized one with a 413 before the SDK sees it (#1984).
+    app: _ASGIApp = Starlette(routes=routes, lifespan=lifespan, middleware=[Middleware(BodyLimit)])
     return app
 
 

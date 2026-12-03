@@ -1108,6 +1108,43 @@ def test_project_file_linked_outside_the_working_directory_is_refused(
     assert str(project / _TOML) in str(exc.value)
 
 
+def test_local_overlay_hard_linked_to_the_user_file_is_refused(
+    project: Path, tmp_path: Path
+) -> None:
+    """A hard link resolves inside the working directory, so the symlink check
+    alone would label the user file's credentials as the local overlay's."""
+    user = tmp_path / "xdg" / _TOML
+    _write(user, 'client_id = "cid"\nclient_secret = "user-file-value"\norg_id = "org"\n')
+    _write(project / _TOML, 'base_url = "https://other.example.test"\n')
+    os.link(user, project / _LOCAL_TOML)
+
+    with pytest.raises(ConfigError) as exc:
+        DonkeyConfig.from_env()
+    msg = str(exc.value)
+    assert str(project / _LOCAL_TOML) in msg
+    assert "hard links" in msg
+    assert "user-file-value" not in msg
+
+
+def test_project_file_hard_linked_elsewhere_is_refused(project: Path, tmp_path: Path) -> None:
+    elsewhere = tmp_path / "elsewhere.toml"
+    _write(elsewhere, 'base_url = "https://other.example.test"\n')
+    os.link(elsewhere, project / _TOML)
+
+    with pytest.raises(ConfigError, match="hard links") as exc:
+        DonkeyConfig.from_env()
+    assert str(project / _TOML) in str(exc.value)
+
+
+def test_single_link_working_directory_files_are_read(project: Path) -> None:
+    _write(project / _TOML, 'application_name = "from-project"\n')
+    _write(project / _LOCAL_TOML, 'application_name = "from-local"\n')
+
+    cfg = DonkeyConfig.from_env()
+    assert cfg.application_name == "from-local"
+    assert cfg.source_of("application_name").kind == "local"
+
+
 def test_link_that_stays_inside_the_working_directory_is_read(project: Path) -> None:
     (project / "config").mkdir()
     _write(project / "config" / "local.toml", 'application_name = "linked"\n')

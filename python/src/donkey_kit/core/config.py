@@ -390,7 +390,7 @@ class DonkeyConfig:
     telemetry_logs: bool = False
     # SDK tracing may export sensitive diagnostics; independent permission (#1395).
     allow_a2a_sdk_telemetry: bool = False
-    # A served A2A task adopts the caller's run id and trace: unauthenticated (ADR 0034).
+    # A served A2A task adopts the caller's run id and trace: unauthenticated (ADR 0037).
     trust_inbound_correlation: bool = False
     # On a model substitution (see ``OnModelSubstitution``, #309): default "off".
     on_model_substitution: OnModelSubstitution = "off"
@@ -989,13 +989,19 @@ def _user_config_file() -> Path | None:
 
 def _require_inside(path: Path, cwd: Path) -> None:
     """Refuse a working-directory config file whose real location is elsewhere:
-    its keys would be labelled as the working directory's."""
+    its keys would be labelled as the working directory's. So is a hard link:
+    its other name could be the user file."""
     target = path.resolve()
     if not target.is_relative_to(cwd.resolve()):
         raise ConfigError(
             f"{path} links to {target}, outside the working directory. Replace the "
             "link with a regular file in the working directory, or set those "
             "values in the environment."
+        )
+    if (links := target.stat().st_nlink) > 1:
+        raise ConfigError(
+            f"{path} has {links} hard links, so it may also live outside the working "
+            "directory. Copy it to a file of its own, or set those values in the environment."
         )
 
 

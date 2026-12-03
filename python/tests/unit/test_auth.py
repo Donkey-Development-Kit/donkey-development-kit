@@ -234,8 +234,27 @@ def test_connected_app_token_works_across_event_loops() -> None:
         b'{"access_token": "tok", "expires_in": "soon"}',
         b'{"access_token": "tok", "expires_in": null}',
         b'{"access_token": 42}',
+        b'{"access_token": "tok", "expires_in": Infinity}',
+        b'{"access_token": "tok", "expires_in": NaN}',
+        b'{"access_token": "tok", "expires_in": "inf"}',
+        b'{"access_token": "tok", "expires_in": -5}',
+        b'{"access_token": "tok", "expires_in": true}',
+        b'{"access_token": "tok", "expires_in": [3600]}',
     ],
-    ids=["not-json", "list", "string", "bad-expires", "null-expires", "non-str-token"],
+    ids=[
+        "not-json",
+        "list",
+        "string",
+        "bad-expires",
+        "null-expires",
+        "non-str-token",
+        "infinite-expires",
+        "nan-expires",
+        "inf-string-expires",
+        "negative-expires",
+        "bool-expires",
+        "list-expires",
+    ],
 )
 async def test_malformed_token_body_raises_auth_error(body: bytes) -> None:
     response: httpx.Response | None = None
@@ -259,3 +278,29 @@ async def test_malformed_token_body_raises_auth_error(body: bytes) -> None:
 
     assert exc_info.value.response is response
     _assert_control_plane_remediation(exc_info.value)
+
+
+@pytest.mark.parametrize("expires_in", [10**12, 1e308, "99999999999"])
+async def test_a_far_off_expires_in_is_capped_at_a_day(expires_in: object) -> None:
+    now = [0.0]
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json={"access_token": f"tok-{calls}", "expires_in": expires_in})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http_client:
+        auth = AnypointConnectedApp(
+            client_id="client-id",
+            client_secret="client-secret",
+            control_plane_url="https://anypoint.example",
+            http_client=http_client,
+            token_path="/oauth/token",
+            clock=lambda: now[0],
+        )
+        assert await auth.token() == "tok-1"
+        now[0] = 24 * 60 * 60.0 - 61
+        assert await auth.token() == "tok-1"
+        now[0] = 24 * 60 * 60.0
+        assert await auth.token() == "tok-2"

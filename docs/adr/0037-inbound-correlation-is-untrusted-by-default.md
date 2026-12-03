@@ -1,4 +1,4 @@
-# ADR 0034: A served agent does not adopt its caller's correlation ID or trace by default
+# ADR 0037: A served agent does not adopt its caller's correlation ID or trace by default
 
 - **Status:** Accepted (2026-12-03, with #1988)
 - **Date:** 2026-12-03

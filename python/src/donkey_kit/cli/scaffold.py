@@ -98,6 +98,8 @@ def scaffold(
     existed = destination.exists()
     if not dry_run:
         result = _write(result, destination)
+        if result.written and (note := _files.ensure_local_overlay_ignored(destination)):
+            typer.echo(note, err=True)
         if result.written and sets:
             # The filled values are in the file now: assess what they changed.
             after = build_scaffold(path, expose=expose, services=service or None)
