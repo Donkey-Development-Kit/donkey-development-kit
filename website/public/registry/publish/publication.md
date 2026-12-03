@@ -4,11 +4,12 @@ Status: Live. Shipped, and verified against a real governed gateway.
 
 ## The `Publication` object
 
-The publication types are in `donkey_kit.experimental`, not `donkey_kit`, until
-descriptor derivation (`preview()` and `export()`) is verified. They may change
-in any release until then. [`verify()`](#verifying-at-runtime-verify) works
-today; `preview()` and `export()` raise `NotImplementedError`. Every such
-refusal is listed in the [known gaps](https://docs.donkey-kit.dev/reference/unsupported-boundary.md#known-gaps).
+The publication types are in `donkey_kit.experimental`, not `donkey_kit`, and may
+change in any release. [`verify()`](#verifying-at-runtime-verify) works today for
+MCP servers and A2A agents. `preview()`, `export()` and `publish_if_changed()` are
+declined (#1963): they raise `NotImplementedError`, and `donkey publish` is the
+publish path. Every such refusal is listed in the
+[known gaps](https://docs.donkey-kit.dev/reference/unsupported-boundary.md#known-gaps).
 
 ```python
 from donkey_kit.experimental import Contact, Publication, PublicationAssetType
@@ -40,68 +41,14 @@ pub = Publication(
 )
 ```
 
-As planned, `asset_type` will determine which descriptor is required and how it
-is generated Roadmap:
+## Not built: descriptor derivation
 
-| `asset_type` | Descriptor | Generated from |
-|---|---|---|
-| `MCP_SERVER` | MCP tool manifest — server info, tool names, descriptions, JSON Schema inputs | live `tools/list` against the running server |
-| `A2A_AGENT` | A2A Agent Card | declared skills, endpoint, auth schemes, input/output modes |
-| `AGENT` | agent descriptor (no A2A surface) | framework introspection, best-effort |
-| `API` | OpenAPI / AsyncAPI | user-supplied file; no generation |
-
-## `descriptor="auto"` — deriving the spec from code Roadmap
-
-This section is the planned design: a `Publication` doesn't derive its
-descriptor yet. Hand-maintained catalog descriptors go stale within a sprint, so generation is
-the core of this feature.
-
-Every supported framework already derives JSON Schema from function signatures,
-type hints, and docstrings — `@tool` in LangChain and Strands, `FunctionTool` in
-ADK and LlamaIndex, `@mcp.tool()` in the MCP Python SDK, and the equivalent
-conventions in CrewAI, the OpenAI Agents SDK, and the Anthropic SDK. The SDK
-**asks the framework for the schema it already computed** rather than
-re-deriving it, so the catalog documents exactly the schema the model sees.
-
-### Derivation modes
-
-```python
-descriptor="auto"          # object introspection — the default
-descriptor="auto:live"     # live protocol introspection — highest fidelity
-descriptor="auto:check"    # generate, diff against committed file, fail on mismatch
-```
-
-- **`auto:live`** starts the server, performs the MCP initialize handshake, and
-  calls `tools/list` (plus `resources/list` and `prompts/list`). It is exactly
-  what a client sees, but the server must actually run, with whatever
-  credentials and network that needs.
-- **`auto`** (the default) imports your module, locates the tool and agent
-  objects, and reads their already-computed schemas. No server, no network,
-  works in CI. Importing user code executes it, so tool definitions must be
-  packages, in a planned table such as:
-
-  ```toml
-  [publication.entrypoints]
-  "hr-tools-mcp" = "acme.hr.server:mcp"        # module:attribute
-  "hr-agent"     = "acme.hr.agent:build_agent" # a zero-arg factory also works
-  ```
-
-- **`auto:check`** generates the descriptor, diffs it against the committed
-  file, and fails on mismatch — useful as a CI gate.
-
-There is no AST-only mode. Parsing source can name a tool but cannot produce
-its schema without re-deriving it. Where importing your code is not acceptable,
-`donkey scan` (above) is the static, no-execution view.
-
-A planned `donkey publish --cross-check` will run `auto` and `auto:live` and diff
-them. A disagreement will mean either dynamic registration the object graph does
-not reflect, or a broken framework adapter.
-
-  Type hints give the **shape**, not the **meaning** — `department: str` becomes
-  `{"type": "string"}` and says nothing about which departments are valid, or
-  when to use this tool over a similar one. `auto` will fail publication on a
-  description that is tautological or missing, and `preview()` will report
-  description quality. Today `donkey scan` already fails on such a description.
+Declined (#1963). A `Publication` does not derive a descriptor. It names no
+entrypoint, so nothing in the SDK reads a tool manifest or an A2A card from your
+code for it, and the `descriptor` field has no effect. To publish a scanned MCP
+server or agent, use `donkey publish`, which reads the repository (see
+[Scan & publish](https://docs.donkey-kit.dev/registry/publish.md)). `donkey scan` already fails on a missing or
+tautological tool description.
 
 ## Verifying at runtime: `verify()`
 
