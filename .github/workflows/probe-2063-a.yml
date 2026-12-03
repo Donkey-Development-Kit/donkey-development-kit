@@ -1,0 +1,15 @@
+name: probe 2063 a
+on:
+  push:
+    branches: [chore/2063-pr-labels-startup-failure]
+permissions:
+  issues: read
+  pull-requests: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: echo probe a
