@@ -265,8 +265,7 @@ def test_probe_check_redacts_a_base_url_set_by_outside_code() -> None:
 
     check = doctor._probe_checks(ProbeResult(err, None))[0]
 
-    assert "S3CRETQ" not in check.detail and "pw" not in check.detail
-    assert "https://gw.example" in check.detail
+    assert check.detail == "unreachable — https://gw.example"
 
 
 def test_idna_failure_on_client_construction_is_a_fail_line_not_a_traceback(
