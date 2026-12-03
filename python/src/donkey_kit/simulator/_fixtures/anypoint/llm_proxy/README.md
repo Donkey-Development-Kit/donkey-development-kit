@@ -3,7 +3,7 @@
 Captured 2026-08-28 from a real deployed Agent Network LLM proxy in the sandbox
 org `00000000-0000-4000-8000-40e9a964ded9`, env **Sandbox**
 (`00000000-0000-4000-8000-9be3001e93bf`). The proxy asset is `openai-sdk` 1.0.0,
-API Manager instance `21133858`, deployed to the `agent-network-ingress-gw` Flex
+API Manager instance `90648222`, deployed to the `agent-network-ingress-gw` Flex
 Gateway (v1.13.2), upstream `https://api.openai.com/v1/`.
 
 These are the **direct data-plane contract** the SDK's Pillar-1 model access
@@ -73,15 +73,15 @@ targets — the first live confirmation of docs/verified-apis.md §§2–4 (prev
   `x-token-reset` (**milliseconds** until reset). There is **no** standard
   `retry-after`. `.body.empty` is a zero-byte placeholder documenting the empty body.
 
-Both policies above were applied to instance `21133858` only to capture these
+Both policies above were applied to instance `90648222` only to capture these
 rejection contracts and were removed afterward.
 
 **Re-confirmed 2026-10-07 (#253)** against two independently provisioned
 proxies on `private-space-omni-gateway`, with a full raw header dump of each:
-`ddk-pii-masking` (instance `21188402`, `action: Reject`) returned the same
+`ddk-pii-masking` (instance `90238990`, `action: Reject`) returned the same
 `403` nested `type: pii_detected` body, differing only in the echoed entity
 value, and **no** `www-authenticate` header; `ddk-token-rate-limit` (instance
-`21188394`, `maximumTokens: 500`) returned the same empty-body `429` with the
+`90430203`, `maximumTokens: 500`) returned the same empty-body `429` with the
 numeric `x-token-limit` / `x-token-remaining` / `x-token-reset` (ms) trio and no
 `retry-after`. The committed fixtures are unchanged.
 - `responses.stream.sample.sse` / `responses.stream.headers.txt` — `stream:true`
@@ -90,10 +90,10 @@ numeric `x-token-limit` / `x-token-remaining` / `x-token-reset` (ms) trio and no
 - `models.notfound.headers.txt` — `GET /openai-sdk/models` → HTTP 404
   (`Request passed through without model-based routing`). The proxy exposes **no
   catalog endpoint**; it only routes requests carrying a `model` in the body.
-- `api_describe.openai-sdk.json` — `api-mgr:api:describe 21133858` (raw REST):
+- `api_describe.openai-sdk.json` — `api-mgr:api:describe 90648222` (raw REST):
   endpoint type `llm`, upstream + proxyUri, deployment target
   `agent-network-ingress-gw`.
-- `policy_list.openai-sdk.json` — `api-mgr:policy:list 21133858`: the full
+- `policy_list.openai-sdk.json` — `api-mgr:policy:list 90648222`: the full
   governed stack (`cors`, `dataweave-headers-transformation`,
   `client-id-enforcement`, `llm-proxy-core`, `model-based-routing`,
   `openai-transcoding-policy`).

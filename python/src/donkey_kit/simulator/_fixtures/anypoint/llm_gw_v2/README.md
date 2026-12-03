@@ -1,7 +1,7 @@
 # The llm-gw-v2 transcoding chain — LIVE capture (docs/verified-apis.md §2, #1409)
 
 Captured **2026-11-14** from a short-lived probe proxy (API Manager instance
-**`21300212`**, since torn down) on the DDK org's `shared-omni-gateway`. The proxy
+**`90405688`**, since torn down) on the DDK org's `shared-omni-gateway`. The proxy
 ran the v2 outbound chain: `llm-v2-out-{anthropic,gemini}-to-openai-trans-policy`
 1.0.1, `llm-v2-out-auth-apikey-policy` 1.0.0, `llm-proxy-core` 1.0.12 and
 `model-based-routing` 1.0.10, with the routes `anthropic/claude-haiku-4-5-20251001`

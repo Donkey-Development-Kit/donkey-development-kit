@@ -28,13 +28,13 @@ introduced the policy) — no longer left open as "no URL recorded" (#253):
 
 **Live-capture status (#253, 2026-09-22):** rows 7 and 8 were re-confirmed
 against the deployed provisioning proxies — `ddk-injection-guard` (Regex Prompt
-Guard, instance 21179713, shared-omni-gateway) and `ddk-azure-content-safety`
-(Azure Content Safety, instance 21180957, private-space-omni-gateway). Rows
+Guard, instance 90499304, shared-omni-gateway) and `ddk-azure-content-safety`
+(Azure Content Safety, instance 90284142, private-space-omni-gateway). Rows
 1/2/5 remain LIVE from the original 2026-08-28 captures.
 
 **Injection Protection capture (#669, 2026-09-27):** row 3 (Injection
 Protection, `x-injection-protection: blocked`) is now also LIVE, captured
-against `ddk-injection-protection` (native Gemini ingress, instance 21200898,
+against `ddk-injection-protection` (native Gemini ingress, instance 90240972,
 shared-omni-gateway) — a `400` carrying a real **79-byte** body,
 `{"message":"Injection attack detected - Rule: 'SQL Injection', Location: Body"}`,
 replacing the honest empty placeholder. Row 4 (the content-moderation
@@ -57,7 +57,7 @@ guard its bytes instead.
 
 **Google Model Armor sibling (#1178, 2026-10-19):** row 8's third vendor was
 live-captured against `ddk-google-model-armor` (OpenAI ingress, Gemini upstream,
-instance 21244069, shared-omni-gateway) — a request-phase `403` carrying
+instance 90437387, shared-omni-gateway) — a request-phase `403` carrying
 `x-llm-proxy-model-armor-action: reject` / `-phase: request` /
 `-reason: rai_harassment,rai_dangerous,pi_and_jailbreak` and a byte-faithful
 116-byte `{"error":"Content blocked by Google Model Armor","categories":[…]}`
@@ -90,7 +90,7 @@ also sends `action: reject` (reason `auth_failed`, `timeout`, `indeterminate`,
 …) and is typed as row 6.
 
 **Agent Kill Switch capture (#694, 2026-09-29):** row 9 was live-captured
-against `ddk-agent-kill-switch` (DDK / Sandbox, API instance 21206201,
+against `ddk-agent-kill-switch` (DDK / Sandbox, API instance 90692555,
 shared-omni-gateway), called with a Keycloak JWT whose `act.sub` is a
 quarantined agent (`ddk-langgraph-agent`, `act.sub=21206128`; correlation id
 `00000000-0000-4000-8000-ede8f2783ba7`). The gateway answered `403` with a
@@ -106,14 +106,14 @@ capture (the JWT was a request header, never written to disk).
 |---|-------|---------|--------------|---------------|------------|
 | 1 | Token rate limit | `../anypoint/llm_proxy/reject.token-rate-limit.{headers.txt,body.empty}` | `TokenBudgetExceeded` | 429 + `x-token-limit`/`-remaining`/`-reset`, empty body | LIVE, 2026-08-28 (`llm-token-rate-limit` 1.0.2) |
 | 2 | PII detection | `../anypoint/llm_proxy/reject.pii-detected.{headers.txt,body.json}` | `PIIDetected` | nested `error.type == "pii_detected"`, no `www-authenticate` | LIVE, 2026-08-28 (`llm-pii-detection-policy` 1.0.0) |
-| 3 | Injection protection | `reject.injection-protection.{headers.txt,body.json}` | `PromptInjectionBlocked` | header `x-injection-protection: blocked` (not status) | **VERIFIED (LIVE), 2026-09-27 (#669)** — real 79-byte body captured against `ddk-injection-protection` (instance 21200898). [Injection Protection policy](https://docs.mulesoft.com/gateway/latest/policies-included-injection-protection) (v1.12.0). |
+| 3 | Injection protection | `reject.injection-protection.{headers.txt,body.json}` | `PromptInjectionBlocked` | header `x-injection-protection: blocked` (not status) | **VERIFIED (LIVE), 2026-09-27 (#669)** — real 79-byte body captured against `ddk-injection-protection` (instance 90240972). [Injection Protection policy](https://docs.mulesoft.com/gateway/latest/policies-included-injection-protection) (v1.12.0). |
 | 4 | Content moderation / federated guardrails | `reject.content-moderation.{headers.txt,body.empty}` | generic `PolicyViolation` | falls through (no nested error, no injection/guard/safety discriminator) | **UNDER-DOCUMENTED** — minimal 4xx proving the fall-through stays generic. No known contract by design (#184); federated-guardrail verdicts are tracked in #305. |
 | 5 | Upstream provider 4xx | `../anypoint/llm_proxy/reject.model-not-found.body.json` | `UpstreamRequestError` | non-429 4xx, nested `error` with `code`/`type`/`param` | LIVE, 2026-08-28 (OpenAI passthrough) |
 | 6 | Upstream 5xx | `reject.upstream-5xx.{headers.txt,body.empty}` | `UpstreamModelError` (retryable) | 5xx status range (no competing discriminator) | **SYNTHETIC** — status-range classification only; no live capture, no invented body. |
-| 7 | Regex Prompt Guard | `reject.regex-prompt-guard.{headers.txt,body.json}` | `PromptInjectionBlocked` (`policy="regex-prompt-guard"`) | 403 + top-level `matched_patterns` list (flat-string `error`) | **VERIFIED (LIVE), 2026-09-22 (#253)** — body matches the live capture byte-for-byte against `ddk-injection-guard` (instance 21179713). [Regex Prompt Guard policy](https://docs.mulesoft.com/gateway/latest/policies-included-regex-prompt-guard) (v1.11.4). |
-| 8 | Content safety / guardrails | `reject.content-safety.{headers.txt,body.json}` (Azure); `reject.content-safety-bedrock.{headers.txt,body.json}` (Bedrock sibling); `reject.content-safety-model-armor.{headers.txt,body.json}` (Model Armor sibling); `reject.content-safety-crowdstrike-aidr.{headers.txt,body.json}` (CrowdStrike AIDR sibling, derived, not captured) | `ContentSafetyBlocked` (parses `categories`) | 403 + `x-llm-proxy-<vendor>-…-action: reject` (Azure Content Safety / Bedrock Guardrails / Google Model Armor / CrowdStrike AIDR) | **VERIFIED (LIVE)** for Azure, Bedrock and Model Armor; CrowdStrike AIDR is **VERIFIED (POLICY SOURCE)**, from `crowdstrike-aidr-guardrails-policy` 1.0.0 (see above; capture #1184) — Azure 2026-09-22 (#253): discriminator headers + body shape confirmed against `ddk-azure-content-safety` (instance 21180957), `.body.json`/`-reason` hold a live-captured set (`severity_hate,severity_violence`; categories are prompt-dependent). Bedrock Guardrails 2026-09-24 (#568): same `…-action: reject` family confirmed against `ddk-bedrock-guardrails` (`content_filter`). Google Model Armor 2026-10-19 (#1178): same family confirmed against `ddk-google-model-armor` (`rai_harassment,rai_dangerous,pi_and_jailbreak`). [Azure Content Safety policy](https://docs.mulesoft.com/gateway/latest/policies-included-azure-content-safety) (v1.13.0); [Amazon Bedrock Guardrails policy](https://docs.mulesoft.com/gateway/latest/policies-included-bedrock-guardrails) (v1.13.0); [Google Model Armor Guardrails policy](https://docs.mulesoft.com/gateway/latest/policies-included-google-model-armor-guardrails) (v1.14.0); [CrowdStrike AIDR Guardrails policy](https://docs.mulesoft.com/gateway/latest/policies-included-crowdstrike-aidr-guardrails) (v1.14.0). |
-| 9 | Agent Kill Switch | `reject.agent-killed.{headers.txt,body.json}` | `AgentKilled` (`policy="agent-kill-switch"`) | nested `error.code == "agent_killed"` (no `type`, no `www-authenticate`) | **VERIFIED (LIVE), 2026-09-29 (#694)** — captured against `ddk-agent-kill-switch` (instance 21206201) with a quarantined agent's JWT. |
-| 10 | Request rate limit | `../anypoint/request_rate_limit/reject.request-rate-limit.{headers.txt,body.json}` | `RequestRateLimitExceeded` (`policy="request-rate-limit"`) | 429 + unsuffixed `x-ratelimit-limit`/`-remaining`, no `x-token-limit` (body `{"error":"Too Many Requests"}`) | **VERIFIED (LIVE), 2026-10-07 (#974)** — captured against `ddk-request-rate-limit` (instance 21188400, stock `rate-limiting` 1.5.1, `exposeHeaders: true`). With `exposeHeaders: false` the headers are absent; that shape is not captured and classifies as row 1. |
+| 7 | Regex Prompt Guard | `reject.regex-prompt-guard.{headers.txt,body.json}` | `PromptInjectionBlocked` (`policy="regex-prompt-guard"`) | 403 + top-level `matched_patterns` list (flat-string `error`) | **VERIFIED (LIVE), 2026-09-22 (#253)** — body matches the live capture byte-for-byte against `ddk-injection-guard` (instance 90499304). [Regex Prompt Guard policy](https://docs.mulesoft.com/gateway/latest/policies-included-regex-prompt-guard) (v1.11.4). |
+| 8 | Content safety / guardrails | `reject.content-safety.{headers.txt,body.json}` (Azure); `reject.content-safety-bedrock.{headers.txt,body.json}` (Bedrock sibling); `reject.content-safety-model-armor.{headers.txt,body.json}` (Model Armor sibling); `reject.content-safety-crowdstrike-aidr.{headers.txt,body.json}` (CrowdStrike AIDR sibling, derived, not captured) | `ContentSafetyBlocked` (parses `categories`) | 403 + `x-llm-proxy-<vendor>-…-action: reject` (Azure Content Safety / Bedrock Guardrails / Google Model Armor / CrowdStrike AIDR) | **VERIFIED (LIVE)** for Azure, Bedrock and Model Armor; CrowdStrike AIDR is **VERIFIED (POLICY SOURCE)**, from `crowdstrike-aidr-guardrails-policy` 1.0.0 (see above; capture #1184) — Azure 2026-09-22 (#253): discriminator headers + body shape confirmed against `ddk-azure-content-safety` (instance 90284142), `.body.json`/`-reason` hold a live-captured set (`severity_hate,severity_violence`; categories are prompt-dependent). Bedrock Guardrails 2026-09-24 (#568): same `…-action: reject` family confirmed against `ddk-bedrock-guardrails` (`content_filter`). Google Model Armor 2026-10-19 (#1178): same family confirmed against `ddk-google-model-armor` (`rai_harassment,rai_dangerous,pi_and_jailbreak`). [Azure Content Safety policy](https://docs.mulesoft.com/gateway/latest/policies-included-azure-content-safety) (v1.13.0); [Amazon Bedrock Guardrails policy](https://docs.mulesoft.com/gateway/latest/policies-included-bedrock-guardrails) (v1.13.0); [Google Model Armor Guardrails policy](https://docs.mulesoft.com/gateway/latest/policies-included-google-model-armor-guardrails) (v1.14.0); [CrowdStrike AIDR Guardrails policy](https://docs.mulesoft.com/gateway/latest/policies-included-crowdstrike-aidr-guardrails) (v1.14.0). |
+| 9 | Agent Kill Switch | `reject.agent-killed.{headers.txt,body.json}` | `AgentKilled` (`policy="agent-kill-switch"`) | nested `error.code == "agent_killed"` (no `type`, no `www-authenticate`) | **VERIFIED (LIVE), 2026-09-29 (#694)** — captured against `ddk-agent-kill-switch` (instance 90692555) with a quarantined agent's JWT. |
+| 10 | Request rate limit | `../anypoint/request_rate_limit/reject.request-rate-limit.{headers.txt,body.json}` | `RequestRateLimitExceeded` (`policy="request-rate-limit"`) | 429 + unsuffixed `x-ratelimit-limit`/`-remaining`, no `x-token-limit` (body `{"error":"Too Many Requests"}`) | **VERIFIED (LIVE), 2026-10-07 (#974)** — captured against `ddk-request-rate-limit` (instance 90217907, stock `rate-limiting` 1.5.1, `exposeHeaders: true`). With `exposeHeaders: false` the headers are absent; that shape is not captured and classifies as row 1. |
 
 Rows 1, 2, 5 **alias** the existing live captures in `../anypoint/llm_proxy/`
 (referenced, not copied — moving them would break that directory's contract-test
@@ -150,7 +150,7 @@ The OAuth2 OBO Credential Injection policy's two **CIBA step-up answers**
 `www-authenticate` → `GatewayApprovalPending`) and `reject.ciba-denied.*`
 (`403`, flat-string `error: "access_denied"` → `GatewayApprovalDenied`). Both are
 **VERIFIED (LIVE), 2026-10-28**: captured on an A2A `message/send` to the
-Cumulus Bank `trusted-agent-id-core-banking-agent` instance (20825039, OBO
+Cumulus Bank `trusted-agent-id-core-banking-agent` instance (90758734, OBO
 `1.1.3`, provisioning #96), bodies byte-faithful, no token written to disk. The
 `retry-after` value is the capture's (the policy's 3s poll interval plus its 2s
 buffer), which is why `replay_headers()` keeps that header.
@@ -160,7 +160,7 @@ A spent **model wallet** (#301, #315) is outside the ten rows as well:
 `x-model-wallet-selected`, `text/plain` body `{"error":"token rate limit exceeded"}`,
 no `x-token-*` → `WalletExhausted`, a `TokenBudgetExceeded` subtype). **VERIFIED
 (LIVE), 2026-09-30**: the bytes are the #301 capture against `ddk-model-wallet`
-(instance 21189395), the same files as
+(instance 90442484), the same files as
 `tests/fixtures/anypoint/model_wallet/reject.wallet-exhausted.*`. The wire cannot say
 whether tokens or dollars ran out, so neither does the type.
 

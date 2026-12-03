@@ -30,7 +30,7 @@ x-llm-proxy-output-tokens-cost-per-1m: 2
 x-llm-proxy-model-based-routing-success: Request successfully matched. Provider: openai, Model: gpt-5-mini.
 x-model-wallet-selected: ddk-model-wallet
 x-llm-proxy-request-success: Request completed successfully. Provider: openai, Model: gpt-5-mini.
-x-envoy-decorator-operation: api-instance-21189395.00000000-0000-4000-8000-5c4fd1a49fc3.svc
+x-envoy-decorator-operation: api-instance-90442484.00000000-0000-4000-8000-5c4fd1a49fc3.svc
 x-correlation-id: 00000000-0000-4000-8000-4ca23190059d
 strict-transport-security: max-age=31536000; includeSubdomains
 connection: Keep-Alive

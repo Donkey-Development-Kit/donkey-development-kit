@@ -14,10 +14,10 @@ contracts the SDK targets.
   `technology` (`flexGateway`), `deployment`, `routing`, `status`, `deprecated`,
   `isPublic`, `tags`, `stage`, `semanticCacheConfigId`, etc. The MCP servers are
   governed API Manager instances behind the Agent Network ingress gateway.
-- `api_describe.product-catalog-mcp.json` — `api-mgr:api:describe 21121315`,
+- `api_describe.product-catalog-mcp.json` — `api-mgr:api:describe 90687541`,
   raw REST body for one MCP instance (adds `endpoint`, deployment target, proxy
   + implementation URIs).
-- `policy_list.product-catalog-mcp.json` — `api-mgr:policy:list 21121315 -o json`.
+- `policy_list.product-catalog-mcp.json` — `api-mgr:policy:list 90687541 -o json`.
   NOTE: this one is the CLI's **presentation shape** (keys `"ID"`, `"Template
   ID"`, `"Asset ID"`, `"Configuration"` as a rendered string), not the raw REST
   policy body. It still captures the governed-state contract: which policy

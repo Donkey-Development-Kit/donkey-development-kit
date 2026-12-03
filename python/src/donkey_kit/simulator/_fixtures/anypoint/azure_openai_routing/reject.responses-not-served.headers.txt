@@ -13,7 +13,7 @@ x-llm-proxy-input-tokens-cost-per-1m: 0.25
 x-llm-proxy-output-tokens-cost-per-1m: 2
 x-llm-proxy-model-based-routing-success: Request successfully matched. Provider: azureopenai, Model: gpt-5-mini.
 server: Anypoint Flex Gateway
-x-envoy-decorator-operation: api-instance-21188199.00000000-0000-4000-8000-5c4fd1a49fc3.svc
+x-envoy-decorator-operation: api-instance-90111406.00000000-0000-4000-8000-5c4fd1a49fc3.svc
 x-correlation-id: 00000000-0000-4000-8000-0491d481096a
 Strict-Transport-Security: max-age=31536000; includeSubdomains
 Connection: Keep-Alive

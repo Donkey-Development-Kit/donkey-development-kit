@@ -80,7 +80,7 @@ class _Anypoint:
         self.routes: dict[str, Any] = {
             f"/accounts/api/organizations/{ORG}/environments": _ENVIRONMENTS,
             f"{_APIM}/apis": _json("apis.by-asset.json"),
-            f"{_APIM}/apis/21206128": _json("api.describe.json"),
+            f"{_APIM}/apis/90518709": _json("api.describe.json"),
             f"/gatewaymanager/api/v1/organizations/{ORG}/environments/{ENV}/gateways/{GATEWAY}": {
                 "id": GATEWAY,
                 "configuration": {

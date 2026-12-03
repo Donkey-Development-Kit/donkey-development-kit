@@ -44,8 +44,8 @@ from donkey_kit.simulator.fixtures import load, replay_headers
 
 # The LIVE-VERIFIED BG §1.1 identity headers (responses.success.headers.txt, 2026-08-28).
 _REQUEST_ID = "req_f85003861d5348c9a1d152c276082b07"
-_DECORATOR = "api-instance-21133858.00000000-0000-4000-8000-9be3001e93bf.svc"
-_API_INSTANCE_ID = "21133858"
+_DECORATOR = "api-instance-90648222.00000000-0000-4000-8000-9be3001e93bf.svc"
+_API_INSTANCE_ID = "90648222"
 _ENVIRONMENT_ID = "00000000-0000-4000-8000-9be3001e93bf"
 
 _IDENTITY_HEADERS = {
@@ -84,7 +84,7 @@ def _reset_last_call():
         (None, (None, None)),  # header absent
         ("", (None, None)),  # empty
         ("garbage", (None, None)),  # not the api-instance shape
-        ("api-instance-21133858.svc", (None, None)),  # missing the env segment
+        ("api-instance-90648222.svc", (None, None)),  # missing the env segment
         ("api-instance-.env.svc", (None, None)),  # empty instance is not a guess
         # Trailing/leading whitespace is tolerated, the shape still parses.
         (f"  {_DECORATOR}  ", (_API_INSTANCE_ID, _ENVIRONMENT_ID)),
