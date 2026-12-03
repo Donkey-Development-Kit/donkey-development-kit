@@ -1,0 +1,88 @@
+name: Issue standards
+
+# #2022: every new or edited issue gets one sticky "DDK standards check" comment.
+# python/scripts/check_issue_standards.py reads the issue and decides everything
+# (what to say, whether to create, update or leave the comment alone, which labels
+# to add); this workflow only moves data in and out. The team gets a table of
+# categories to rate, everyone else a short note with the actionable items, or
+# nothing. It never closes, edits or assigns an issue, and it is a reminder, not a
+# gate, so it is not in ci.yml's ci-ok.
+#
+# The issue title and body are attacker-controlled text. They are read by the
+# script from a file the REST API wrote, never interpolated into a `run:` line,
+# and no issue text is copied into the comment (the script's findings are fixed
+# strings). The checkout is the default branch: an `issues` event never runs
+# code from a fork or a branch.
+#
+# Only a comment written by the Actions bot is ever edited. A user who pastes the
+# marker into their own comment cannot get it overwritten.
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+# Least privilege: no workflow-wide token; the one job grants itself what it needs.
+permissions: {}
+
+concurrency:
+  group: issue-standards-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  standards-check:
+    # The nightly, lock-refresh and stale bots open issues by design.
+    if: github.event.issue.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      N: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: python/scripts
+          persist-credentials: false
+      - name: read the issue and the existing comment
+        run: |
+          mkdir -p "$RUNNER_TEMP/standards"
+          gh api "repos/$REPO/issues/$N" \
+            --jq '{title, body, authorAssociation: .author_association}' \
+            > "$RUNNER_TEMP/standards/issue.json"
+          # First comment the Actions bot wrote that starts with the marker.
+          gh api "repos/$REPO/issues/$N/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]"
+                               and (.body | startswith("<!-- ddk-standards-check -->")))
+                  | {id, body} | tojson' \
+            | head -1 > "$RUNNER_TEMP/standards/existing.json"
+      - name: decide
+        run: |
+          d="$RUNNER_TEMP/standards"
+          args=(--json-in "$d/issue.json" --out-dir "$d/out")
+          if [ -s "$d/existing.json" ]; then
+            jq -r .body "$d/existing.json" > "$d/existing.md"
+            args+=(--existing-comment "$d/existing.md")
+          fi
+          python3 python/scripts/check_issue_standards.py "${args[@]}"
+      - name: post, update and label
+        run: |
+          d="$RUNNER_TEMP/standards"
+          action="$(cat "$d/out/action.txt")"
+          echo "action: $action"
+          case "$action" in
+            create)
+              gh issue comment "$N" --repo "$REPO" --body-file "$d/out/comment.md" >/dev/null
+              ;;
+            update)
+              id="$(jq -r .id "$d/existing.json")"
+              gh api -X PATCH "repos/$REPO/issues/comments/$id" \
+                -F body=@"$d/out/comment.md" >/dev/null
+              ;;
+          esac
+          if [ "$action" = create ] || [ "$action" = update ]; then
+            while read -r label; do
+              [ -n "$label" ] && gh issue edit "$N" --repo "$REPO" --add-label "$label" >/dev/null
+            done < "$d/out/labels.txt"
+          fi
