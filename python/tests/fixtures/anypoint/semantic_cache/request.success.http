@@ -20,7 +20,7 @@ client_secret: <redacted>
 
 {"model": "gpt-5-mini", "messages": [{"role": "user", "content": "In one short sentence, what is DDKCACHE-<nonce>-alpha the internal codename for?"}]}
 
-# Captured sequence (2026-09-24), all against instance 21195392:
+# Captured sequence (2026-09-24), all against instance 90536459:
 #   1. identical prompt, 1st call   -> x-semantic-cache-status: miss  (9.3s, upstream) -> responses.miss.*
 #   2. identical prompt, 2nd call   -> x-semantic-cache-status: hit   (3.0s, replay)   -> responses.hit.*
 #      (hit body is BYTE-IDENTICAL to the miss body — same chatcmpl id + usage)

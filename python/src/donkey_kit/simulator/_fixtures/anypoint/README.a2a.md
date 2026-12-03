@@ -59,7 +59,7 @@ service-unavailable, quality and authorization-code) remains test-only.
 Three additional immutable files are packaged: `v03-pii-send.headers.txt`,
 `v03-pii-send.body.json` and `v03-rate-send.headers.txt`. They are byte-identical
 copies of the #1393 test-tree captures, with provenance in the unchanged
-`a2a_policies/README.md` (2026-11-02, instance `21206128`, gateway 1.14.4,
+`a2a_policies/README.md` (2026-11-02, instance `90518709`, gateway 1.14.4,
 PII policy 1.0.2 and token-rate policy 1.0.1). The PII body retains numeric
 response ID `1393` and string diagnostics; the rate response has an empty body.
 No response is translated between protocol versions. The original README's

@@ -118,6 +118,7 @@ def dev(
             telemetry=donkey.config.telemetry,
             correlation_header=donkey.config.correlation_header,
             refusals=typed_refusals(),
+            trust_inbound_correlation=donkey.config.trust_inbound_correlation,
         )
     except TypeError as exc:
         typer.secho(str(exc), fg="red", err=True)

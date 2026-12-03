@@ -146,6 +146,21 @@ three in its **Reproduced with** section. Blank issues are off, and a
 vulnerability goes through [`SECURITY.md`](SECURITY.md), never an issue.
 Maintainers who file with `gh issue create` use the same sections.
 
+**The standards check comment.** Every new or edited issue gets one automated
+comment from the `Issue standards` workflow
+([`scripts/check_issue_standards.py`](python/scripts/check_issue_standards.py)).
+It is a keyword net, not a reviewer: it finds candidates and a person decides.
+For maintainers it is a table of categories (security, the do-not-build list,
+layering, API stability, verification, cross-surface docs, dependencies,
+completeness), each with what the net detected and a rating cell left for a
+maintainer or an agent to fill in with ✅, ⚠️, ❌ or n/a and one line of why.
+The comment stops updating itself once any cell is rated. Everyone else gets a
+short note with only the actionable items (a pasted credential, a report that
+should go through [`SECURITY.md`](SECURITY.md), empty bug-form fields), or no
+comment at all. It adds `standards/needs-rating` to a maintainer's issue and
+`standards/flagged` when it sees a credential or a vulnerability-shaped report.
+It never closes, edits or assigns an issue and is not a merge gate.
+
 ### Branch model
 
 Two long-lived branches, each with a different job:
@@ -644,13 +659,17 @@ Name both fixture trees. With no path the script scans only the files git
 already tracks, so it skips a capture you have not yet added.
 
 The scrub is deterministic: the same real value always maps to the same
-placeholder (`00000000-0000-4000-8000-…`, `<name>.example.invalid`), so
-cross-file references stay consistent. It also leaves every other byte alone,
-so byte-exact captures stay byte-exact. The numeric API instance ID is kept: it
-is the provenance the ledger row cites. CI runs `scrub_fixtures.py --check`
+placeholder (`00000000-0000-4000-8000-…`, `<name>.example.invalid`, an
+8-digit `90dddddd` for a numeric API instance ID), so cross-file references
+stay consistent. It also leaves every other byte alone, so byte-exact captures
+stay byte-exact. An API instance ID maps the capturing tenant's layout, so it is
+scrubbed like any other tenant identifier (#1992): a ledger row cites the proxy
+by its asset name and the capture date, not the numeric ID. CI runs `scrub_fixtures.py --check`
 over every tracked file and over the built wheel and sdist, and fails on any
 UUID outside the script's `ALLOWED_UUIDS`, any `*.cloudhub.io` or
-`*.herokuapp.com` host, or any unscrubbed provider account header. A UUID that
+`*.herokuapp.com` host, any unscrubbed provider account header, or any API
+instance ID (`api-instance-<digits>`, `instance_<digits>`, or a standalone
+8-digit number starting with `2`). A UUID that
 is genuinely public goes in `ALLOWED_UUIDS`, with a reason.
 
 **Byte-exact captures.** When a capture must keep its exact bytes — CRLF in a
@@ -1002,6 +1021,7 @@ rule, add its row; a rule that nothing can check is a review note, not a rule.
 | `py.typed` shipped | `py.typed` presence in `tests/unit/test_house_style_config.py` | `pytest` |
 | Value objects are frozen dataclasses; pydantic only at external-schema boundaries (#723) | Review-only: ADR 0001 records the decision; no tool checks it. That no base module imports pydantic is checked by `tests/unit/test_base_install_deps.py` and the `base-only` job | review, `pytest`, `base-only` job |
 | An ADR for any change to an `ARCHITECTURE.md` invariant, an import-linter contract, the API stability tiers or the dependency policy (#731) | The **ADR needed?** checkbox in `.github/pull_request_template.md`; `scripts/check_adr_needed.py` (the `ADR reminder` workflow) warns when a PR changes `ARCHITECTURE.md`, the dependency-policy files or an import-linter contract and the box says No, says nothing, or says Yes with no ADR. Advisory, never a gate; process in `docs/adr/README.md` | `adr-reminder` (advisory) |
+| Every issue is checked against the standards, and a pasted credential is flagged (#2022) | `scripts/check_issue_standards.py` (the `Issue standards` workflow) posts one sticky comment on each opened, edited or reopened issue; `tests/unit/test_check_issue_standards.py` covers the rules, the team and community renders, and that a credential is never echoed. Advisory, never a gate | `pytest` |
 | Three ergonomic forms per adapter | `tests/unit/test_adapter_ergonomics.py`, `tests/unit/test_adapter_capabilities.py` (every declared factory over the whole roster) | `pytest` |
 | One adapter contract, one roster (#726) | `tests/unit/test_adapter_capabilities.py` (`AdapterProtocol`, frozen per-factory capabilities that match the governed kwargs, every `connection_kwargs()` through `_connection()`, token-mode refusals); `tests/unit/test_adapter_roster.py` (`ADAPTERS` against the extras, import-linter, mypy overrides, `Donkey` annotations, exemptions, nightly matrix, examples, `verify_frameworks.py`) | `pytest` |
 | No classification in an adapter (#724) | `tests/unit/test_refusal_bridge.py` (no adapter module calls `classify(`; every adapter exposes the shared bridge) | `pytest` |
@@ -1009,7 +1029,7 @@ rule, add its row; a rule that nothing can check is a review note, not a rule.
 | Trademark-descriptive language | Review-only | review |
 | Never commit secrets | `.gitignore` entries; the committed-file secret warning in `tests/unit/test_config_endpoint_trust.py`; gitleaks (`.gitleaks.toml`); GitHub push protection | `pytest`, `secret-scan`, pre-commit hook, `git push` |
 | Hardened Actions supply chain (#757) | `tests/unit/test_workflow_supply_chain.py` (every `uses:` on a full SHA with a `# vX.Y.Z` comment, no checkout keeps the token, OIDC and Pages writes on the publish and deploy jobs only, Dependabot, CODEOWNERS and binary-image rules present); actionlint and zizmor over `.github/`, zizmor over `action/`; `pip-audit` on a fresh base and `.[all]` resolve; `dependency-review` (PRs) | `pytest`; `workflow-lint`, `pip-audit`, `dependency-review` |
-| No tenant identifiers in tracked files or built dists (#821) | `scripts/scrub_fixtures.py --check` (UUIDs outside `ALLOWED_UUIDS`, platform hosts, provider account headers) | `typecheck-and-lint`, `base-only` (wheel), publish workflows (wheel + sdist) |
+| No tenant identifiers in tracked files or built dists (#821) | `scripts/scrub_fixtures.py --check` (UUIDs outside `ALLOWED_UUIDS`, platform hosts, provider account headers, API instance IDs) | `typecheck-and-lint`, `base-only` (wheel), publish workflows (wheel + sdist) |
 | No dead parameters or stale suppressions | ruff `ARG`, `RUF100`, `TRY203` | `ruff check .` |
 | Logging convention (#717) | ruff `BLE`, `LOG`, `G`; `tests/unit/test_logging.py` (DEBUG records for retry and 401 refresh; no header value in any record) | `ruff check .`, `pytest` |
 | Public API surface (#719) | ruff `RUF022`, `SLF001`; `tests/unit/test_public_api_surface.py`; `tests/unit/test_public_api_snapshot.py` (the stable surface, #1425); `tests/unit/test_architecture.py` (no cross-package private import, #729) | `ruff check .`, `pytest` |

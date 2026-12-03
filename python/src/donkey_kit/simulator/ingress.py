@@ -37,6 +37,8 @@ import json
 from collections.abc import Awaitable, Callable, Iterable, MutableMapping
 from typing import Any
 
+from ..a2a import limits
+from ..a2a.limits import read_body, replay_body, send_too_large
 from ..a2a.protocol import matches_protocol_version
 from ..core.listener import guard_listener
 from .app import SIMULATOR_HEADER, ASGIApp, _HonestyStamp
@@ -55,8 +57,9 @@ _Send = Callable[[MutableMapping[str, Any]], Awaitable[None]]
 
 #: The largest POST body the ingress reads (4 MiB). A larger one is answered
 #: with a ``413`` and never reaches the agent, so a non-loopback ``donkey dev``
-#: cannot be made to buffer an unbounded body in memory.
-MAX_BODY_BYTES = 4 * 1024 * 1024
+#: cannot be made to buffer an unbounded body in memory. The same bound
+#: ``donkey.serve()`` applies (:data:`donkey_kit.a2a.limits.MAX_BODY_BYTES`).
+MAX_BODY_BYTES = limits.MAX_BODY_BYTES
 
 # The JSON-RPC methods that hand the agent a message, named as the a2a-sdk's
 # JSON-RPC dispatcher names them (A2A 1.0). The scenario rules run on these only.
@@ -144,7 +147,7 @@ class _Ingress:
         if scope.get("type") != "http" or scope.get("method") != "POST":
             await self._agent(scope, receive, send)
             return
-        body = await _read_body(scope, receive)
+        body = await read_body(scope, receive, MAX_BODY_BYTES)
         if body is None:
             await _send_too_large(send)
             return
@@ -189,55 +192,11 @@ class _Ingress:
                     send, load(f"a2a-{_PREFIX[self._protocol_version]}-{policy}-{suffix}")
                 )
                 return
-        await self._agent(scope, _replay(body, receive), send)
-
-
-def _declared_length(scope: MutableMapping[str, Any]) -> int | None:
-    for key, value in scope.get("headers", []):
-        if key.lower() == b"content-length":
-            try:
-                return int(value)
-            except ValueError:
-                return None
-    return None
-
-
-async def _read_body(scope: MutableMapping[str, Any], receive: _Receive) -> bytes | None:
-    """The request body, or ``None`` once it is over :data:`MAX_BODY_BYTES`. A
-    declared ``content-length`` over the cap is refused before any byte is read."""
-    declared = _declared_length(scope)
-    if declared is not None and declared > MAX_BODY_BYTES:
-        return None
-    chunks: list[bytes] = []
-    size = 0
-    while True:
-        message = await receive()
-        if message.get("type") != "http.request":
-            break  # the client went away; the agent sees an empty body
-        chunk = message.get("body", b"")
-        size += len(chunk)
-        if size > MAX_BODY_BYTES:
-            return None
-        chunks.append(chunk)
-        if not message.get("more_body", False):
-            break
-    return b"".join(chunks)
+        await self._agent(scope, replay_body(body, receive), send)
 
 
 async def _send_too_large(send: _Send) -> None:
-    body = f"request body over the donkey dev ingress limit of {MAX_BODY_BYTES} bytes\n".encode()
-    await send(
-        {
-            "type": "http.response.start",
-            "status": 413,
-            "headers": [
-                (b"content-type", b"text/plain; charset=utf-8"),
-                (b"content-length", str(len(body)).encode("latin-1")),
-                (b"connection", b"close"),
-            ],
-        }
-    )
-    await send({"type": "http.response.body", "body": body})
+    await send_too_large(send, limit=MAX_BODY_BYTES, where="donkey dev ingress")
 
 
 async def _send_unsupported(send: _Send, detail: str) -> None:
@@ -254,21 +213,6 @@ async def _send_unsupported(send: _Send, detail: str) -> None:
         }
     )
     await send({"type": "http.response.body", "body": body})
-
-
-def _replay(body: bytes, receive: _Receive) -> _Receive:
-    """A ``receive`` that hands the agent the already-read body, then defers to
-    the real one (so the agent still sees a disconnect)."""
-    sent = False
-
-    async def _receive() -> MutableMapping[str, Any]:
-        nonlocal sent
-        if not sent:
-            sent = True
-            return {"type": "http.request", "body": body, "more_body": False}
-        return await receive()
-
-    return _receive
 
 
 async def _send_fixture(send: _Send, fixture: Fixture) -> None:

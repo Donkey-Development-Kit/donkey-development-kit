@@ -4,7 +4,7 @@ Captured **2026-09-24** from a real deployed Agent Network LLM proxy provisioned
 with the model-proxy **Format = Anthropic** ("native Anthropic ingress") in the
 DDK sandbox, env **Sandbox** (svc id `00000000-0000-4000-8000-5c4fd1a49fc3`, from
 the `x-envoy-decorator-operation` header). Proxy asset `ddk-anthropic-inbound`,
-API Manager instance **`21194086`**, deployed to the `shared-omni-gateway` Flex
+API Manager instance **`90380032`**, deployed to the `shared-omni-gateway` Flex
 Gateway, single-route passthrough to an Anthropic upstream
 (`https://api.anthropic.com/`, model `claude-haiku-4-5-20251001`).
 
@@ -63,7 +63,7 @@ it), unchanged from §2/§3.
 
 ## How this was captured
 
-A consumer `client_id`/`client_secret` minted against instance `21194086` via the
+A consumer `client_id`/`client_secret` minted against instance `90380032` via the
 `ddk-request-llm-proxy-access` flow was used to issue the three data-plane
 requests above directly. Consumer credentials are **redacted** from
 `request.success.http` and were never persisted here.

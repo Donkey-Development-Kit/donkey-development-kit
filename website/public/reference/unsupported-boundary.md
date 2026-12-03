@@ -139,29 +139,30 @@ and a search for `types: ["a2a-agent"]` returned no assets while
 | `search(domain=)` | `registry/exchange.py` · `ExchangeRegistry.search` | Exchange has no domain filter and no domain field on an asset. | VERIFIED (LIVE) 2026-10-27, re-verified 2026-12-02 (ledger §7, #53). | Exchange adds a domain field. Filter with `tags=` today. |
 | `search(asset_types=["a2a-agent"])` | `registry/exchange.py` · `ExchangeRegistry.search` | `a2a-agent` is not an Exchange asset type: an A2A agent publishes as `agent`. | VERIFIED (LIVE) 2026-10-27, re-verified 2026-12-02 (ledger §7, #53, #1260). | Exchange adds the type. Pass `asset_types=["agent"]` today. |
 
-### Reads verified, feature declined
+### Declined by decision
 
-The platform reads exist and are verified. The SDK has not built the feature on
-top of them, and each has a working alternative today. Both rows are a
-maintainer decision (#1961, 2026-12-02), not a gap waiting on a platform change.
+The SDK has not built these features, and each has a working alternative today.
+Where a platform read exists it is verified. Each row is a maintainer decision,
+not a gap waiting on a platform change: `search` and `warm` are #1961, and the
+`Publication` rows are #1963 (both 2026-12-02).
 
 | Guard | Source | Why it is refused | Evidence | Lifts when |
 |---|---|---|---|---|
 | `search(governed=, environment=)` | `registry/exchange.py` · `ExchangeRegistry.search` | Declined (#1961). The join costs one API Manager policy read per instance, `donkey.tools.discover()` already does it for MCP servers, and `registry` sits below `tools`, so a second copy would need the join moved down a layer for no new capability. "Governed" is verified for MCP servers only, so the filter has no verified meaning for the other asset types. | The per-instance policy read is VERIFIED (LIVE) 2026-10-28 (ledger §7, #54). | A caller that needs governed state for assets that are not MCP servers. `donkey.tools.discover(tags=[...])` reads each MCP asset's governed state today. |
 | `ExchangeRegistry.warm()` | `registry/exchange.py` · `ExchangeRegistry.warm` | Declined (#1961). API Manager has no bulk policy read, so an environment-wide index costs one read per instance, the same reads `donkey.tools.warm()` already makes and caches. | VERIFIED (LIVE) 2026-10-28 (ledger §7, #54). | The same need as the row above. `donkey.tools.warm()` pre-fills discovery today. |
+| `Publication.preview()` | `registry/publication.py` · `Publication.preview` | Declined (#1963). A `Publication` names no entrypoint, so there is no tool or agent to derive a descriptor from. The framework reads that derivation would use are verified (ledger §10), but nothing connects them to a `Publication`. No Exchange entry render is built. | Ledger §10 (framework reads, VERIFIED local capture). No render shape is recorded, since none is built. | A `Publication` entrypoint and render are designed and built in their own issue. `check_description_quality()` checks tool descriptions today. |
+| `Publication.export()` | `registry/publication.py` · `Publication.export` | Declined (#1963). CI publishes with `donkey publish`, so no separate CI artifact is built. | Ledger §7: publish and digest reads VERIFIED (#218). | A CI step that `donkey publish` cannot cover is designed in its own issue. Run `donkey publish` from CI today. |
+| `publish_if_changed()` | `registry/publication.py` · `publish_if_changed` | Declined (#1963). It is the digest-gated publish for a `Publication`, which has no descriptor to derive. `donkey publish --if-changed` is the default. | Ledger §7: the publish mechanism and digest storage are VERIFIED (#218). | As for `Publication.preview()`. |
 
-### Waiting on a descriptor or CI format
+### Waiting on a verified drift read
 
 Publishing scanned MCP servers and A2A agents works today through
-`donkey publish`. These guards cover the general `Publication` object, whose
-descriptor derivation and CI artifact format are not settled.
+`donkey publish`. This guard covers API assets, which have no verified drift
+read.
 
 | Guard | Source | Why it is refused | Evidence | Lifts when |
 |---|---|---|---|---|
-| `Publication.preview()` | `registry/publication.py` · `Publication.preview` | Descriptor derivation for a `Publication` and the Exchange entry render are not verified, per the guard. The framework-level `derive_descriptor()` reads are verified (ledger §10); whether that settles this guard is a maintainer decision. | No ledger row for the render shape. | A maintainer decision on the render shape. `check_description_quality()` runs today. |
-| `Publication.export()` | `registry/publication.py` · `Publication.export` | The CI artifact format is unresolved, so there is nothing to export. | No ledger row: the format is an open design question. | A format is chosen. Run `donkey publish` from CI today. |
-| `publish_if_changed()` | `registry/publication.py` · `publish_if_changed` | Descriptor derivation for a `Publication` is not verified, per the guard (see `Publication.preview()` above). The publish mechanism and digest storage are verified (#218). | Ledger §7. | A maintainer decision, as for `preview()`. `donkey publish` publishes scanned MCP servers today. |
-| `Publication.verify()` for asset types other than MCP servers and A2A agents | `registry/publication.py` · `Publication.verify` | Only the MCP `mcp-metadata` read (#991) and the A2A agent card read (#1354) are verified as drift checks. | VERIFIED (LIVE), ledger §7. | A drift read is verified for the asset type. |
+| `Publication.verify()` for API assets | `registry/publication.py` · `Publication.verify` | No drift read is verified for an API asset. The MCP `mcp-metadata` read (#991) and the A2A agent card read (#1354) are verified as drift checks, for those asset types only. | VERIFIED (LIVE) for MCP servers and A2A agents, ledger §7. None for API. | A drift read is verified for API assets (ledger §7). |
 
 ### Upstream version tripwires
 
@@ -182,10 +183,10 @@ upstream rename.
 
 ## Deliberately outside the boundary
 
-- `Publication.preview()` and `Publication.export()` are
-  Roadmap, not hidden dependencies, and
-  `ExchangeRegistry.warm()` is declined in favour of `donkey.tools.warm()`.
-  They are three of the [known gaps](#known-gaps) above.
+- `Publication.preview()`, `Publication.export()` and `publish_if_changed()` are
+  declined (#1963), not hidden dependencies: `donkey publish` covers the CI path.
+  `ExchangeRegistry.warm()` is declined in favour of `donkey.tools.warm()`. They
+  are four of the [known gaps](#known-gaps) above.
 - `donkey.as_user()` forwards the user's token on model calls and on the MCP
   tool sets bound in its block; the gateway runs the exchange. It adds no
   platform API: the token rides only to the Model Proxy and the governed MCP

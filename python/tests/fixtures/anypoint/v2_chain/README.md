@@ -1,7 +1,7 @@
 # The llm-gw-v2 transcoding chain — LIVE capture (docs/verified-apis.md §2, #1409)
 
 Captured **2026-11-14** from a short-lived probe proxy (`ddk-testv2-probe`, API
-Manager instance **`21300212`**, since torn down) on the DDK org's
+Manager instance **`90405688`**, since torn down) on the DDK org's
 `shared-omni-gateway`, env **Sandbox**. The proxy ran the v2 outbound chain that
 replaced the v1 transcoders:
 

@@ -27,9 +27,9 @@
           },
           "masterOrganizationId": "00000000-0000-4000-8000-306f0858eed3",
           "organizationId": "00000000-0000-4000-8000-4256cc8e6f68",
-          "id": 21261048,
+          "id": 90961852,
           "instanceLabel": "ddk-verify1298-g",
-          "environmentInstanceId": "instance_21261048",
+          "environmentInstanceId": "instance_90961852",
           "groupId": "00000000-0000-4000-8000-4256cc8e6f68",
           "assetId": "ddk-demo-sku-lookup",
           "assetVersion": "1.1.0",
@@ -72,7 +72,7 @@
           "pinned": false,
           "activeContractsCount": 0,
           "endpointType": "mcp",
-          "autodiscoveryInstanceName": "v1.1:21261048"
+          "autodiscoveryInstanceName": "v1.1:90961852"
         }
       ],
       "totalApis": 1,

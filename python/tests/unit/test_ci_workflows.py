@@ -102,7 +102,7 @@ def test_lock_refresh_follows_the_nightly_by_its_display_name() -> None:
 
 
 def test_lock_refresh_runs_only_after_a_green_nightly_on_develop() -> None:
-    condition = _workflow("lock-refresh.yml")["jobs"]["refresh"]["if"]
+    condition = _workflow("lock-refresh.yml")["jobs"]["resolve"]["if"]
     for clause in (
         "github.event.workflow_run.conclusion == 'success'",
         "github.event.workflow_run.head_branch == 'develop'",
@@ -114,23 +114,91 @@ def test_lock_refresh_write_scopes_stay_on_their_own_jobs() -> None:
     workflow = _workflow("lock-refresh.yml")
     assert workflow["permissions"] == {"contents": "read"}
     jobs = workflow["jobs"]
-    assert jobs["refresh"]["permissions"] == {"contents": "write", "pull-requests": "write"}
+    assert jobs["resolve"]["permissions"] == {"contents": "read"}
+    assert jobs["publish"]["permissions"] == {"contents": "write", "pull-requests": "write"}
     assert jobs["alert"]["if"] == "failure()"
     assert jobs["alert"]["permissions"] == {"issues": "write"}
-    assert set(jobs) == {"refresh", "alert"}
+    assert set(jobs) == {"resolve", "publish", "alert"}
 
 
-def _lock_refresh_steps() -> list[dict[str, Any]]:
-    steps = _workflow("lock-refresh.yml")["jobs"]["refresh"]["steps"]
+def _lock_refresh_steps(job: str = "publish") -> list[dict[str, Any]]:
+    steps = _workflow("lock-refresh.yml")["jobs"][job]["steps"]
     assert isinstance(steps, list)
     return steps
+
+
+def test_the_lock_refresh_job_that_runs_the_new_lock_holds_no_secret() -> None:
+    # #1979: the resolve job installs and imports what a fresh resolve pulled
+    # in, so nothing in it may reach a secret or a write token, and its
+    # checkout leaves no credentials behind.
+    job = _workflow("lock-refresh.yml")["jobs"]["resolve"]
+    text = yaml.safe_dump(job)
+    assert "secrets." not in text
+    assert "github.token" not in text
+    assert "create-github-app-token" not in text
+    assert "GH_TOKEN" not in text
+    (checkout,) = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+    assert checkout["with"]["persist-credentials"] is False
+    runs = "\n".join(s.get("run", "") for s in job["steps"])
+    assert "pip install -e" in runs  # it is the job that runs the new lock
+    for write in ("git push", "gh pr", "git commit"):
+        assert write not in runs
+
+
+def test_the_lock_refresh_job_that_holds_the_token_installs_nothing() -> None:
+    # #1979: publish runs only the repository's stdlib scripts from develop and
+    # treats the resolve job's artifact as data: it is checked before the
+    # token exists, and nothing from it is executed.
+    steps = _lock_refresh_steps()
+    commands = [
+        line.strip() for s in steps for line in s.get("run", "").splitlines() if line.strip()
+    ]
+    for install in ("pip ", "npm ", "npx ", "uv ", "node ", "python -m pip"):
+        assert not [c for c in commands if c.startswith(install)], install
+    # The only Python it runs: this repository's stdlib scripts.
+    pythons = sorted({m for c in commands for m in re.findall(r"(?:^|[$(;&|] *)python3? (\S+)", c)})
+    assert pythons == ["scripts/apply_lock_refresh.py", "scripts/classify_lock_refresh.py"]
+    uses = [s["uses"].split("@", 1)[0] for s in steps if "uses" in s]
+    assert uses == [
+        "actions/checkout",
+        "actions/setup-python",
+        "actions/download-artifact",
+        "actions/create-github-app-token",
+    ]
+    names = [s.get("id") or s.get("uses", "").split("@", 1)[0] for s in steps]
+    # The patch is checked and applied before the token is minted.
+    assert names.index("apply") < names.index("app-token")
+    (apply,) = [s for s in steps if s.get("id") == "apply"]
+    assert 'python scripts/apply_lock_refresh.py "$in/lock-refresh.patch"' in apply["run"]
+    # A resolve run from an older develop is not applied on top of a newer one.
+    assert '[ "$base" != "$(git rev-parse HEAD)" ]' in apply["run"]
+    (download,) = [s for s in steps if s.get("uses", "").startswith("actions/download-artifact@")]
+    assert download["with"]["path"].startswith("${{ runner.temp }}")
+    publish = _workflow("lock-refresh.yml")["jobs"]["publish"]
+    assert publish["needs"] == ["resolve"]
+    (checkout,) = [s for s in steps if s.get("uses", "").startswith("actions/checkout@")]
+    assert checkout["with"] == {"ref": "develop", "persist-credentials": False}
+
+
+def test_the_lock_refresh_artifact_is_one_patch_per_lane() -> None:
+    resolve = _lock_refresh_steps("resolve")
+    (upload,) = [s for s in resolve if s.get("uses", "").startswith("actions/upload-artifact@")]
+    assert upload["with"]["name"] == "lock-refresh-${{ matrix.lane }}"
+    (download,) = [
+        s
+        for s in _lock_refresh_steps()
+        if s.get("uses", "").startswith("actions/download-artifact@")
+    ]
+    assert download["with"]["name"] == "lock-refresh-${{ matrix.lane }}"
+    (write,) = [s for s in resolve if "lock-refresh.patch" in s.get("run", "")]
+    assert "git diff --cached --no-ext-diff --no-textconv --no-renames" in write["run"]
 
 
 def test_lock_refresh_mints_the_app_token_only_when_the_app_is_configured() -> None:
     # ADR 0029: the bot identity is a GitHub App, scoped to what the job writes.
     (token,) = [s for s in _lock_refresh_steps() if s.get("id") == "app-token"]
     assert token["uses"].startswith("actions/create-github-app-token@")
-    assert token["if"] == "vars.LOCK_BOT_CLIENT_ID != ''"
+    assert token["if"] == ("vars.LOCK_BOT_CLIENT_ID != '' && steps.apply.outputs.changed == 'true'")
     assert token["with"] == {
         "client-id": "${{ vars.LOCK_BOT_CLIENT_ID }}",
         "private-key": "${{ secrets.LOCK_BOT_PRIVATE_KEY }}",
@@ -162,7 +230,10 @@ def test_lock_refresh_arms_auto_merge_only_with_the_app_and_an_eligible_diff() -
 def test_lock_refresh_runs_one_matrix_leg_per_lane() -> None:
     # ADR 0031: the manual lane keeps `bot/lock-refresh`, the auto lane has its own
     # branch, and one failing leg must not cancel the other.
-    job = _workflow("lock-refresh.yml")["jobs"]["refresh"]
+    jobs = _workflow("lock-refresh.yml")["jobs"]
+    resolve, job = jobs["resolve"], jobs["publish"]
+    assert resolve["strategy"]["fail-fast"] is False
+    assert resolve["strategy"]["matrix"] == {"lane": ["manual", "auto"]}
     assert job["strategy"]["fail-fast"] is False
     legs = {leg["lane"]: leg for leg in job["strategy"]["matrix"]["include"]}
     assert {lane: leg["branch"] for lane, leg in legs.items()} == {
@@ -180,7 +251,7 @@ def test_lock_refresh_runs_one_matrix_leg_per_lane() -> None:
 def test_lock_refresh_compiles_the_auto_lane_with_its_own_mode() -> None:
     compiles = {
         s["if"]: s["run"]
-        for s in _lock_refresh_steps()
+        for s in _lock_refresh_steps("resolve")
         if s.get("run", "").startswith("python scripts/compile_constraints.py")
     }
     assert compiles == {

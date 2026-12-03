@@ -1,7 +1,7 @@
 # Live MCP policy captures (#1384, partial)
 
 Captured 2026-11-02 in the DDK organization, Sandbox environment,
-on API instance `21261437`
+on API instance `90446919`
 (`ddk-langgraph-mcp`, `shared-omni-gateway`, Omni Gateway `1.14.4`).
 The upstream is the deployed framework-built server, not a local simulator.
 All policy assets are from MuleSoft group `68ef9520-24e9-4cf2-b2f5-620025690913`.
@@ -61,7 +61,7 @@ four tools and `calculate("6*7")` returned HTTP 200 SSE text `42`.
 
 **Not yet captured:** PII on a JSON-only upstream response, the elicitation
 `decline` rewrite, base64/null/TOON payload transforms, and LLM trimming.
-The JSON-response attempt on Mule-hosted instance `21263396` hit HTTP 401
+The JSON-response attempt on Mule-hosted instance `90646541` hit HTTP 401
 `Authentication Attempt Failed` with the available consumer credentials; those
 responses are not fixtures or verification evidence. Its temporary PII policies
 were removed and its original policy IDs restored and redeployed. Issue #1384

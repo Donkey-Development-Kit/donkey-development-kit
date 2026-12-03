@@ -2,7 +2,7 @@
 
 Captured **2026-11-03** from a `Format=OpenAI` model-based proxy on
 `model-based-routing` def 1.0.5 / impl 1.0.9 in the DDK sandbox (API Manager
-instance **`21271481`**, shared-omni-gateway). Its vendors are configured in
+instance **`90644732`**, shared-omni-gateway). Its vendors are configured in
 `groupId:vendor` form (`mulesoft:openai`, `mulesoft:gemini`) with Route A
 (`mulesoft:openai`/`gpt-5-mini`) as the fallback. Consumer auth is the
 `client_id`/`client_secret` pair of the shared test client.

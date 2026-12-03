@@ -64,6 +64,7 @@ def test_donkey_keys_are_the_stable_public_literal_strings() -> None:
     # test is the tripwire that makes that break loud.
     assert telemetry.DONKEY_CORRELATION_ID == "donkey.correlation_id"
     assert telemetry.DONKEY_CORRELATION_SOURCE == "donkey.correlation_id.source"
+    assert telemetry.DONKEY_CORRELATION_CALLER_ID == "donkey.correlation_id.caller"  # #1988
     assert telemetry.DONKEY_POLICY_DECISION == "donkey.policy.decision"
     assert telemetry.DONKEY_POLICY_TYPE == "donkey.policy.type"
     assert telemetry.DONKEY_BUDGET_REMAINING == "donkey.budget.remaining"

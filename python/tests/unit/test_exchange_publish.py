@@ -923,6 +923,19 @@ async def test_latest_version_reads_the_digest_back(
     assert (latest.name, latest.description) == (ASSET, "")
 
 
+async def test_an_oversized_pom_is_not_read(
+    exchange: FakeExchange, http: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The POM behind the pre-signed link is read within a byte cap (#1983)."""
+    from donkey_kit.registry import exchange_publish
+
+    exchange.publish(ORG, ASSET, "1.0.0", "sha256:" + "1" * 64)
+    monkeypatch.setattr(exchange_publish, "_DOWNLOAD_CAP", 64)
+
+    with pytest.raises(RegistryError, match="POM of .* is larger than 64 bytes"):
+        await latest_version(http, ORG, ASSET, base_url=BASE_URL)
+
+
 def test_the_captured_bodies_are_the_shapes_the_publisher_reads() -> None:
     from _fake_exchange import fixture
 

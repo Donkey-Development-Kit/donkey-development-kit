@@ -4,7 +4,7 @@ Captured **2026-09-23** from a real deployed Agent Network LLM proxy provisioned
 with the model-proxy **Format = Gemini** ("native Gemini ingress") in the DDK
 sandbox, env **Sandbox** (svc id `00000000-0000-4000-8000-5c4fd1a49fc3`, from the
 `x-envoy-decorator-operation` header). Proxy asset `ddk-gemini-inbound`, API
-Manager instance **`21193369`**, deployed to the `shared-omni-gateway` Flex
+Manager instance **`90363882`**, deployed to the `shared-omni-gateway` Flex
 Gateway, single-route passthrough to a Gemini upstream
 (`https://generativelanguage.googleapis.com/v1beta/`, model `gemini-2.5-flash`).
 
@@ -49,7 +49,7 @@ documented at `docs.mulesoft.com/general/model-proxy`.
 ## How this was captured
 
 A throwaway consumer application + contract were minted against instance
-`21193369` via the `ddk-request-llm-proxy-access` flow (Exchange app + API
+`90363882` via the `ddk-request-llm-proxy-access` flow (Exchange app + API
 Manager contract; contract auto-approved, ~20s Flex Gateway propagation before
 the pair authenticated). The two data-plane requests above were then issued
 directly. Consumer `client_id`/`client_secret` are **redacted** from
@@ -59,7 +59,7 @@ removed after capture.
 ## Streaming and refusal captures (2026-09-29, #691)
 
 Captured for the ADK native Gemini adapter (`donkey.adk.gemini(...)`), same
-instance `21193369`, with a consumer pair contracted on the proxy. The pair is
+instance `90363882`, with a consumer pair contracted on the proxy. The pair is
 **redacted** from both `request.*.http` files.
 
 - **Streaming is routed.** `POST /<base-path>/models/<model>:streamGenerateContent?alt=sse`

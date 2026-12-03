@@ -216,8 +216,9 @@ Beside it:
   `donkey.evaluate(...)` is then handed the ledger and its number is recorded as
   `donkey.evaluation.score`. `telemetry` sits above `correlation`, so `donkey.py`
   passes `telemetry.tracer` into `run_scope` rather than `runspan` importing it.
-  `inbound` binds the run for one inbound A2A task (#225): it adopts the
-  caller's `X-Correlation-Id` or mints one, enters `run_scope`, and opens the
+  `inbound` binds the run for one inbound A2A task (#225): it mints a run ID
+  and records the caller's `X-Correlation-Id` beside it, or adopts that ID only
+  when the server trusts its caller (`trust_inbound_correlation`, #1988), enters `run_scope`, and opens the
   `donkey.a2a.task` span. It takes headers as a plain mapping, so it imports no
    `a2a-sdk` or `starlette`; `a2a` calls it, and so could another inbound surface.
    It also owns `outbound_call()` and frozen `OutboundRun` (#1395): one
@@ -300,7 +301,7 @@ flowchart LR
   dp -.-> gate{"_CheckedEndpoints<br/>request origin checked?<br/>(scheme, host, port)"}
   cp -.-> gate
   gate -->|"yes: plane URL or an allow_endpoint override"| withCreds["sent with that plane's credentials"]
-  gate -->|"no: any other origin, every redirect hop"| stripped["sent with credential headers removed"]
+  gate -->|"no: any other origin, every redirect hop"| stripped["sent with credential, attribution, cost and cache headers removed"]
 ```
 
 Solid arrows are what builds or consumes what; the dotted arrows show that every
@@ -365,10 +366,11 @@ request either plane sends passes the same origin check.
   port: the plane's configured URL, plus any URL override a factory accepted
   after the same https check (`allow_endpoint`). A request to any other origin,
   every redirect hop included (httpx runs request hooks per hop), goes out with
-  the credential headers removed. The clients don't follow redirects. The
-  blocking `DonkeyClient` shares the async client's origin set. CrewAI, whose
-  provider builds its own client, gets an `interceptor` that applies the same
-  rule.
+  the credential headers removed, and with the attribution, cost and cache
+  headers removed too (#1994): only the correlation and call IDs go. The
+  clients don't follow redirects. The blocking `DonkeyClient` shares the async
+  client's origin set. CrewAI, whose provider builds its own client, gets an
+  `interceptor` that removes the credential headers the same way.
 - **Outbound A2A is a scoped plane** (#1395,
   [ADR 0022](docs/adr/0022-scoped-a2a-outbound-plane.md)). `donkey.a2a` owns an
   `A2AFacade` over the official SDK's JSON-RPC v1/v0.3 transports. `send()`

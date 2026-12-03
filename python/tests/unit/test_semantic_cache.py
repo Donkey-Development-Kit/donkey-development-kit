@@ -213,7 +213,9 @@ def _capture_async(seen: dict[str, str]):
 async def test_cache_headers_injected_async() -> None:
     seen: dict[str, str] = {}
     client = DonkeyAsyncClient(
-        DonkeyConfig(), None, transport=httpx.MockTransport(_capture_async(seen))
+        DonkeyConfig(llm_proxy_url="https://x/"),
+        None,
+        transport=httpx.MockTransport(_capture_async(seen)),
     )
     async with client:
         with warnings.catch_warnings():
@@ -228,7 +230,8 @@ async def test_cache_headers_injected_async() -> None:
 
 def test_cache_headers_injected_sync() -> None:
     seen: dict[str, str] = {}
-    with DonkeyClient(DonkeyConfig(), transport=httpx.MockTransport(_capture_async(seen))) as c:
+    cfg = DonkeyConfig(llm_proxy_url="https://x/")
+    with DonkeyClient(cfg, transport=httpx.MockTransport(_capture_async(seen))) as c:
         with cache_scope(CacheControls(threshold=0.5)):
             c.get("https://x/thing")
     assert seen[CACHE_THRESHOLD_HEADER] == "0.5"

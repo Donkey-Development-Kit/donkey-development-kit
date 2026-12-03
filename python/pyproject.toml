@@ -711,6 +711,8 @@ type = "layers"
 # config: it reads endpoints only, and a2a and simulator import it.
 # logship (the opt-in OTLP log records, #1945) sits under transport and approvals,
 # which emit through it, and over telemetry and spanflush, which it reads.
+# bodies (the capped read of an upstream's response body, #1983) imports
+# nothing from core, so it sits at the bottom too.
 containers = ["donkey_kit.core"]
 exhaustive = true
 layers = [
@@ -729,7 +731,7 @@ layers = [
     "errors",
     "_refusal_body | lastcall | masking",
     "_verify",
-    "_wire | _response | _budget_headers | _window | _policy_sample | _scope_entry | toml_text | _config_values | excerpt",
+    "_wire | _response | _budget_headers | _window | _policy_sample | _scope_entry | toml_text | _config_values | excerpt | bodies",
 ]
 
 [[tool.importlinter.contracts]]

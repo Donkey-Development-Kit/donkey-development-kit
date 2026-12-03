@@ -90,8 +90,15 @@ def server_key(server: McpServerHandle) -> str:
     return f"{server.ref.group_id}/{server.ref.asset_id}"
 
 
-def _tool_digests(server: McpServerHandle) -> dict[str, str]:
-    return {str(tool.get("name")): digest(tool) for tool in server.tool_descriptors or ()}
+def _tool_digests(server: McpServerHandle) -> dict[str, str | None]:
+    """Each listed tool name's digest, or ``None`` for a name listed more than
+    once: no one entry of a duplicated name is the reviewed one, so none may
+    shadow the pin (#1982)."""
+    digests: dict[str, str | None] = {}
+    for tool in server.tool_descriptors or ():
+        name = str(tool.get("name"))
+        digests[name] = None if name in digests else digest(tool)
+    return digests
 
 
 def _strict_digests(server: McpServerHandle) -> dict[str, str]:
@@ -292,7 +299,9 @@ def compare_lock(
 
     A server whose descriptors are not loaded is checked for presence only. With
     ``check_presence=False`` a pinned server missing from ``servers`` is skipped,
-    for a set already narrowed by ``filter(servers=...)``."""
+    for a set already narrowed by ``filter(servers=...)``. A pinned name the
+    server lists more than once is ``changed`` drift, even when one of the
+    entries matches the pin (#1982); an unpinned one is unpinned."""
     present = {server_key(s): s for s in servers}
     drift: list[LockDrift] = []
     unpinned: set[tuple[str, str]] = set()

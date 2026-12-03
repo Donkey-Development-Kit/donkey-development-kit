@@ -7,9 +7,9 @@ reflecting process starts, privilege escalation, no review). The runtime verb is
 :meth:`verify` (read-only drift check).
 
 Verbs (BG §2.5):
-  * ``preview()`` — laptop. Renders the entry as it would appear. Writes nothing.
-  * ``export()``  — laptop. Compiles to a CI-publishable artifact (format unresolved,
-    blocked). CI publishes on merge.
+  * ``preview()`` — laptop. Renders the entry as it would appear. Declined (#1963).
+  * ``export()``  — laptop. Compiles to a CI-publishable artifact. Declined (#1963):
+    CI publishes with ``donkey publish``.
   * ``verify()``  — runtime, READ-ONLY. Reads the published ``mcp-metadata``
     tools, lists the live server's tools through its gateway, compares
     (:func:`tool_drift`); for an A2A agent, the published card against the
@@ -17,8 +17,8 @@ Verbs (BG §2.5):
     mismatch, or raises PublicationDrift.
 
 The CI side of ``donkey publish --if-changed`` is here too: :func:`content_digest`
-(pure, implemented) and :func:`publish_if_changed` (blocked). They moved from the
-removed ``provisioning/`` package (#730). ``donkey publish`` itself publishes a
+(pure, implemented). :func:`publish_if_changed` is declined (#1963). They moved from
+the removed ``provisioning/`` package (#730). ``donkey publish`` itself publishes a
 scanned repository's MCP servers through
 :mod:`~donkey_kit.registry.exchange_publish` (#218), not through a
 :class:`Publication`.
@@ -152,20 +152,24 @@ class Publication:
 
     # ---- verb: preview (laptop) -------------------------------------------
     async def preview(self, donkey: Any) -> str:  # noqa: ANN401 - Donkey is a higher layer
-        """Render the Exchange entry as it would appear (BG §2.5). Blocked until
-        descriptor derivation + Exchange render shape are verified (BG §2.5)."""
+        """Declined (#1963): not built. A Publication names no entrypoint, so there is no
+        descriptor to derive, and no Exchange entry render is built."""
         raise _verify.blocked(
-            "Publication.preview(): descriptor derivation and the Exchange entry render "
-            "are not verified. check_description_quality() runs today."
+            "Publication.preview(): a Publication names no entrypoint, so there is no "
+            "descriptor to derive, and no Exchange entry render is built (#1963). "
+            "check_description_quality() checks tool descriptions today.",
+            declined=True,
         )
 
     # ---- verb: export (laptop) --------------------------------------------
     def export(self, path: str | Path | None = None) -> str:
-        """Compile to a CI-publishable artifact (blocked: the format is unresolved)."""
+        """Declined (#1963): not built. CI publishes with ``donkey publish``, so there is no
+        separate CI artifact to compile."""
         raise _verify.blocked(
-            "Publication.export(): the CI artifact format is unresolved, so there is nothing "
-            "to export yet. Run `donkey publish` from CI to publish scanned MCP servers, "
-            "and manage gateway configuration in API Manager or Terraform."
+            "Publication.export(): there is no CI artifact to compile, because CI publishes "
+            "with `donkey publish` (#1963). Run `donkey publish` from CI to publish scanned "
+            "MCP servers.",
+            declined=True,
         )
 
     # ---- verb: verify (runtime, READ-ONLY) --------------------------------
@@ -181,9 +185,13 @@ class Publication:
         through its gateway instance, ``donkey.tools.live_tools()``, after the
         same governance check and with the same credential as a ``donkey.tools``
         binding (§9). A tool added or removed, a changed
-        description, or a changed set of parameter names is drift. Parameter
-        types are not compared: ``donkey publish`` records only the bare
-        annotations it can read without importing the code.
+        description, a changed set of parameter names, and a changed ``type``
+        or ``enum`` of a parameter, or changed ``annotations``, where the
+        published tool records them, is drift (:func:`tool_drift`, #1986).
+        This is a catalog check, not an integrity control: the published side
+        holds only what ``donkey publish`` could read without importing the
+        code. Pin the full descriptors with ``donkey.lock`` to catch any change
+        to what a binding hands the model.
 
         For an A2A agent (``AGENT`` or ``A2A_AGENT``), the published side is the
         version's agent card file (``donkey.registry.published_card()``), and the
@@ -221,8 +229,9 @@ class Publication:
             differences = card_drift(card, await donkey.tools.live_card(ref))
         else:
             raise _verify.blocked(
-                f"Publication.verify() for a {self.asset_type.value!r} asset: only MCP "
-                "servers and A2A agents are verified."
+                f"Publication.verify() for a {self.asset_type.value!r} asset: no drift read is "
+                "verified for it (docs/verified-apis.md §7). Only MCP servers and A2A agents "
+                "are verified."
             )
         if differences and raise_on_drift:
             raise PublicationDrift(
@@ -236,12 +245,17 @@ class Publication:
 def tool_drift(
     published: Sequence[Mapping[str, Any]], live: Sequence[Mapping[str, Any]]
 ) -> tuple[str, ...]:
-    """What differs between two tool lists (``name``, ``description``,
-    ``inputSchema``), one line per difference, sorted by tool name (BG §2.5).
-    Pure, implemented now.
+    """What differs between two tool lists, one line per difference, sorted by
+    tool name (BG §2.5). Pure.
 
     Compares the tool names, each tool's description (stripped; a missing one
-    equals an empty one) and the names of its ``inputSchema`` properties.
+    equals an empty one) and the names of its ``inputSchema`` properties. Where
+    the published tool records them, it also compares each property's ``type``
+    and ``enum`` and the tool's ``annotations`` (#1986). A published property
+    with no ``type`` accepts any value, so any live type matches it; a
+    published tool with no ``annotations`` is not compared on them. Neither
+    ``outputSchema`` nor the rest of a property's schema is compared: use
+    ``donkey.lock`` for the full descriptor (ADR 0024).
     """
     before = {str(t.get("name")): t for t in published}
     after = {str(t.get("name")): t for t in live}
@@ -259,6 +273,17 @@ def tool_drift(
         if was != now:
             change = [f"+{p}" for p in sorted(now - was)] + [f"-{p}" for p in sorted(was - now)]
             differences.append(f"tool {name}: the parameters changed ({', '.join(change)})")
+        was_props, now_props = _properties(before[name]), _properties(after[name])
+        for param in sorted(was & now):
+            for key in ("type", "enum"):
+                if key in was_props[param] and _schema_value(
+                    was_props[param].get(key)
+                ) != _schema_value(now_props[param].get(key)):
+                    differences.append(f"tool {name}: parameter {param}'s {key} changed")
+        if "annotations" in before[name]:
+            changed = _changed_keys(before[name].get("annotations"), after[name].get("annotations"))
+            if changed:
+                differences.append(f"tool {name}: the annotations changed ({', '.join(changed)})")
     return tuple(differences)
 
 
@@ -310,9 +335,31 @@ def _text(value: object) -> str:
 
 
 def _params(tool: Mapping[str, Any]) -> frozenset[str]:
+    return frozenset(_properties(tool))
+
+
+def _properties(tool: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
     schema = tool.get("inputSchema")
     properties = schema.get("properties") if isinstance(schema, Mapping) else None
-    return frozenset(properties) if isinstance(properties, Mapping) else frozenset()
+    if not isinstance(properties, Mapping):
+        return {}
+    return {str(k): (v if isinstance(v, Mapping) else {}) for k, v in properties.items()}
+
+
+def _schema_value(value: object) -> object:
+    """A ``type`` or ``enum`` compared without regard to list order; JSON text,
+    so ``1`` and ``True`` stay distinct."""
+    if isinstance(value, list):
+        return frozenset(json.dumps(v, sort_keys=True) for v in value)
+    return json.dumps(value, sort_keys=True)
+
+
+def _changed_keys(published: object, live: object) -> list[str]:
+    """The annotation keys whose values differ; a missing or non-object
+    ``annotations`` counts as empty."""
+    was = published if isinstance(published, Mapping) else {}
+    now = live if isinstance(live, Mapping) else {}
+    return sorted(str(k) for k in was.keys() | now.keys() if was.get(k) != now.get(k))
 
 
 _NORMALISE = re.compile(r"[_\W]+")
@@ -361,12 +408,12 @@ def content_digest(descriptor: dict[str, Any], metadata: dict[str, Any]) -> str:
 
 
 async def publish_if_changed(publication: Publication, donkey: object) -> str:
-    """CI default (BG §2.5): compare digest against the latest published version;
-    if identical, skip and exit zero. Blocked: a :class:`Publication`'s
-    descriptor derivation is unverified (see :meth:`Publication.preview`). The
-    publish mechanism and digest storage are verified, and ``donkey publish``
-    uses them for scanned MCP servers (#218)."""
+    """Declined (#1963): not built. The CI default of BG §2.5 compares the digest against
+    the latest published version. A :class:`Publication` has no descriptor to derive (see
+    :meth:`Publication.preview`), so the digest-gated publish is ``donkey publish --if-changed``,
+    the default, which publishes scanned assets (#218)."""
     raise _verify.blocked(
-        "descriptor derivation for a Publication. Run `donkey publish`, which publishes "
-        "scanned MCP servers to Exchange today."
+        "publish_if_changed(): a Publication has no descriptor to derive, so the digest-gated "
+        "publish is `donkey publish --if-changed`, the default (#1963).",
+        declined=True,
     )

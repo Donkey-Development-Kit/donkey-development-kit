@@ -7,18 +7,18 @@ moved); rows 3/4/6 (injection, content-moderation, upstream-5xx) and rows 7/8
 (regex-prompt-guard, content-safety — #289) live in ``rejections/``. Rows 3/7/8
 are now LIVE-VERIFIED: row 3 (injection-protection, ``x-injection-protection:
 blocked``) was captured 2026-09-27 (#669) against ``ddk-injection-protection``
-(instance 21200898) — a real 79-byte body, replacing the honest empty
+(instance 90240972) — a real 79-byte body, replacing the honest empty
 placeholder; rows 7/8 were captured 2026-09-22 (#253) — the regex-prompt-guard
 body matched the committed fixture byte-for-byte against ``ddk-injection-guard``
-(instance 21179713), and the content-safety discriminator headers + body shape
-were confirmed against ``ddk-azure-content-safety`` (instance 21180957) — see
+(instance 90499304), and the content-safety discriminator headers + body shape
+were confirmed against ``ddk-azure-content-safety`` (instance 90284142) — see
 ``rejections/README.md`` and docs/verified-apis.md §4. Row 4 (fall-through)
 stays documented-only: it is a synthetic minimal 4xx proving the fall-through
 stays generic, not a captured policy shape (#253). Row 9 (Agent Kill Switch,
 nested ``error.code == "agent_killed"``) was live-captured 2026-09-29 against
-``ddk-agent-kill-switch`` (instance 21206201, #694). Row 10 (request rate
+``ddk-agent-kill-switch`` (instance 90692555, #694). Row 10 (request rate
 limit, the unsuffixed ``x-ratelimit-*`` trio on a 429) was live-captured
-2026-10-07 against ``ddk-request-rate-limit`` (instance 21188400, #974). The two
+2026-10-07 against ``ddk-request-rate-limit`` (instance 90217907, #974). The two
 OAuth2 OBO CIBA step-up answers (#1320, a flat-string ``error`` of
 ``authorization_pending`` on a 401 and ``access_denied`` on a 403) were live-captured
 2026-10-28 (provisioning #96); they are not policy-rejection rows, like the auth 401.

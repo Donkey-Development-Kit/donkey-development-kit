@@ -78,7 +78,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | GitHub Actions | 7-day wait for every update | `cooldown: default-days: 7` in `.github/dependabot.yml` | In place |
 | `website/` npm | 7-day wait for every update | `cooldown: default-days: 7` in `.github/dependabot.yml` | In place |
-| GitHub Actions and `website/` npm | 7, 14 and 30 days by update type, bot merge of patch and minor | `.github/renovate.json5` | In place |
+| GitHub Actions and `website/` npm | 7, 14 and 30 days by update type, bot merge of patch and minor, except the actions that run with a credential | `.github/renovate.json5` | In place |
 | `website/` npm install | none in the repository; a contributor passes `--min-release-age=7` per command | [ADR 0028](adr/0028-no-repo-npm-cooldown.md) | Decided |
 | Python lock | 7-day cutoff | `--exclude-newer` in `python/scripts/compile_constraints.py` | In place |
 | Python lock | bot merge of the auto lane's patches and 14-day minors | `compile_constraints.py --auto-lane`, `python/scripts/classify_lock_refresh.py --allow-minor` and the lock bot GitHub App in `lock-refresh.yml` | In place (#1925, #1941). The app is configured and its token step runs; the arming path has not yet run on a real eligible diff |
@@ -114,6 +114,11 @@ A bot PR merges itself when all of these hold:
    `develop` before it merges.
 4. It does not touch `python/`. Renovate ignores that path. The Python lock
    moves only through `lock-refresh.yml`.
+5. It does not update an action that runs with a credential: one a workflow
+   hands a secret, one in a job that mints an OIDC token, or
+   `actions/upload-pages-artifact`. Those updates come as one
+   `github-actions-privileged` PR, and a maintainer merges it
+   ([ADR 0036](adr/0036-no-bot-merge-of-credentialed-actions.md), #1980).
 
 ```mermaid
 flowchart TD

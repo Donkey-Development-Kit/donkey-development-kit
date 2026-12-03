@@ -104,6 +104,31 @@ def test_agent_version_sets_the_cards_version(
     assert seen["version"] == expected
 
 
+@pytest.mark.parametrize(("env", "expected"), [(None, False), ("true", True)])
+def test_dev_passes_trust_inbound_correlation_from_config(
+    project: dict[str, Any], monkeypatch: pytest.MonkeyPatch, env: str | None, expected: bool
+) -> None:
+    """#1988: ``donkey dev`` serves with the configured trust, off by default."""
+    import donkey_kit.a2a
+
+    if env is None:
+        monkeypatch.delenv("DONKEY_TRUST_INBOUND_CORRELATION", raising=False)
+    else:
+        monkeypatch.setenv("DONKEY_TRUST_INBOUND_CORRELATION", env)
+    seen: dict[str, Any] = {}
+    build_app = donkey_kit.a2a.build_app
+
+    def _build_app(handler: Any, **kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return build_app(handler, **kwargs)
+
+    monkeypatch.setattr("donkey_kit.a2a.build_app", _build_app)
+    result = runner.invoke(app, ["dev", "dev_agent_1284:handle"])
+
+    assert result.exit_code == 0, _combined(result)
+    assert seen["trust_inbound_correlation"] is expected
+
+
 def test_dev_version_is_no_longer_an_option(project: dict[str, Any]) -> None:
     """#1428: the card's version is ``--agent-version``; ``--version`` has no alias."""
     result = runner.invoke(app, ["dev", "dev_agent_1284:handle", "--version", "1.4.0"])
@@ -211,3 +236,27 @@ def test_protocol_is_wired_to_server_and_ingress(
     assert result.exit_code == 0, _combined(result)
     assert seen == [protocol, protocol]
     assert f"protocol {protocol}" in result.stdout
+
+
+async def test_dev_answers_a_body_one_byte_over_the_cap_with_a_413(
+    project: dict[str, Any],
+) -> None:
+    """#1984: the app ``donkey dev`` runs refuses cap+1 bytes, at the cap
+    ``donkey.serve()`` shares, before the agent sees them."""
+    import httpx
+
+    from donkey_kit.a2a.limits import MAX_BODY_BYTES
+    from donkey_kit.simulator.ingress import MAX_BODY_BYTES as INGRESS_MAX
+
+    assert INGRESS_MAX == MAX_BODY_BYTES == 4 * 1024 * 1024
+    result = runner.invoke(app, ["dev", "dev_agent_1284:handle"])
+    assert result.exit_code == 0, _combined(result)
+    transport = httpx.ASGITransport(app=project["app"])
+    async with httpx.AsyncClient(transport=transport, base_url="http://agent") as c:
+        response = await c.post(
+            "/",
+            content=b"x" * (MAX_BODY_BYTES + 1),
+            headers={"A2A-Version": "1.0", "content-type": "application/json"},
+        )
+    assert response.status_code == 413
+    assert response.headers["x-donkey-simulator"] == "true"
