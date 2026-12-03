@@ -5,7 +5,7 @@ with **semantic-based routing** (advanced Semantic Service Configuration, an
 external Azure AI Search vector store) in the DDK sandbox, env **Sandbox**
 (svc id `00000000-0000-4000-8000-5c4fd1a49fc3`, from the
 `x-envoy-decorator-operation` header). Proxy asset `ddk-semantic-advanced-routing`,
-API Manager instance **`21194930`**, deployed to the `private-space-omni-gateway`
+API Manager instance **`90209425`**, deployed to the `private-space-omni-gateway`
 Flex Gateway. Two topics — **Finance** → `openai`/`gpt-5-mini`, **Code** →
 `gemini`/`gemini-2.5-flash` — with `openai` `text-embedding-3-small` embeddings
 and a `0.5` fallback threshold.
@@ -55,7 +55,7 @@ provisioning-side change out of scope for #589.
 
 ## How this was captured
 
-The data-plane requests were issued directly against instance `21194930` with
+The data-plane requests were issued directly against instance `90209425` with
 the shared `ddk-test-client` consumer's already-approved contract. Consumer
 `client_id`/`client_secret` are **redacted** from `request.success.http` and were
 never persisted here; the Cloudflare `set-cookie` line was stripped from the

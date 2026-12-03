@@ -10,7 +10,7 @@ x-llm-proxy-llm-model: us.anthropic.claude-sonnet-5
 x-llm-proxy-model-based-routing-success: Request successfully matched. Provider: bedrockanthropic, Model: us.anthropic.claude-sonnet-5.
 x-llm-proxy-request-success: Request completed successfully. Provider: bedrockanthropic, Model: us.anthropic.claude-sonnet-5.
 server: Anypoint Flex Gateway
-x-envoy-decorator-operation: api-instance-21192625.00000000-0000-4000-8000-5c4fd1a49fc3.svc
+x-envoy-decorator-operation: api-instance-90380010.00000000-0000-4000-8000-5c4fd1a49fc3.svc
 transfer-encoding: chunked
 x-correlation-id: ddk-894-bedrockanthropic-responses-stream
 strict-transport-security: max-age=31536000; includeSubdomains

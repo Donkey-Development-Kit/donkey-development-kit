@@ -16,7 +16,17 @@ placeholder, and a placeholder is left alone, so a re-run is a no-op):
   ``<name>.example.invalid``;
 * an upstream provider account header value (``openai-organization``,
   ``openai-project``, ``anthropic-workspace-id``) → a same-length
-  ``<prefix>example<hex>`` placeholder.
+  ``<prefix>example<hex>`` placeholder;
+* a numeric Anypoint API-instance id (see below) → an 8-digit ``90dddddd``
+  placeholder, so the replaced text is still a valid JSON number and the same
+  length.
+
+An API-instance id is a standalone 8-digit number starting with ``2``
+(``(?<![0-9A-Za-z.=+-])2\\d{7}(?![0-9A-Za-z+])``, not a UUID segment), the digits
+of ``api-instance-<digits>`` (the ``x-envoy-decorator-operation`` header value),
+or the digits of ``instance_<digits>``. It maps the capturing tenant's layout,
+and a published artifact can't be corrected. A date or a build number that
+matches is written with a separator, or rewritten the same way.
 
 Bytes are preserved apart from the replacements (CRLF, no trailing newline), so
 byte-exact captures stay byte-exact.
@@ -67,6 +77,16 @@ _TENANT_HOST = re.compile(
 _PLATFORM_HOST = re.compile(
     r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:cloudhub\.io|herokuapp\.com)\b", re.I
 )
+# An API-instance id: the digits of ``api-instance-<id>`` / ``instance_<id>`` (any
+# length), or a standalone 8-digit number starting with 2 (ids are 8 digits today).
+# A neighbouring letter, digit, ``.``, ``-``, ``=`` or ``+`` rules out a version, a
+# date suffix (``claude-haiku-4-5-<date>``), a pin (``pkg==<n>``) or a bot account
+# id (``<n>+name``); a following ``-xxxx-`` rules out the head of a UUID.
+_INSTANCE_ID = re.compile(
+    r"(?P<lead>(?<![A-Za-z0-9])(?:api-instance-|instance_))(?P<tagged>\d{6,10})(?![A-Za-z0-9])"
+    r"|(?<![0-9A-Za-z.=+-])(?P<bare>2\d{7})(?![0-9A-Za-z+])(?!-[0-9a-fA-F]{4}-)"
+)
+_PLACEHOLDER_INSTANCE_ID = re.compile(r"90\d{4,8}")
 _PLACEHOLDER_HOST = re.compile(r"\.example\.invalid\b", re.I)
 _PROVIDER_HEADER = re.compile(
     r"(?im)^(?P<name>openai-organization|openai-project|anthropic-workspace-id):[ \t]*"
@@ -92,6 +112,21 @@ def _uuid(match: re.Match[str]) -> str:
     return _PLACEHOLDER_PREFIX + _digest(value)[:12]
 
 
+def is_placeholder_instance_id(value: str) -> bool:
+    """True for an instance id this script wrote."""
+    return _PLACEHOLDER_INSTANCE_ID.fullmatch(value) is not None
+
+
+def _instance_id(match: re.Match[str]) -> str:
+    value = match.group("tagged") or match.group("bare")
+    lead = match.group("lead") or ""
+    if is_placeholder_instance_id(value):
+        return match.group(0)
+    # Same length as the original, so a fixed-width layout is unchanged.
+    fill = "90" + "".join(str(int(c, 16) % 10) for c in _digest(value))
+    return lead + fill[: len(value)]
+
+
 def _host(match: re.Match[str]) -> str:
     return f"{match.group('name').lower()}.example.invalid"
 
@@ -108,6 +143,7 @@ def scrub_text(text: str) -> str:
     """``text`` with every tenant identifier replaced by its placeholder."""
     text = _UUID.sub(_uuid, text)
     text = _TENANT_HOST.sub(_host, text)
+    text = _INSTANCE_ID.sub(_instance_id, text)
     return _PROVIDER_HEADER.sub(_provider, text)
 
 
@@ -123,6 +159,10 @@ def find_in_text(text: str) -> Iterator[tuple[int, str, str]]:
     for m in _PLATFORM_HOST.finditer(text):
         if not _PLACEHOLDER_HOST.search(m.group(0)):
             yield line(m.start()), "platform host", m.group(0)[:8]
+    for m in _INSTANCE_ID.finditer(text):
+        value = m.group("tagged") or m.group("bare")
+        if not is_placeholder_instance_id(value):
+            yield line(m.start()), "api-instance id", value[:2]
     for m in _PROVIDER_HEADER.finditer(text):
         if not m.group("rest").startswith(_PROVIDER_PLACEHOLDER):
             yield line(m.start()), f"{m.group('name').lower()} value", m.group("rest")[:8]

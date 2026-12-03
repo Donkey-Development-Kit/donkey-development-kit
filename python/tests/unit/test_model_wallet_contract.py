@@ -1,5 +1,5 @@
 """Pins the model-wallet JWT ingress contract to a LIVE capture from a real
-wallet-backed proxy (`ddk-model-wallet`, instance 21186246) deployed to the
+wallet-backed proxy (`ddk-model-wallet`, instance 90729692) deployed to the
 shared omni Flex Gateway and called end-to-end on 2026-09-21. See
 tests/fixtures/anypoint/model_wallet/README.md and docs/verified-apis.md §2/§3
 (#372).
@@ -12,7 +12,7 @@ header, with NO `client_secret`. These tests pin the observed request/response
 core/errors.classify() (and the SDK-side auth mode) is #509, deliberately not
 done here.
 
-The wallet spend-state / exhaustion captures (2026-09-30, instance 21189395,
+The wallet spend-state / exhaustion captures (2026-09-30, instance 90442484,
 #301) and the Spend (USD) budget captures (2026-11-29, #704) are pinned at the
 bottom of this file.
 """
@@ -72,7 +72,7 @@ def test_success_headers_echo_matched_wallet_and_no_auth_challenge() -> None:
     assert h["x-model-wallet-selected"] == "ddk-model-wallet"
     assert h["x-llm-proxy-llm-provider"] == "openai"
     assert h["x-llm-proxy-routing-type"] == "ModelBased"
-    assert h["x-envoy-decorator-operation"].startswith("api-instance-21186246.")
+    assert h["x-envoy-decorator-operation"].startswith("api-instance-90729692.")
     assert "www-authenticate" not in h
 
 
