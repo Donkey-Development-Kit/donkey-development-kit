@@ -84,7 +84,7 @@ from .filter import (
     check_patterns,
     descriptor_tokens,
     resolve_collisions,
-    script_dropped,
+    unresolved_dropped,
 )
 from .lockfile import Lockfile, ToolLockDrift, compare_lock, server_key
 from .mcp import client_factory, list_tools, open_session, open_transport
@@ -274,10 +274,14 @@ class ToolSet:
 
         ``allow`` and ``deny`` take exact names or glob patterns (``get_*``),
         matched against the bare tool name and the server-qualified one
-        (``hr__get_employee``, ``hr__*``); deny wins. A deny entry ignores case
-        and Unicode compatibility forms, and any deny list drops a tool whose
-        name keeps a non-ASCII character, such as a lookalike from another
-        script, with a warning naming it; an allow entry stays exact (#1985).
+        (``hr__get_employee``, ``hr__*``); deny wins. A deny entry ignores case,
+        Unicode compatibility forms and invisible characters, and reads a
+        lookalike from another script as the character it imitates, so
+        ``deny=["delete_*"]`` also drops a ``dеlete_user`` with a Cyrillic ``е``
+        (UTS #39). A tool with a genuinely non-ASCII name that no entry matches
+        stays. Any deny list drops a tool whose name has a character that
+        cannot be read (a control, unassigned or private-use code point), with
+        a warning naming it; an allow entry stays exact (#1985, #2002).
         Calls chain and only narrow:
         ``tools.filter(allow=["get_*"]).filter(deny=["get_ssn"])``
         exposes the ``get_`` tools except ``get_ssn``, and no call can bring
@@ -315,7 +319,7 @@ class ToolSet:
         if all(s.tool_descriptors is not None for s in kept):
             every = [d for _, d in _index(kept, None)]
             check_patterns(new, every)
-            _warn_script_dropped(new, every)
+            _warn_unresolved_dropped(new, every)
         names = {s.ref.asset_id for s in kept}
         unpinned = tuple(e for e in self._unpinned if e.server in names)
         return self._with(_servers=kept, _filters=(*self._filters, new), _unpinned=unpinned)
@@ -575,7 +579,7 @@ class ToolSet:
         for each in self._filters:
             check_patterns(each, every)
             if missing:
-                _warn_script_dropped(each, every)
+                _warn_unresolved_dropped(each, every)
         check_rules(self._approvals, every)
         if missing or unpinned is not self._unpinned:
             return self._with(_servers=servers, _unpinned=unpinned)
@@ -1313,15 +1317,16 @@ def _index(
     return kept
 
 
-def _warn_script_dropped(f: ToolFilter, tools: Sequence[ToolDescriptor]) -> None:
-    """Log each tool ``f``'s deny list drops only for a non-ASCII name (#1985).
-    The name is logged ASCII-escaped, so a lookalike character shows as its
-    code point; the description is never logged."""
-    for tool in script_dropped(f, tools):
+def _warn_unresolved_dropped(f: ToolFilter, tools: Sequence[ToolDescriptor]) -> None:
+    """Log each tool ``f``'s deny list drops only because its name has a character
+    that cannot be read (#1985, #2002). The name is logged ASCII-escaped, so such a
+    character shows as its code point; the description is never logged."""
+    for tool in unresolved_dropped(f, tools):
         _log.warning(
             "filter(deny=...) dropped tool %s from MCP server %s: its name has a "
-            "non-ASCII character no deny pattern can be trusted to match. To keep it, "
-            "check the name, then narrow with allow= or predicate= instead of deny=.",
+            "character (a control, unassigned or private-use code point) no deny pattern "
+            "can be trusted to match. To keep it, check the name, then narrow with "
+            "allow= or predicate= instead of deny=.",
             ascii(tool.name),
             tool.server,
         )

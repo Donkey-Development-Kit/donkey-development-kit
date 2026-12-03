@@ -192,7 +192,7 @@ def test_qualified_deny_matches_a_case_variant() -> None:
     assert not f.accepts(ToolDescriptor(server="ops", name="Delete_user"))
 
 
-def test_toolset_deny_leaves_only_the_ascii_safe_tool() -> None:
+def test_toolset_deny_leaves_only_the_unrelated_tool() -> None:
     assert _names(ToolSet([_VARIANTS]).filter(deny=["delete_*"])) == {"get_user"}
 
 
@@ -224,12 +224,12 @@ def test_a_deny_typo_is_still_refused_next_to_a_non_ascii_name() -> None:
         _names(ToolSet([_VARIANTS]).filter(deny=["delte_*"]))
 
 
-def test_a_script_drop_is_logged_with_the_escaped_name_only(
+def test_an_unreadable_name_drop_is_logged_with_the_escaped_name_only(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     server = _server(
         "ops",
-        {"name": "dеlete_user", "description": "SECRET-DESCRIPTION"},
+        {"name": "dele\ue000te_user", "description": "SECRET-DESCRIPTION"},
         {"name": "get_user"},
     )
     with caplog.at_level(logging.WARNING, logger="donkey_kit.tools.session"):
@@ -238,11 +238,73 @@ def test_a_script_drop_is_logged_with_the_escaped_name_only(
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert len(warnings) == 1
     message = warnings[0].getMessage()
-    assert "'d\\u0435lete_user'" in message and "ops" in message
+    assert "'dele\\ue000te_user'" in message and "ops" in message
     assert "SECRET-DESCRIPTION" not in caplog.text
 
 
-def test_a_pattern_match_or_no_deny_list_logs_no_script_drop(
+# ---- confusables skeleton (#2002) ------------------------------------------
+@pytest.mark.parametrize(
+    "name",
+    [
+        "dеlеtе_usеr",  # Cyrillic е throughout
+        "ｄеlete_user",  # fullwidth d (NFKC) plus a Cyrillic е
+        "dele\u200bte_user",  # zero-width space
+        "de\u00adlete_user",  # soft hyphen
+    ],
+)
+def test_deny_blocks_lookalikes_and_invisible_characters(name: str) -> None:
+    f = ToolFilter(deny=frozenset({"delete_*"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name=name))
+
+
+def test_deny_reads_a_lookalike_in_the_pattern_too() -> None:
+    f = ToolFilter(deny=frozenset({"ѕearch_*"}))  # Cyrillic ѕ
+    assert not f.accepts(ToolDescriptor(server="ops", name="search_docs"))
+    assert not f.accepts(ToolDescriptor(server="ops", name="ѕеarch_docs"))
+
+
+@pytest.mark.parametrize("name", ["查询_user", "café_lookup", "ünïcode_tool", "get_ü"])
+def test_a_genuinely_non_ascii_name_is_kept_when_no_pattern_matches(name: str) -> None:
+    f = ToolFilter(deny=frozenset({"delete_*"}))
+    assert f.accepts(ToolDescriptor(server="ops", name=name))
+
+
+def test_a_non_ascii_name_is_still_denied_by_its_own_pattern() -> None:
+    f = ToolFilter(deny=frozenset({"查询_*"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name="查询_user"))
+    assert f.accepts(ToolDescriptor(server="ops", name="get_user"))
+
+
+def test_a_non_ascii_name_stays_exposed_and_logs_nothing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    server = _server("ops", {"name": "查询_user"}, {"name": "delete_user"})
+    with caplog.at_level(logging.WARNING, logger="donkey_kit.tools.session"):
+        assert _names(ToolSet([server]).filter(deny=["delete_*"])) == {"查询_user"}
+    assert not [r for r in caplog.records if r.levelno == logging.WARNING]
+
+
+def test_ascii_letters_are_never_merged() -> None:
+    # Only a non-ASCII character is read as another: ASCII 1, l and I stay apart.
+    f = ToolFilter(deny=frozenset({"get_l"}))
+    assert f.accepts(ToolDescriptor(server="ops", name="get_1"))
+    assert f.accepts(ToolDescriptor(server="ops", name="get_I"))
+
+
+def test_a_lookalike_of_a_glob_character_never_becomes_a_wildcard() -> None:
+    f = ToolFilter(deny=frozenset({"get_\u2217"}))  # asterisk operator, not "*"
+    assert f.accepts(ToolDescriptor(server="ops", name="get_user"))
+    assert not f.accepts(ToolDescriptor(server="ops", name="get_\u2217"))
+
+
+@pytest.mark.parametrize("char", ["\ue000", "\x85"])
+def test_an_unreadable_character_still_fails_closed(char: str) -> None:
+    f = ToolFilter(deny=frozenset({"delete_*"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name=f"get{char}x"))
+    assert ToolFilter().accepts(ToolDescriptor(server="ops", name=f"get{char}x"))
+
+
+def test_a_pattern_match_or_no_deny_list_logs_no_unreadable_name_drop(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     with caplog.at_level(logging.WARNING, logger="donkey_kit.tools.session"):
@@ -253,11 +315,11 @@ def test_a_pattern_match_or_no_deny_list_logs_no_script_drop(
     assert not [r for r in caplog.records if r.levelno == logging.WARNING]
 
 
-async def test_a_script_drop_is_logged_once_when_describe_lists_the_tools(
+async def test_an_unreadable_name_drop_is_logged_once_when_describe_lists_the_tools(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def fake_list(url: str, headers: Mapping[str, str], *, server: str) -> Any:
-        return ({"name": "dеlete_user"}, {"name": "get_user"})
+        return ({"name": "dele\ue000te_user"}, {"name": "get_user"})
 
     monkeypatch.setattr(session_module, "list_tools", fake_list)
     unlisted = McpServerHandle(

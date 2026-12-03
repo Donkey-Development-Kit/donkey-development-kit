@@ -286,17 +286,25 @@ once the tools are listed, at `describe()` or at bind time. A typo then can't
 empty the set or leave a tool you meant to deny exposed.
 
 Both lists fail closed when a server varies a tool's name. A deny entry ignores
-case and Unicode compatibility forms (NFKC, then casefolding), so
-`deny=["delete_*"]` also drops `Delete_user` and a fullwidth `ｄelete_user`.
-Any deny list also drops a tool whose name still has a non-ASCII character
-after that, such as `dеlete_user` with a Cyrillic `е`, because no pattern can
-reliably match a lookalike from another script. Each tool dropped for that
-reason is logged at `WARNING` on the `donkey_kit.tools.session` logger
-whenever `filter()` or a listing applies the deny list. The warning names the
-server and the tool, escaped to code points (`'d\u0435lete_user'`), and never
-includes the description. To keep such a tool, check its name, then narrow with
-`allow=` or `predicate=` instead of `deny=`. An allow entry stays exact, so
-`allow=["get_user"]` never admits `Get_user`.
+case and Unicode compatibility forms (NFKC, then casefolding), drops invisible
+characters such as a zero-width space, and reads a lookalike from another script
+as the character it imitates (the Unicode confusables table, UTS #39). So
+`deny=["delete_*"]` also drops `Delete_user`, a fullwidth `ｄelete_user` and
+`dеlete_user` with a Cyrillic `е`. The same applies to non-ASCII characters in a
+pattern. Only non-ASCII characters are read this way: ASCII `1`, `l` and `I`
+stay different, and a lookalike of a glob character such as `∗` never becomes a
+wildcard.
+
+A tool with a genuinely non-ASCII name, such as `查询_user` or `café_lookup`,
+stays exposed when no deny entry matches it. Any deny list still drops a tool
+whose name has a character that cannot be read at all: a control, unassigned or
+private-use code point. Each tool dropped for that reason is logged at
+`WARNING` on the `donkey_kit.tools.session` logger whenever `filter()` or a
+listing applies the deny list. The warning names the server and the tool,
+escaped to code points (`'dele\ue000te'`), and never includes the description.
+To keep such a tool, check its name, then narrow with `allow=` or `predicate=`
+instead of `deny=`. An allow entry stays exact, so `allow=["get_user"]` never
+admits `Get_user`.
 
 `filter(servers=[...])` narrows the servers instead, by asset ID or
 coordinates, exact or glob. It applies before any tool is listed, so a server
