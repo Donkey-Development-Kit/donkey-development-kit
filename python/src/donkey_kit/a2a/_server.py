@@ -23,9 +23,10 @@ from collections.abc import AsyncIterator, Awaitable, Callable, MutableMapping
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, Protocol
 
-from ..core.endpoints import is_loopback_host
+from ..core.endpoints import host_of, is_loopback_host
 from ..core.errors import ConfigWarning, DonkeyError, PolicyViolation
 from ..core.inbound import InboundRun, inbound_task
+from ..core.listener import guard_listener
 from ..core.refusals import TypedRefusals
 from ..core.toolspec import AgentSpec, agent_spec
 from .limits import BodyLimit
@@ -214,6 +215,12 @@ def build_app(
 
     A request body over 4 MiB (:data:`~donkey_kit.a2a.limits.MAX_BODY_BYTES`)
     is answered with a ``413`` before the ``a2a-sdk`` reads it.
+
+    The app refuses what a web page could send it. On a loopback listener a
+    request whose ``Host`` is not loopback, ``host.docker.internal`` or the host
+    of ``url`` gets a ``400`` (DNS rebinding), and a ``POST`` with an ``Origin``
+    that is not one of those gets a ``403``. On any interface a ``POST`` that is
+    not ``Content-Type: application/json`` gets a ``415``.
 
     The app authenticates no caller: the gateway in front of it does. Tasks are
     scoped to the verified caller the ASGI scope carries (``scope["user"]``, set
@@ -417,9 +424,19 @@ def build_app(
         yield
         await handler_.aclose()
 
-    # The a2a-sdk dispatcher reads the whole body (`await request.json()`), so
-    # the cap answers an oversized one with a 413 before the SDK sees it (#1984).
-    app: _ASGIApp = Starlette(routes=routes, lifespan=lifespan, middleware=[Middleware(BodyLimit)])
+    # Refuse a rebinding Host, a cross-origin POST and a non-JSON POST before
+    # the a2a-sdk parses the request (core/listener.py). The a2a-sdk dispatcher
+    # reads the whole body (`await request.json()`), so the cap answers an
+    # oversized one with a 413 before the SDK sees it (#1984). Both are
+    # Starlette middleware, outermost first, so the app stays a Starlette app
+    # (``app.router`` and its lifespan).
+    url_host = host_of(url)
+    guard = Middleware(
+        guard_listener, allowed_hosts=(url_host,) if url_host else (), json_post=True
+    )
+    app: _ASGIApp = Starlette(
+        routes=routes, lifespan=lifespan, middleware=[guard, Middleware(BodyLimit)]
+    )
     return app
 
 

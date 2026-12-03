@@ -130,6 +130,12 @@ donkey mock --port 9000 --host 0.0.0.0
   network. It is a fixture replay that enforces no policy and ignores
   credentials, so only expose it on a network you trust.
 
+Over loopback, the simulator answers a request whose `Host` is not a loopback
+name or `host.docker.internal` with a `400`, and a `POST` from another `Origin`
+with a `403`, so a web page cannot read its fixtures or advance a scenario
+counter through your browser. See
+[Local listeners refuse browser requests](https://docs.donkey-kit.dev/security.md#local-listeners-refuse-browser-requests).
+
 Point your client at the same address: set
 `DONKEY_LLM_PROXY_URL=http://127.0.0.1:<port>` (for the example above,
 `http://127.0.0.1:9000`). The SDK accepts plain `http://` for loopback hosts

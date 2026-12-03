@@ -707,6 +707,8 @@ type = "layers"
 # scaffold write, #1747), and _config_values (config's value parsers, #1872);
 # capability_overrides (the llm_capabilities table, #1872) sits beside cost, under config,
 # and so does residency (the residency assertion validated() runs, #239).
+# listener (the local listeners' Host/Origin/content-type guard) sits beside
+# config: it reads endpoints only, and a2a and simulator import it.
 # logship (the opt-in OTLP log records, #1945) sits under transport and approvals,
 # which emit through it, and over telemetry and spanflush, which it reads.
 # bodies (the capped read of an upstream's response body, #1983) imports
@@ -719,7 +721,7 @@ layers = [
     "logship",
     "budget | cache | cachecontrol | identity | telemetry | toolspec",
     "auth | correlation | spanflush",
-    "config | runspan",
+    "config | runspan | listener",
     "capability_overrides | classifier | cost | endpoints | header_names | reactions | refusals | residency",
     "tool_access",
     "_policy_spec",

@@ -254,7 +254,9 @@ async def test_dev_answers_a_body_one_byte_over_the_cap_with_a_413(
     transport = httpx.ASGITransport(app=project["app"])
     async with httpx.AsyncClient(transport=transport, base_url="http://agent") as c:
         response = await c.post(
-            "/", content=b"x" * (MAX_BODY_BYTES + 1), headers={"A2A-Version": "1.0"}
+            "/",
+            content=b"x" * (MAX_BODY_BYTES + 1),
+            headers={"A2A-Version": "1.0", "content-type": "application/json"},
         )
     assert response.status_code == 413
     assert response.headers["x-donkey-simulator"] == "true"

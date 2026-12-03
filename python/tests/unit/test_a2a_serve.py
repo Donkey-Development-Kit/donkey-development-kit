@@ -533,7 +533,11 @@ async def test_a_declared_body_over_the_cap_is_a_413_before_the_sdk(
         app.router.lifespan_context(app),
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c,
     ):
-        response = await c.post("/", content=b"x" * 65, headers={"A2A-Version": "1.0"})
+        response = await c.post(
+            "/",
+            content=b"x" * 65,
+            headers={"A2A-Version": "1.0", "content-type": "application/json"},
+        )
         card = await c.get(_CARD)
     assert response.status_code == 413
     assert response.headers["connection"] == "close"
@@ -591,7 +595,7 @@ async def test_a_streamed_body_stops_being_read_at_the_cap(
         "raw_path": b"/",
         "query_string": b"",
         "root_path": "",
-        "headers": [(b"host", b"agent")],
+        "headers": [(b"host", b"agent"), (b"content-type", b"application/json")],
         "client": ("127.0.0.1", 1),
         "server": ("agent", 80),
         "app": app,
@@ -626,6 +630,8 @@ async def test_serve_answers_a_body_one_byte_over_the_real_cap_with_a_413() -> N
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c,
     ):
         response = await c.post(
-            "/", content=b"x" * (MAX_BODY_BYTES + 1), headers={"A2A-Version": "1.0"}
+            "/",
+            content=b"x" * (MAX_BODY_BYTES + 1),
+            headers={"A2A-Version": "1.0", "content-type": "application/json"},
         )
     assert response.status_code == 413

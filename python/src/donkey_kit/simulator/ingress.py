@@ -34,12 +34,13 @@ and never imports the ``a2a-sdk``; the ``donkey dev`` command composes the two.
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, MutableMapping
+from collections.abc import Awaitable, Callable, Iterable, MutableMapping
 from typing import Any
 
 from ..a2a import limits
 from ..a2a.limits import read_body, replay_body, send_too_large
 from ..a2a.protocol import matches_protocol_version
+from ..core.listener import guard_listener
 from .app import SIMULATOR_HEADER, ASGIApp, _HonestyStamp
 from .fixtures import Fixture, load, replay_headers
 from .scenarios import (
@@ -236,6 +237,7 @@ def build_ingress(
     scenarios: tuple[FaultScenario, ...] = (),
     *,
     protocol_version: str = "1.0",
+    allowed_hosts: Iterable[str] = (),
 ) -> ASGIApp:
     """Wrap an A2A agent's ASGI app (:func:`donkey_kit.a2a.build_app`) in the
     simulated ingress.
@@ -251,9 +253,22 @@ def build_ingress(
     headers retain the existing replay behavior; passing calls are validated
     by the official SDK.
 
+    Like the agent it fronts, the ingress refuses a request a web page could
+    send (``core/listener.py``): over loopback, a ``Host`` that is not loopback,
+    ``host.docker.internal`` or one of ``allowed_hosts`` gets a ``400`` and a
+    cross-origin ``POST`` a ``403``; a ``POST`` that is not
+    ``Content-Type: application/json`` gets a ``415``. No scenario rule
+    advances for a refused request.
+
     Raises:
         ScenarioError: A rule has no meaning on an inbound call (``budget``),
             no matching captured refusal, or an unsupported protocol version.
     """
     check_scenarios(scenarios, protocol_version=protocol_version)
-    return _HonestyStamp(_Ingress(agent, scenarios, protocol_version))
+    return _HonestyStamp(
+        guard_listener(
+            _Ingress(agent, scenarios, protocol_version),
+            allowed_hosts=allowed_hosts,
+            json_post=True,
+        )
+    )
