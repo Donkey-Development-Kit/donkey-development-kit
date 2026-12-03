@@ -985,13 +985,19 @@ def _user_config_file() -> Path | None:
 
 def _require_inside(path: Path, cwd: Path) -> None:
     """Refuse a working-directory config file whose real location is elsewhere:
-    its keys would be labelled as the working directory's."""
+    its keys would be labelled as the working directory's. So is a hard link:
+    its other name could be the user file."""
     target = path.resolve()
     if not target.is_relative_to(cwd.resolve()):
         raise ConfigError(
             f"{path} links to {target}, outside the working directory. Replace the "
             "link with a regular file in the working directory, or set those "
             "values in the environment."
+        )
+    if (links := target.stat().st_nlink) > 1:
+        raise ConfigError(
+            f"{path} has {links} hard links, so it may also live outside the working "
+            "directory. Copy it to a file of its own, or set those values in the environment."
         )
 
 
