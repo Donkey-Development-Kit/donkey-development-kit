@@ -287,7 +287,21 @@ def test_donkey_serve_delegates_with_its_governance_settings(
         "version": "0.0.0",
         "telemetry": False,
         "correlation_header": "X-Run-Id",
+        "trust_inbound_correlation": False,
     }
+
+
+def test_donkey_serve_forwards_trust_inbound_correlation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1988: the setting reaches ``serve()``; it is off unless configured."""
+    import donkey_kit.a2a
+    from donkey_kit.core.config import DonkeyConfig
+
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(donkey_kit.a2a, "serve", lambda h, **kw: calls.append(kw))
+    Donkey(DonkeyConfig(telemetry=False, trust_inbound_correlation=True)).serve(_echo())
+    assert calls[0]["trust_inbound_correlation"] is True
 
 
 def test_importing_donkey_kit_does_not_load_the_a2a_sdk() -> None:
@@ -362,3 +376,119 @@ async def test_legacy_server_rejects_wrong_or_malformed_header_before_handler(he
 def test_build_app_rejects_unknown_protocol_before_loading_handler() -> None:
     with pytest.raises(ValueError, match="unsupported A2A protocol version"):
         build_app(lambda: None, protocol_version="2.0")
+
+
+async def test_a_declared_body_over_the_cap_is_a_413_before_the_sdk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1984: the a2a-sdk reads a whole body with ``request.json()``, so the cap
+    answers first and the handler never runs."""
+    from donkey_kit.a2a import limits
+
+    @Donkey.agent(name="must-not-run")
+    async def agent(task: A2ATask) -> str:
+        """Fails if an oversized body reaches the handler."""
+        pytest.fail("an oversized body reached the handler")
+
+    monkeypatch.setattr(limits, "MAX_BODY_BYTES", 64)
+    app: Any = build_app(agent)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c,
+    ):
+        response = await c.post("/", content=b"x" * 65, headers={"A2A-Version": "1.0"})
+        card = await c.get(_CARD)
+    assert response.status_code == 413
+    assert response.headers["connection"] == "close"
+    assert response.content == b"request body over the donkey.serve() limit of 64 bytes\n"
+    assert card.status_code == 200  # a GET with no body is untouched
+
+
+async def test_a_body_at_the_cap_reaches_the_handler(monkeypatch: pytest.MonkeyPatch) -> None:
+    from donkey_kit.a2a import limits
+
+    body = httpx.Request("POST", "http://agent/", json=_send("hi")).content
+    monkeypatch.setattr(limits, "MAX_BODY_BYTES", len(body))
+    app: Any = build_app(_echo())
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c,
+    ):
+        response = await c.post(
+            "/",
+            content=body,
+            headers={"A2A-Version": "1.0", "content-type": "application/json"},
+        )
+    assert response.status_code == 200, response.text
+    assert response.json()["result"]["task"]["artifacts"][0]["parts"] == [{"text": "echo: hi"}]
+
+
+async def test_a_streamed_body_stops_being_read_at_the_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No ``content-length``: the cap counts the chunks and stops reading at it."""
+    from donkey_kit.a2a import limits
+
+    monkeypatch.setattr(limits, "MAX_BODY_BYTES", 10)
+    chunks = [b"x" * 6, b"x" * 6, b"never read"]
+    read = 0
+
+    async def receive() -> dict[str, Any]:
+        nonlocal read
+        read += 1
+        return {"type": "http.request", "body": chunks[read - 1], "more_body": True}
+
+    sent: list[dict[str, Any]] = []
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    app: Any = build_app(_echo())
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/",
+        "raw_path": b"/",
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"host", b"agent")],
+        "client": ("127.0.0.1", 1),
+        "server": ("agent", 80),
+        "app": app,
+    }
+    async with app.router.lifespan_context(app):
+        await app(scope, receive, send)
+    assert read == 2
+    assert sent[0]["status"] == 413
+
+
+def test_serve_runs_the_capped_app(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``serve()`` hands uvicorn the same capped app ``build_app`` returns."""
+    import uvicorn
+
+    from donkey_kit.a2a.limits import BodyLimit
+
+    ran: list[Any] = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **_: ran.append(app))
+    serve(_echo())
+    (app,) = ran
+    assert any(m.cls is BodyLimit for m in app.user_middleware)
+
+
+async def test_serve_answers_a_body_one_byte_over_the_real_cap_with_a_413() -> None:
+    """The acceptance case at the shipped 4 MiB cap, not a monkeypatched one."""
+    from donkey_kit.a2a.limits import MAX_BODY_BYTES
+
+    assert MAX_BODY_BYTES == 4 * 1024 * 1024
+    app: Any = build_app(_echo())
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c,
+    ):
+        response = await c.post(
+            "/", content=b"x" * (MAX_BODY_BYTES + 1), headers={"A2A-Version": "1.0"}
+        )
+    assert response.status_code == 413

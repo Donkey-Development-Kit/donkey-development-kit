@@ -63,6 +63,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 import typer
 
@@ -312,7 +313,8 @@ def _probe_checks(result: ProbeResult) -> list[DoctorCheck]:
     model = DoctorCheck("model", Level.OK, "accepted by the proxy")
 
     if isinstance(err, GatewayUnavailable):
-        where = err.base_url or "the configured URL"
+        # Origin only: ``base_url`` may be set by code outside the transport.
+        where = _origin(err.base_url) or "the configured URL"
         gateway = DoctorCheck("gateway", Level.FAIL, f"unreachable — {where}", err.remediation)
         not_checked = "not checked — gateway unreachable"
         return [
@@ -479,7 +481,12 @@ def _live_probe(cfg: DonkeyConfig, model: str) -> ProbeResult:
     ``openai.APIStatusError``. :func:`_bridge` unwraps or classifies both."""
     from ..donkey import Donkey
 
-    donkey = Donkey(cfg)
+    try:
+        donkey = Donkey(cfg)
+    except (ValueError, UnicodeError):
+        # A host the HTTP stack cannot encode (``idna.IDNAError`` is a
+        # ``UnicodeError``) fails client construction, before any request.
+        return ProbeResult(_unusable_host(cfg), None)
     try:
         client = donkey.openai(sync=True)
         error = _attempt(
@@ -519,7 +526,7 @@ def _bridge(exc: Exception, cfg: DonkeyConfig) -> DonkeyError:
     OpenAI SDK as ``APIConnectionError`` with the typed error on ``__cause__``
     (#813), so the cause chain is checked first. Otherwise: an HTTP error via
     :func:`classify`, a transport error into :class:`GatewayUnavailable`."""
-    from ..core.errors import classify, gateway_unavailable
+    from ..core.errors import classify
 
     cause = exc.__cause__
     while cause is not None:
@@ -530,7 +537,42 @@ def _bridge(exc: Exception, cfg: DonkeyConfig) -> DonkeyError:
     response = getattr(exc, "response", None)
     if response is not None:
         return classify(response)
-    return gateway_unavailable(base_url=cfg.llm_proxy_url, cause=exc)
+    # Origin only, never ``str(exc)`` or the configured URL: either can carry
+    # userinfo or a query secret (the GHSA-38r7 class). The normal transport path
+    # also reports the origin alone (``core/transport/failures.py``).
+    origin = _origin(cfg.llm_proxy_url)
+    where = f" at {origin}" if origin else ""
+    return GatewayUnavailable(
+        f"The gateway could not be reached{where}.", base_url=origin, cause=exc
+    )
+
+
+def _origin(url: str | None) -> str | None:
+    """``scheme://host[:port]`` of ``url``: no userinfo, path or query, so it is
+    safe to print. ``None`` when the URL has no usable host."""
+    if not url:
+        return None
+    try:
+        parts = urlsplit(url)
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        return None
+    if not host:
+        return None
+    shown = f"[{host}]" if ":" in host else host
+    if port is not None:
+        shown = f"{shown}:{port}"
+    return f"{parts.scheme}://{shown}" if parts.scheme else shown
+
+
+def _unusable_host(cfg: DonkeyConfig) -> GatewayUnavailable:
+    """The probe could not even build a client: report only the host problem."""
+    host = host_of(cfg.llm_proxy_url or "")
+    shown = f" {host!r}" if host else ""
+    return GatewayUnavailable(
+        f"The configured gateway host{shown} is not a valid host name.",
+        base_url=_origin(cfg.llm_proxy_url),
+    )
 
 
 def run_diagnostics(

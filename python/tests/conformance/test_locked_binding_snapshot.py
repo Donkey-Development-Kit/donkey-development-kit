@@ -10,6 +10,7 @@ import pytest
 from test_tool_binding import BINDINGS, _require
 
 from donkey_kit._testing import mcp_factory_scope
+from donkey_kit.core.errors import ConfigError
 from donkey_kit.registry.criteria import GovernanceReport
 from donkey_kit.registry.models import AssetRef, McpServerHandle
 from donkey_kit.simulator.mcp import mcp_baseline
@@ -85,3 +86,25 @@ async def test_real_locked_binding_converts_snapshot_and_calls(binding: str) -> 
     assert "tools/call" in methods
     # The MCP SDK may list after a call to validate its result, not to build tools.
     assert "tools/list" not in methods[: methods.index("tools/call")]
+
+
+@pytest.mark.parametrize(
+    "binding", ["adk", "strands", "openai_agents", "agent_framework", "crewai"]
+)
+async def test_real_whole_server_binding_refuses_a_locked_set(binding: str) -> None:
+    """The framework would list the tools again, out of the lock's reach, so the
+    public binding refuses a locked set before it builds anything (#1981, ADR 0033)."""
+    _require(BINDINGS[binding])
+    handle = McpServerHandle(
+        ref=AssetRef("example", "inventory", "1.0.0"),
+        endpoint_url="https://gateway.example.test/mcp/",
+        governance=GovernanceReport(governed=True, checks=[]),
+        tool_descriptors=({"name": "lookup", "inputSchema": {"type": "object"}},),
+    )
+    tools = ToolSet([handle], _auth=ClientIdAuth("id", "secret"), _lock=build_lock([handle]))
+    with pytest.raises(ConfigError, match="cannot bind a locked ToolSet"):
+        if binding == "crewai":
+            async with tools.crewai():
+                pass
+        else:
+            await getattr(tools, binding)()

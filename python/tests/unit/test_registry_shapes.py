@@ -24,6 +24,7 @@ from donkey_kit.core.transport import DonkeyAsyncClient
 from donkey_kit.experimental import AssetRef, AssetType, Publication, PublicationAssetType
 from donkey_kit.registry.exchange import ExchangeRegistry
 from donkey_kit.registry.models import McpServerHandle
+from donkey_kit.registry.publication import publish_if_changed
 from donkey_kit.tools.filter import ToolDescriptor, resolve_collisions
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "a2d"
@@ -45,13 +46,18 @@ _PUBLICATION = Publication(
     description="An asset whose publication surfaces remain verification-blocked.",
 )
 
-_BLOCKED_SURFACES: tuple[tuple[str, Callable[[], object]], ...] = (
-    ("publication.preview", lambda: _PUBLICATION.preview(object())),
-    ("publication.export", _PUBLICATION.export),
-)
-
-
 _DECLINED_SURFACES: tuple[tuple[str, Callable[[], object], str], ...] = (
+    (
+        "publication.preview",
+        lambda: _PUBLICATION.preview(object()),
+        "check_description_quality",
+    ),
+    ("publication.export", _PUBLICATION.export, "donkey publish"),
+    (
+        "publish_if_changed",
+        lambda: publish_if_changed(_PUBLICATION, object()),
+        "donkey publish --if-changed",
+    ),
     (
         "registry.search(governed=)",
         lambda: _REGISTRY.search(governed=True),
@@ -88,27 +94,6 @@ def _endpoint_for(environments: list[dict], asset_id: str, env_type: str) -> str
         ):
             return env["base_url"]
     raise LookupError(f"no mcp_server env for {asset_id} / {env_type}")
-
-
-@pytest.mark.parametrize(
-    ("surface", "invoke"),
-    _BLOCKED_SURFACES,
-    ids=[surface for surface, _ in _BLOCKED_SURFACES],
-)
-async def test_unverified_registry_and_tool_surfaces_remain_blocked(
-    surface: str, invoke: Callable[[], object]
-) -> None:
-    """Protect verification guards from guessed implementations (§0.3).
-
-    The Publication methods currently raise before inspecting their placeholder
-    ``donkey`` arguments; unlike the registry cases, those rows assert only the
-    guard. When a surface is verified, remove its row here in the same change
-    that records the VERIFIED date and source in ``docs/verified-apis.md``.
-    """
-    with pytest.raises(NotImplementedError, match=r"^blocked on verification:"):
-        result = invoke()
-        if inspect.isawaitable(result):
-            await result
 
 
 def test_mcp_server_spec_maps_to_handle() -> None:
@@ -164,14 +149,15 @@ def test_a2d_uuid_identity_is_not_a_maven_ref() -> None:
     _DECLINED_SURFACES,
     ids=[surface for surface, _, _ in _DECLINED_SURFACES],
 )
-async def test_governed_registry_surfaces_are_declined_in_favour_of_tools(
+async def test_declined_surfaces_are_not_blocked_on_verification(
     surface: str, invoke: Callable[[], object], alternative: str
 ) -> None:
-    """The governed-state join and index stay unbuilt by decision (#1961).
+    """The governed-state join and index (#1961), and the Publication preview, export and
+    CI publish (#1963), stay unbuilt by decision.
 
-    Their reads are VERIFIED (docs/verified-apis.md §7, #54), so the error must
-    not say "blocked on verification"; it names the supported alternative. To
-    build one, remove its row here and the matching known-gaps row in
+    Their platform reads are VERIFIED where a read is needed (docs/verified-apis.md §7,
+    §10), so the error must not say "blocked on verification"; it names the supported
+    alternative. To build one, remove its row here and the matching known-gaps row in
     ``website/content/reference/unsupported-boundary.mdx`` in the same change.
     """
     with pytest.raises(NotImplementedError, match=r"^not built, by decision: ") as excinfo:

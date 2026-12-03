@@ -1,7 +1,7 @@
 # Live MCP policy captures (#1384, partial)
 
 Captured 2026-11-02 in the DDK organization, Sandbox environment,
-on API instance `21261437`
+on API instance `90446919`
 (`ddk-langgraph-mcp`, `shared-omni-gateway`, Omni Gateway `1.14.4`).
 The upstream is the deployed framework-built server, not a local simulator.
 All policy assets are from MuleSoft group `68ef9520-24e9-4cf2-b2f5-620025690913`.
@@ -99,7 +99,7 @@ four tools and `calculate("6*7")` returned HTTP 200 SSE text `42`.
 
 **Elicitation decline rewrite:** captured 2026-11-30, see
 [Elicitation Decline Rewrite](#elicitation-decline-rewrite-2026-11-30-1384).
-The JSON-response attempt on Mule-hosted instance `21263396` hit HTTP 401
+The JSON-response attempt on Mule-hosted instance `90646541` hit HTTP 401
 `Authentication Attempt Failed` with the available consumer credentials; those
 responses are not fixtures or verification evidence. Its temporary PII policies
 were removed and its original policy IDs restored and redeployed. Issue #1384
@@ -117,9 +117,9 @@ not temporary attachments, so there was no chain to restore.
 
 | Instance | Id | Policy `mcp-tool-response-sanitization` `1.2.1` configuration |
 | --- | --- | --- |
-| `ddk-langgraph-mcp-global` (control) | `21281858` | none (Global Access blocking `current_time`; it leaves other tools untouched) |
-| `ddk-langgraph-mcp-sanitize-nulls` | `21281859` | `{"min_response_bytes":0,"remove_nulls":true}` (base64 stripping is the default) |
-| `ddk-langgraph-mcp-sanitize-toon` | `21281860` | `{"min_response_bytes":0,"enable_toon_encoding":true}` |
+| `ddk-langgraph-mcp-global` (control) | `90580028` | none (Global Access blocking `current_time`; it leaves other tools untouched) |
+| `ddk-langgraph-mcp-sanitize-nulls` | `90215425` | `{"min_response_bytes":0,"remove_nulls":true}` (base64 stripping is the default) |
+| `ddk-langgraph-mcp-sanitize-toon` | `90390213` | `{"min_response_bytes":0,"enable_toon_encoding":true}` |
 
 Requests were `tools/call` with an unauthenticated MCP session (the gateway
 injects the API key), `initialize` protocol `2025-06-18`. The upstream JSON
@@ -154,8 +154,8 @@ there so the 1.6 KB synthetic result crosses it (the default is 8000).
 
 | Instance | Id | `llmProxyUrl` |
 | --- | --- | --- |
-| `ddk-langgraph-mcp-sanitize-trim` | `21282559` | `.../ddk-openai-model-routing/chat/completions` |
-| `ddk-langgraph-mcp-sanitize-trim-down` | `21282560` | `https://ddk-trim-unreachable.invalid/v1/chat/completions` |
+| `ddk-langgraph-mcp-sanitize-trim` | `90245241` | `.../ddk-openai-model-routing/chat/completions` |
+| `ddk-langgraph-mcp-sanitize-trim-down` | `90584043` | `https://ddk-trim-unreachable.invalid/v1/chat/completions` |
 
 `expected_info` was sent as a sibling of the tool's own arguments inside
 `tools/call` `params.arguments` (the `capture_records` tool ignores it). All calls
@@ -184,7 +184,7 @@ request, then the tool result), and the client's reply POST (HTTP 202).
 Only `content-type` and `server` headers are kept.
 
 Setup: `mcp-pii-detector` definition `1.0.1` attached to `ddk-langgraph-mcp`
-(`21261437`, Omni Gateway `1.15.0`) as `{"entities":["Email"],"action":"Reject"}`,
+(`90446919`, Omni Gateway `1.15.0`) as `{"entities":["Email"],"action":"Reject"}`,
 that instance redeployed alone, 30 s wait, protocol `2025-06-18`. The upstream
 tool `lookup_proxy` asks for a human approval through `elicitation/create` before
 it runs. The policy's implementation version was not read from the gateway.

@@ -324,7 +324,9 @@ def test_default_header_snapshots_carry_no_cost_tags() -> None:
 
 async def test_opted_in_config_sends_config_and_run_scope_cost_headers() -> None:
     seen: dict[str, str] = {}
-    cfg = DonkeyConfig(cost=CostTags(team="support"), send_cost_headers=True)
+    cfg = DonkeyConfig(
+        llm_proxy_url="https://proxy/", cost=CostTags(team="support"), send_cost_headers=True
+    )
     async with DonkeyAsyncClient(
         cfg, None, transport=httpx.MockTransport(_recording_handler(seen))
     ) as client:

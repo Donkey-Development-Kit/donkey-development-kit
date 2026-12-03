@@ -1,4 +1,4 @@
-# ADR 0033: A native approval id binds one requester; a conflicting pause is refused
+# ADR 0038: A native approval id binds one requester; a conflicting pause is refused
 
 - **Status:** Accepted
 - **Date:** 2026-12-03

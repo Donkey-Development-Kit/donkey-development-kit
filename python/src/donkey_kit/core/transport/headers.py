@@ -258,25 +258,28 @@ def a2a_scope(request: httpx.Request) -> _A2AScope | None:
     return scope
 
 
+def _strip_governance_headers(cfg: DonkeyConfig, request: httpx.Request) -> None:
+    """Remove the attribution, cache and cost headers (custom dimensions too) from
+    an A2A request or one to an unchecked origin, such as a redirect hop (#1994)."""
+    names = {
+        _wire.ATTRIBUTION_APP_HEADER_PLACEHOLDER,
+        _wire.ATTRIBUTION_BUSINESS_GROUP_HEADER_PLACEHOLDER,
+        _wire.CACHE_SKIP_HEADER,
+        _wire.CACHE_NO_STORE_HEADER,
+        _wire.CACHE_TTL_HEADER,
+        _wire.CACHE_THRESHOLD_HEADER,
+        _wire.CACHE_PRINCIPAL_ID_HEADER,
+    }
+    names |= {n for _f, a, d in _COST_HEADER_SOURCES for n in (d, getattr(cfg, a) or d)}
+    strip_credential_headers(request, frozenset(name.lower() for name in names))
+    prefix = _wire.COST_DIMENSION_HEADER_PREFIX.lower()
+    for name in [n for n in request.headers if n.lower().startswith(prefix)]:
+        del request.headers[name]
+
+
 def _strip_a2a_headers(cfg: DonkeyConfig, request: httpx.Request) -> None:
-    names = (
-        credential_headers(cfg)
-        | {
-            _wire.ATTRIBUTION_APP_HEADER_PLACEHOLDER.lower(),
-            _wire.ATTRIBUTION_BUSINESS_GROUP_HEADER_PLACEHOLDER.lower(),
-            _wire.CACHE_SKIP_HEADER,
-            _wire.CACHE_NO_STORE_HEADER,
-            _wire.CACHE_TTL_HEADER,
-            _wire.CACHE_THRESHOLD_HEADER,
-            _wire.CACHE_PRINCIPAL_ID_HEADER,
-        }
-        | {
-            str(getattr(cfg, attr) or default).lower()
-            for _field, attr, default in _COST_HEADER_SOURCES
-        }
-        | {default.lower() for _field, _attr, default in _COST_HEADER_SOURCES}
-    )
-    strip_credential_headers(request, frozenset(names))
+    strip_credential_headers(request, credential_headers(cfg))
+    _strip_governance_headers(cfg, request)
 
 
 class _CheckedEndpoints:
@@ -348,16 +351,14 @@ def _apply_base_headers(
     correlation_id: str,
     *,
     correlation_header: str,
-    control_plane: bool,
+    ids_only: bool,
 ) -> None:
     """The run correlation ID + attribution — everything both transports inject
     on EVERY send without needing to await anything. The correlation ID is
     passed in, resolved by :func:`_request_correlation_id`: the bound run's ID,
     or one pinned per logical request, so re-setting it on each retry is
-    idempotent (#803). The header NAME is resolved
-    once by the client. The per-call ID is deliberately NOT set here — being
-    random, it must be pinned once before the retry loop
-    (:func:`_apply_call_id_header`), never re-rolled per send.
+    idempotent (#803). The header NAME is resolved once by the client. The
+    per-call ID is pinned once before the retry loop (:func:`_apply_call_id_header`).
 
     With ``cfg.send_cost_headers`` enabled, ``attribution_headers`` already
     carries the CONFIG-LEVEL cost tags and any ``donkey.run(...)`` per-run
@@ -368,16 +369,15 @@ def _apply_base_headers(
     A per-request business group (#310) is applied the same way, over the
     configured one.
 
-    On a ``control_plane`` client only the correlation ID is set: the
-    attribution, cost-tag and ``x-cache-*`` headers are meant for the LLM proxy
-    (docs/verified-apis.md §3) and no Anypoint platform API reads them
-    (docs/verified-apis.md §12.2), so they are not sent there (#833)."""
+    With ``ids_only`` only the correlation ID is set: the other headers are for
+    the LLM proxy (docs/verified-apis.md §3), not the control plane (§12.2, #833)
+    or an unchecked origin (#1994)."""
     request.headers[correlation_header] = correlation_id
     # Stamp the resolved name so read-back (_refusal_body.sent_ids) honours a
     # header-name override without core/errors importing DonkeyConfig (#363).
     # Idempotent across retries — same name each send.
     request.extensions["donkey_correlation_header"] = correlation_header
-    if control_plane or a2a_scope(request) is not None:
+    if ids_only or a2a_scope(request) is not None:
         return
     for name, value in attribution_headers(cfg).items():
         request.headers[name] = value

@@ -84,6 +84,7 @@ from .filter import (
     check_patterns,
     descriptor_tokens,
     resolve_collisions,
+    script_dropped,
 )
 from .lockfile import Lockfile, ToolLockDrift, compare_lock, server_key
 from .mcp import client_factory, list_tools, open_session, open_transport
@@ -273,8 +274,12 @@ class ToolSet:
 
         ``allow`` and ``deny`` take exact names or glob patterns (``get_*``),
         matched against the bare tool name and the server-qualified one
-        (``hr__get_employee``, ``hr__*``); deny wins. Calls chain and only
-        narrow: ``tools.filter(allow=["get_*"]).filter(deny=["get_ssn"])``
+        (``hr__get_employee``, ``hr__*``); deny wins. A deny entry ignores case
+        and Unicode compatibility forms, and any deny list drops a tool whose
+        name keeps a non-ASCII character, such as a lookalike from another
+        script, with a warning naming it; an allow entry stays exact (#1985).
+        Calls chain and only narrow:
+        ``tools.filter(allow=["get_*"]).filter(deny=["get_ssn"])``
         exposes the ``get_`` tools except ``get_ssn``, and no call can bring
         back a tool an earlier one removed (#222).
 
@@ -308,7 +313,9 @@ class ToolSet:
         )
         kept = self._servers if servers is None else _select(self._servers, servers)
         if all(s.tool_descriptors is not None for s in kept):
-            check_patterns(new, [d for _, d in _index(kept, None)])
+            every = [d for _, d in _index(kept, None)]
+            check_patterns(new, every)
+            _warn_script_dropped(new, every)
         names = {s.ref.asset_id for s in kept}
         unpinned = tuple(e for e in self._unpinned if e.server in names)
         return self._with(_servers=kept, _filters=(*self._filters, new), _unpinned=unpinned)
@@ -540,8 +547,9 @@ class ToolSet:
         The lock is checked here, when the set lists its tools, which is bind
         time for every binding. Per-tool bindings convert this validated snapshot,
         not a second listing. A whole-server binding (ADK, Strands, CrewAI,
-        Agent Framework, OpenAI Agents) then binds the framework's own later
-        listing, narrowed by tool name, so that listing is not re-checked.
+        Agent Framework, OpenAI Agents) would bind the framework's own later
+        listing, which the lock cannot check, so it refuses a locked set with
+        ``ConfigError`` (#1981, ADR 0033).
         """
         self._require_governed()
         missing = [i for i, s in enumerate(self._servers) if s.tool_descriptors is None]
@@ -566,6 +574,8 @@ class ToolSet:
         every = [d for _, d in _index(servers, None)]
         for each in self._filters:
             check_patterns(each, every)
+            if missing:
+                _warn_script_dropped(each, every)
         check_rules(self._approvals, every)
         if missing or unpinned is not self._unpinned:
             return self._with(_servers=servers, _unpinned=unpinned)
@@ -685,7 +695,9 @@ class ToolSet:
         ``per_tool`` is false for a framework that binds a whole server as one
         object (ADK, Strands, OpenAI Agents, Agent Framework, CrewAI). Those take an
         allow-list of tool names but cannot rename one tool or gate it, so a
-        collision rename or a ``require_approval()`` refuses the bind there.
+        collision rename or a ``require_approval()`` refuses the bind there. They
+        also list the tools again themselves, a listing the SDK never sees, so a
+        locked set refuses them too, before anything is sent (#1981, ADR 0033).
 
         Each tool records who it is bound for, read with the headers' user
         token, so a per-tool call under another user is refused (#1418).
@@ -698,6 +710,17 @@ class ToolSet:
             raise ConfigError(
                 "Offline MCP transport injection supports only LangGraph, "
                 "LlamaIndex, Anthropic, Agent Framework, OpenAI Agents SDK and Strands bindings."
+            )
+        if self._lock is not None and not per_tool:
+            raise ConfigError(
+                f"{binding} cannot bind a locked ToolSet: it binds each MCP server as one "
+                "object and lists the tools again itself, and that listing is not checked "
+                "against donkey.lock, so a changed description or schema would reach the model.",
+                remediation=(
+                    "Bind with langgraph(), llamaindex() or anthropic(), which build their "
+                    "tools from the descriptors the lock checked, or discover without "
+                    "locked=True to bind this framework unlocked."
+                ),
             )
         described = await self.describe()
         servers = described.servers
@@ -962,7 +985,8 @@ class ToolSet:
 
         Raises:
             UngovernedMcpServer: A server in the set is not governed (ADR 0017).
-            ConfigError: Two servers expose a tool under one name.
+            ConfigError: Two servers expose a tool under one name, or the set
+                came from ``discover(locked=True)`` (ADR 0033).
             ImportError: ``google-adk`` is not installed.
         """
         self._require_governed()
@@ -992,7 +1016,8 @@ class ToolSet:
 
         Raises:
             UngovernedMcpServer: A server in the set is not governed (ADR 0017).
-            ConfigError: Two servers expose a tool under one name.
+            ConfigError: Two servers expose a tool under one name, or the set
+                came from ``discover(locked=True)`` (ADR 0033).
             ImportError: ``strands-agents`` is not installed.
         """
         self._require_governed()
@@ -1027,7 +1052,8 @@ class ToolSet:
 
         Raises:
             UngovernedMcpServer: A server in the set is not governed (ADR 0017).
-            ConfigError: Two servers expose a tool under one name.
+            ConfigError: Two servers expose a tool under one name, or the set
+                came from ``discover(locked=True)`` (ADR 0033).
             ImportError: ``openai-agents`` is not installed.
         """
         self._require_governed()
@@ -1065,7 +1091,8 @@ class ToolSet:
 
         Raises:
             UngovernedMcpServer: A server in the set is not governed (ADR 0017).
-            ConfigError: Two servers expose a tool under one name.
+            ConfigError: Two servers expose a tool under one name, or the set
+                came from ``discover(locked=True)`` (ADR 0033).
             ImportError: ``agent-framework`` is not installed.
         """
         self._require_governed()
@@ -1117,7 +1144,8 @@ class ToolSet:
 
         Raises:
             UngovernedMcpServer: A server in the set is not governed (ADR 0017).
-            ConfigError: Two servers expose a tool under one name.
+            ConfigError: Two servers expose a tool under one name, or the set
+                came from ``discover(locked=True)`` (ADR 0033).
             ImportError: ``crewai-tools[mcp]`` is not installed.
         """
         self._require_governed()
@@ -1283,6 +1311,20 @@ def _index(
     kept = [(i, d) for i, d in descs if all(f.accepts(d) for f in filters)]
     _log.debug("ToolSet exposes %d of %d tool descriptors", len(kept), len(descs))
     return kept
+
+
+def _warn_script_dropped(f: ToolFilter, tools: Sequence[ToolDescriptor]) -> None:
+    """Log each tool ``f``'s deny list drops only for a non-ASCII name (#1985).
+    The name is logged ASCII-escaped, so a lookalike character shows as its
+    code point; the description is never logged."""
+    for tool in script_dropped(f, tools):
+        _log.warning(
+            "filter(deny=...) dropped tool %s from MCP server %s: its name has a "
+            "non-ASCII character no deny pattern can be trusted to match. To keep it, "
+            "check the name, then narrow with allow= or predicate= instead of deny=.",
+            ascii(tool.name),
+            tool.server,
+        )
 
 
 async def _all_or_none(calls: Sequence[Awaitable[_T]]) -> list[_T]:

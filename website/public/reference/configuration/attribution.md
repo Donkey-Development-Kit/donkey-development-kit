@@ -47,6 +47,27 @@ proxy of your own in front of the gateway expects a different name:
 | `DONKEY_CORRELATION_HEADER` | `correlation_header` | `X-Correlation-Id` | Request header that carries the per-run correlation ID. |
 | `DONKEY_CALL_ID_HEADER` | `call_id_header` | `X-Donkey-Request-Id` | Request header that carries the per-call ID. |
 
+### Trusting a served agent's caller
+
+New in 0.4.0. An agent you serve with `donkey.serve()` or `donkey dev` doesn't
+adopt the run of whoever calls it. Each inbound task mints a fresh correlation
+ID, records the caller's offered `X-Correlation-Id` on its `donkey.a2a.task`
+span as `donkey.correlation_id.caller`, and links to the caller's
+`traceparent` rather than joining its trace. Any client that can reach the agent
+can send those headers, so adopting them would let it write into another run's
+records.
+
+| Env var | `DonkeyConfig` field | Default | Meaning |
+|---|---|---|---|
+| `DONKEY_TRUST_INBOUND_CORRELATION` | `trust_inbound_correlation` | `false` | Adopt the caller's correlation ID and parent the task span on its `traceparent`. |
+
+Turn it on only when the gateway's agent proxy is the one caller that can reach
+the agent, for example a private network or an agent bound to loopback behind
+`donkey dev`. Then a supervisor's run carries through to its sub-agents' calls.
+See [Serving an agent](https://docs.donkey-kit.dev/registry/serve.md#governed-inbound). The setting doesn't
+govern `donkey.run_from_headers()`, which always trusts the headers you pass it
+(see [Across agent hops](https://docs.donkey-kit.dev/correlation.md#across-agent-hops)).
+
 ### Header names you can't use
 
 `correlation_header`, `call_id_header` and the four `cost_*_header` keys
@@ -245,7 +266,7 @@ request is sent. One error lists every bad field and where each was set:
 |---|---|
 | `timeout_s` | A number greater than `0` |
 | `max_retries`, `registry_cache_ttl_s`, `tool_warn_count`, `tool_warn_tokens` | A whole number, `0` or more |
-| `telemetry`, `telemetry_capture_content`, `telemetry_install_global`, `telemetry_logs`, `send_cost_headers`, `retry_model_calls_on_gateway_errors` | `True` or `False` in code; `1`, `true`, `yes`, `on`, `0`, `false`, `no` or `off` (any case) in the environment or a config file |
+| `telemetry`, `telemetry_capture_content`, `telemetry_install_global`, `telemetry_logs`, `send_cost_headers`, `retry_model_calls_on_gateway_errors`, `trust_inbound_correlation` | `True` or `False` in code; `1`, `true`, `yes`, `on`, `0`, `false`, `no` or `off` (any case) in the environment or a config file |
 | `region` | `us`, `eu`, `ca` or `jp` |
 | `residency` | `us`, `eu`, `ca` or `jp` (any case in the environment or a config file), or unset |
 | `llm_proxy_region` | `us`, `eu`, `ca` or `jp` (any case in the environment or a config file), or unset |

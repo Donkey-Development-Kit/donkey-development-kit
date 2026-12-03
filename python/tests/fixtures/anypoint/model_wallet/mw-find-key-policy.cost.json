@@ -1,5 +1,5 @@
 {
-  "_note": "GET /apimanager/api/v1/organizations/<org>/environments/<env>/apis/21189395/policies, the mw-find-key-policy entry once ddk-verify-704-spend was synced (#704). clientKeys is trimmed to that wallet; the nine other wallets' entries (all tokens budgets, no costLimit) are left out.",
+  "_note": "GET /apimanager/api/v1/organizations/<org>/environments/<env>/apis/90442484/policies, the mw-find-key-policy entry once ddk-verify-704-spend was synced (#704). clientKeys is trimmed to that wallet; the nine other wallets' entries (all tokens budgets, no costLimit) are left out.",
   "assetId": "mw-find-key-policy",
   "assetVersion": "1.0.3",
   "configuration": {

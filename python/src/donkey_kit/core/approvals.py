@@ -394,7 +394,7 @@ def record_pending(approval: Approval) -> None:
     """Record ``approval`` as a call a framework paused, where it was requested:
     a pending span event and the requester the approved call runs as (#1416).
     The latest 1024 are kept by framework id, from the initial pause (ADR 0018).
-    Raises ``AuthError`` if a different requester holds the id (ADR 0033)."""
+    Raises ``AuthError`` if a different requester holds the id (ADR 0038)."""
     entry = (capture_requester(), replace(approval, native=None))
     with _LOCK:
         recorded = _NATIVE_REQUESTERS.setdefault(approval.id, entry)
@@ -438,7 +438,7 @@ def record_decision(approval: Approval, *, approved: bool, by: str) -> None:
     if approved:
         _record(approval, _EVENT_APPROVED, {"donkey.approval.approved_by": by})
     else:
-        with _LOCK:  # a rejected call never runs: release its requester (ADR 0033)
+        with _LOCK:  # a rejected call never runs: release its requester (ADR 0038)
             _NATIVE_REQUESTERS.pop(approval.id, None)
         _record(approval, _EVENT_REJECTED, {"donkey.approval.rejected_by": by})
     verdict = "approved" if approved else "rejected"

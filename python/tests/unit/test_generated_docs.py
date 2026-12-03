@@ -385,3 +385,48 @@ def test_a_requirement_without_a_plain_floor_fails_generation(
     monkeypatch.setattr(gen, "PYPROJECT", pyproject)
     with pytest.raises(gen.GenerationError, match="not a plain floor"):
         gen.framework_versions()
+
+
+# --- dependency inventory ----------------------------------------------------------
+
+
+def _toml(path: Path) -> dict[str, Any]:
+    if sys.version_info >= (3, 11):
+        import tomllib
+    else:  # pragma: no cover - 3.10 backfill
+        import tomli as tomllib
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def test_dependencies_page_is_a_target() -> None:
+    assert gen.DEPENDENCIES in [t.path for t in gen.TARGETS]
+
+
+def test_dependencies_page_lists_every_declared_package_and_no_version() -> None:
+    import re
+
+    pyproject = _toml(gen.PYPROJECT)
+    declared = {
+        gen._requirement_name(raw)
+        for raw in [
+            *pyproject["project"]["dependencies"],
+            *(r for extra in pyproject["project"]["optional-dependencies"].values() for r in extra),
+            *(r for g in pyproject["dependency-groups"].values() for r in g if isinstance(r, str)),
+        ]
+    } - {"donkey-kit"}
+    text = gen.dependencies_md()
+    listed = set(re.findall(r"^\| `([^`]+)` \|", text, flags=re.MULTILINE))
+    assert listed == declared
+    assert not re.search(r"[<>=!~]=|[<>]\s*\d|\d+\.\d+\.\d+", text), "a version leaked in"
+
+
+def test_a_dependency_without_an_allowlist_entry_fails_the_render(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    allowlist = gen.ALLOWLIST.read_text(encoding="utf-8")
+    trimmed = allowlist.replace("[packages.respx]", "[packages.not-respx]")
+    copy = tmp_path / "dependency_allowlist.toml"
+    copy.write_text(trimmed, encoding="utf-8")
+    monkeypatch.setattr(gen, "ALLOWLIST", copy)
+    with pytest.raises(gen.GenerationError, match="respx"):
+        gen.dependencies_md()

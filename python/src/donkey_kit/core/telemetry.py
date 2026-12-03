@@ -47,6 +47,7 @@ __all__ = [
     "DONKEY_BUDGET_REMAINING",
     "DONKEY_CACHE_SCORE",
     "DONKEY_CACHE_STATUS",
+    "DONKEY_CORRELATION_CALLER_ID",
     "DONKEY_CORRELATION_ID",
     "DONKEY_CORRELATION_SOURCE",
     "DONKEY_COST_ENDUSER",
@@ -148,6 +149,7 @@ GEN_AI_COMPLETION = "gen_ai.completion"
 # donkey.* — stable public API (renaming a value here is a breaking change).
 DONKEY_CORRELATION_ID = "donkey.correlation_id"
 DONKEY_CORRELATION_SOURCE = "donkey.correlation_id.source"  # adopted | minted (#225, #308)
+DONKEY_CORRELATION_CALLER_ID = "donkey.correlation_id.caller"  # untrusted caller's (#1988)
 DONKEY_POLICY_DECISION = "donkey.policy.decision"
 DONKEY_POLICY_TYPE = "donkey.policy.type"
 # Who blocked a refusal and why (#1183): the provider's slug and flagged categories (strings).

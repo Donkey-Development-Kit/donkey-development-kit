@@ -44,6 +44,7 @@ from .headers import (
     _CheckedEndpoints,
     _request_correlation_id,
     _resolve_header_names,
+    _strip_governance_headers,
     credential_headers,
     effective_cost_tags,
 )
@@ -141,15 +142,21 @@ class _GovernedPipeline(_CheckedEndpoints):
 
     def _stamp(self, request: httpx.Request) -> bool:
         """Stamp the per-send headers on every wire send, a redirect hop
-        included, and report whether ``request`` may carry credentials."""
+        included, and report whether ``request`` may carry credentials. A request
+        to an unchecked origin carries the correlation and call IDs only: its
+        attribution, cost and cache headers are removed, not just its
+        credentials (#1994)."""
+        checked = self._guard(request)
+        if not checked:
+            _strip_governance_headers(self._cfg, request)
         _apply_base_headers(
             self._cfg,
             request,
             _request_correlation_id(request),
             correlation_header=self._correlation_header,
-            control_plane=self._control_plane,
+            ids_only=self._control_plane or not checked,
         )
-        return self._guard(request)
+        return checked
 
     def _decide(
         self,

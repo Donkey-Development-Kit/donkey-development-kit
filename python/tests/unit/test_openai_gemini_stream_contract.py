@@ -1,6 +1,6 @@
 """Pins the non-conformant chat-completions stream an OpenAI-format proxy sends
 when it routes to a Gemini upstream, from LIVE captures (``ddk-model-wallet``,
-instance 21189395; ``ddk-request-compression``, instance 21194432) — see
+instance 90442484; ``ddk-request-compression``, instance 90422040) — see
 tests/fixtures/anypoint/openai_gemini_stream/README.md and docs/verified-apis.md
 §2 (#830).
 

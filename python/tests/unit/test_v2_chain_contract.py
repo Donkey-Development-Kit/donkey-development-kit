@@ -1,5 +1,5 @@
 """Pins the ``llm-gw-v2`` outbound transcoding chain (#1409) to LIVE captures from
-a short-lived probe proxy (instance 21300212, 2026-11-14): tool names on
+a short-lived probe proxy (instance 90405688, 2026-11-14): tool names on
 ``/responses``, the named-event stream and the usage shapes, for an Anthropic and
 a Gemini upstream. See tests/fixtures/anypoint/v2_chain/README.md and
 docs/verified-apis.md §2.

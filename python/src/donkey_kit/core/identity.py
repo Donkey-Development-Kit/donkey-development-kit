@@ -278,7 +278,7 @@ def check_requester(requester: Requester, *, what: str) -> None:
 def check_same(recorded: Requester, requester: Requester, what: str, correlation_id: str) -> None:
     """Refuse to pause ``what`` for ``requester`` under a framework id already
     recorded for ``recorded``, a different requester: another user token
-    (compared in constant time), or another attribution (ADR 0033).
+    (compared in constant time), or another attribution (ADR 0038).
 
     Raises:
         AuthError: The requesters differ; the call must not be paused, or

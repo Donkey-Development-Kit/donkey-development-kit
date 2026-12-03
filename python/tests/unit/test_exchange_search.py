@@ -154,6 +154,58 @@ async def test_a_glob_is_matched_here_over_every_page(monkeypatch: pytest.Monkey
     assert all("ddk" in r.tags for r in refs)
 
 
+def _asset(n: int) -> dict[str, Any]:
+    return {
+        "groupId": ORG,
+        "assetId": f"asset-{n}",
+        "version": "1.0.0",
+        "name": f"Asset {n}",
+        "type": "mcp",
+        "description": None,
+        "tags": [],
+    }
+
+
+async def test_a_glob_scan_stops_at_the_page_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A glob over an endless catalog is refused, not scanned forever (#1983)."""
+    monkeypatch.setattr(exchange, "_PAGE_MAX", 2)
+    monkeypatch.setattr(exchange, "_SEARCH_PAGES_MAX", 4)
+    fake = _Exchange(
+        lambda v: httpx.Response(
+            200, json={"data": {"assets": [_asset(v["offset"]), _asset(v["offset"] + 1)]}}
+        )
+    )
+
+    with pytest.raises(RegistryError, match="more than 4 pages") as info:
+        await _registry(fake).search(query="*nomatch*")
+    assert [v["offset"] for v in fake.variables] == [0, 2, 4, 6]
+    assert "Narrow it" in info.value.remediation
+
+
+async def test_a_page_of_assets_already_returned_stops_the_search(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exchange answering every offset with the same full page is no progress (#1983)."""
+    monkeypatch.setattr(exchange, "_PAGE_MAX", 2)
+    fake = _Exchange(
+        lambda _: httpx.Response(200, json={"data": {"assets": [_asset(0), _asset(1)]}})
+    )
+
+    with pytest.raises(RegistryError, match="already returned"):
+        await _registry(fake).search(query="*nomatch*")
+    assert [v["offset"] for v in fake.variables] == [0, 2]
+
+
+async def test_a_repeated_asset_is_returned_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(exchange, "_PAGE_MAX", 2)
+    pages = {0: [_asset(0), _asset(1)], 2: [_asset(1)]}
+    fake = _Exchange(lambda v: httpx.Response(200, json={"data": {"assets": pages[v["offset"]]}}))
+
+    refs = await _registry(fake).search(query="*asset*")
+
+    assert [r.asset_id for r in refs] == ["asset-0", "asset-1"]
+
+
 async def test_a_glob_matches_the_name_and_description() -> None:
     fake = _replay("search.types-mcp.json")
 

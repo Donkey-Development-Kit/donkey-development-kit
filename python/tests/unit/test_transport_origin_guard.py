@@ -10,11 +10,19 @@ none of the SDK's credentials and loses any credential header set on it.
 
 from __future__ import annotations
 
+import warnings
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 import httpx
 import pytest
 
+from donkey_kit.core._verify import UnverifiedValueWarning
 from donkey_kit.core.auth import StaticToken
+from donkey_kit.core.cachecontrol import CacheControls, cache_scope
 from donkey_kit.core.config import DonkeyConfig
+from donkey_kit.core.correlation import attribution_scope, run_scope
+from donkey_kit.core.cost import CostTags
 from donkey_kit.core.errors import ConfigError
 from donkey_kit.core.transport import DonkeyAsyncClient, DonkeyClient
 
@@ -244,3 +252,99 @@ def test_the_blocking_client_shares_allowed_endpoints_with_its_async_twin() -> N
         sync_http.get(f"{_OTHER}/responses", headers=_SET_BY_FRAMEWORK)
 
     assert _credentials(rec.seen[0])["client_secret"] == "proxy-client-secret"
+
+
+# --- governance headers follow the credentials (#1994) ------------------------------
+
+_GOVERNANCE_PREFIXES = ("x-anypoint-", "x-cache-")
+
+
+def _governance(request: httpx.Request) -> dict[str, str]:
+    return {k: v for k, v in request.headers.items() if k.lower().startswith(_GOVERNANCE_PREFIXES)}
+
+
+def _attributed_cfg(**kw: object) -> DonkeyConfig:
+    return _cfg(
+        application_name="hr-agent",
+        business_group="finance",
+        send_cost_headers=True,
+        cost=CostTags(team="support", enduser_id="alice@corp.example"),
+        cost_dimensions=("cost_center",),
+        **kw,
+    )
+
+
+@contextmanager
+def _governed_block() -> Iterator[None]:
+    with (
+        warnings.catch_warnings(),
+        run_scope("run-1994", CostTags(dimensions=(("cost_center", "CC-1"),))),
+        attribution_scope(business_group="run-group"),
+        cache_scope(CacheControls(skip=True, principal_id="alice")),
+    ):
+        warnings.simplefilter("ignore", UnverifiedValueWarning)
+        yield
+
+
+async def test_a_redirect_to_another_origin_carries_no_governance_headers() -> None:
+    rec = _Recorder(redirect_from=_PROXY, redirect_to=_OTHER)
+    async with _async(_attributed_cfg(), rec) as http:
+        with _governed_block():
+            await http.get(f"{_PROXY}/openai/responses", follow_redirects=True)
+
+    [first], [hop] = rec.at(_PROXY), rec.at(_OTHER)
+    sent = _governance(first)
+    assert "alice@corp.example" in sent.values()
+    assert {"hr-agent", "run-group", "support", "CC-1", "true", "alice"} <= set(sent.values())
+    assert _governance(hop) == {}
+    # The join keys still ride every hop.
+    assert hop.headers["x-correlation-id"] == "run-1994"
+    assert "x-donkey-request-id" in hop.headers
+
+
+async def test_another_origin_gets_no_governance_headers_even_if_set_by_a_framework() -> None:
+    rec = _Recorder()
+    async with _async(_attributed_cfg(), rec) as http:
+        with _governed_block():
+            await http.get(
+                f"{_OTHER}/responses",
+                headers={"X-Anypoint-Cost-Enduser-Id": "alice@corp.example", "x-cache-ttl": "9"},
+            )
+            await http.get(f"{_PROXY}/openai/responses")
+
+    [other], [proxy] = rec.at(_OTHER), rec.at(_PROXY)
+    assert _governance(other) == {}
+    assert other.headers["x-correlation-id"] == "run-1994"
+    assert "alice@corp.example" in _governance(proxy).values()
+
+
+async def test_a_renamed_cost_header_is_stripped_off_origin_too() -> None:
+    rec = _Recorder(redirect_from=_PROXY, redirect_to=_OTHER)
+    async with _async(_attributed_cfg(cost_enduser_header="X-My-User"), rec) as http:
+        with _governed_block():
+            await http.get(f"{_PROXY}/openai/responses", follow_redirects=True)
+
+    [first], [hop] = rec.at(_PROXY), rec.at(_OTHER)
+    assert first.headers["x-my-user"] == "alice@corp.example"
+    assert "x-my-user" not in hop.headers
+
+
+async def test_an_allowed_endpoint_still_gets_the_governance_headers() -> None:
+    rec = _Recorder()
+    async with _async(_attributed_cfg(), rec) as http:
+        http.allow_endpoint(f"{_OTHER}/v1", name="base_url")
+        with _governed_block():
+            await http.get(f"{_OTHER}/v1/responses")
+
+    assert "alice@corp.example" in _governance(rec.seen[0]).values()
+
+
+def test_the_blocking_client_strips_governance_headers_for_another_origin() -> None:
+    rec = _Recorder(redirect_from=_PROXY, redirect_to=_OTHER)
+    with DonkeyClient(_attributed_cfg(), transport=httpx.MockTransport(rec)) as http:
+        with _governed_block():
+            http.get(f"{_PROXY}/openai/responses", follow_redirects=True)
+
+    [first], [hop] = rec.at(_PROXY), rec.at(_OTHER)
+    assert "alice@corp.example" in _governance(first).values()
+    assert _governance(hop) == {}
