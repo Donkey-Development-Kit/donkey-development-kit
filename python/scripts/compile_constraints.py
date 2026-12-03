@@ -98,20 +98,13 @@ from pathlib import Path
 from typing import Any
 
 from check_new_dependencies import Fetch, canonicalize, fetch_project
-from classify_lock_refresh import RELEASE_TOOLCHAIN, bump_kind
+from classify_lock_refresh import RELEASE_TOOLCHAIN, bump_kind, sync_pre_commit_pins
 
 _PYTHON_ROOT = Path(__file__).resolve().parents[1]
 _CONSTRAINTS_DIR = _PYTHON_ROOT / "constraints"
 _PRE_COMMIT = _PYTHON_ROOT.parent / ".pre-commit-config.yaml"
 #: The typecheck-and-lint job's lock: the ruff and import-linter the hooks run.
 _LINT_LOCK = _CONSTRAINTS_DIR / "typecheck-and-lint-py3.11.txt"
-#: The ruff-pre-commit repo's `rev:` line (its tags are `v<ruff version>`).
-_RUFF_REV = re.compile(
-    r"^(\s*- repo: https://github\.com/astral-sh/ruff-pre-commit\n\s+rev: )v\S+$",
-    re.MULTILINE,
-)
-#: The lint-imports hook's pinned dependency.
-_IMPORT_LINTER_DEP = re.compile(r"(?<![\w-])(import-linter==)[^\s,\]]+")
 #: A release must be this old before a refresh may take it (ADR 0027 rule 5).
 COOLDOWN_DAYS = 7
 #: The auto lane takes a patch after the lock's cutoff and a minor after this (ADR 0031).
@@ -595,42 +588,6 @@ def _refusal_message(refused: dict[str, list[tuple[str, str, str]]]) -> str:
         "--allow-downgrade <package> when a downgrade is intended."
     )
     return "\n".join(lines)
-
-
-class PreCommitSyncError(RuntimeError):
-    """The lint lock or `.pre-commit-config.yaml` lacks a pin the sync rewrites."""
-
-
-def _lock_pin(lock_text: str, package: str) -> str:
-    for line in lock_text.splitlines():
-        if line.startswith(f"{package}=="):
-            return line.split("==", 1)[1].strip()
-    raise PreCommitSyncError(f"{package} is not pinned in {_LINT_LOCK.name}")
-
-
-def sync_pre_commit_pins(config_text: str, lint_lock_text: str) -> str:
-    """Return ``config_text`` with its ruff and import-linter pins taken from the lock.
-
-    Rewrites the ruff-pre-commit ``rev:`` to ``v<ruff pin>`` and the
-    lint-imports hook's ``import-linter==`` dependency to the import-linter
-    pin, and leaves every other byte alone (a YAML round trip would drop the
-    comments). Raises :class:`PreCommitSyncError` when either pin or either
-    line is missing, so a renamed hook fails the refresh instead of leaving the
-    hooks behind the lock.
-    """
-    ruff = _lock_pin(lint_lock_text, "ruff")
-    import_linter = _lock_pin(lint_lock_text, "import-linter")
-    synced, revs = _RUFF_REV.subn(lambda m: f"{m.group(1)}v{ruff}", config_text)
-    synced, deps = _IMPORT_LINTER_DEP.subn(lambda m: f"{m.group(1)}{import_linter}", synced)
-    if revs != 1:
-        raise PreCommitSyncError(
-            f"expected one astral-sh/ruff-pre-commit `rev:` in {_PRE_COMMIT.name}, found {revs}"
-        )
-    if deps != 1:
-        raise PreCommitSyncError(
-            f"expected one import-linter== pin in {_PRE_COMMIT.name}, found {deps}"
-        )
-    return synced
 
 
 def _auto_lane_file(

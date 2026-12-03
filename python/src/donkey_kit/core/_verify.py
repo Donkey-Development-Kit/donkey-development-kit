@@ -88,7 +88,7 @@ def blocked(what: str, *, declined: bool = False) -> NotImplementedError:
     """Construct the standard verification-blocked error.
 
     Use for surfaces where we have no defensible placeholder at all (e.g. the
-    Exchange entry render behind ``Publication.preview()``, BG §2.5).
+    drift read for an API asset behind ``Publication.verify()``, docs/verified-apis.md §7).
 
     Pass ``declined=True`` for a surface whose platform reads are verified but
     which the SDK decided not to build (#1961): the message then says so instead

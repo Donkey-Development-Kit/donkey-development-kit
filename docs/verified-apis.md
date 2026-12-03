@@ -2466,6 +2466,13 @@ The Exchange descriptor read behind `Publication.verify()` is verified (§7,
 #991). `donkey verify` (#1352) runs it for each MCP server `donkey publish`
 plans; agents are skipped.
 
+**Is derivation verified for `Publication`? No, and none is built (#1963,
+2026-12-02).** The reads above are per framework: each applies to a tool object
+the caller names. A `Publication` names no entrypoint or tool object, so no path
+applies them to one. `Publication.preview()`, `export()` and `publish_if_changed()`
+are declined on that basis, not blocked on these reads. Their CI path is
+`donkey publish` (§7 publish and digest rows, #218).
+
 ## 11. A2D platform MCP tools — shapes captured 2026-08-28 (NOT the direct Anypoint REST API)
 
 Source: the session-connected `mcp-a2d` MCP server (host `www.a2d-ai.com`), an
