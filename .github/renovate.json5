@@ -6,7 +6,9 @@
 //     (minor), 30 (major);
 //   * a security fix skips the wait;
 //   * a bot merges only patch, minor and digest PRs, into develop, as a squash,
-//     once the required `ci-ok` check passes. A major is never merged by a bot.
+//     once the required `ci-ok` check passes. A major is never merged by a bot;
+//   * neither is any update of an action that runs where a credential is
+//     (the github-actions-privileged group, #1980).
 //
 // Renovate never touches python/: the Python lock is compile_constraints.py's
 // (ADR 0007, ADR 0011), and the pip entry in dependabot.yml only routes
@@ -103,6 +105,29 @@
       "matchManagers": ["github-actions"],
       "commitMessagePrefix": "ci(deps):",
       "matchUpdateTypes": ["major"]
+    },
+
+    // The actions that run in a job holding a credential: the lock bot's app
+    // key, the AI review key, an OIDC id-token for PyPI or Pages, or the write
+    // scopes that publish. A maintainer reads every bump of these before it
+    // merges (#1980, ADR 0036). Their non-major updates get their own group,
+    // so the rest of the Actions group still merges itself; a major is its own
+    // PR and never merges itself anyway. Keep this list equal to
+    // PRIVILEGED_ACTIONS in tests/unit/test_renovate_config.py.
+    {
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": [
+        "actions/create-github-app-token",
+        "anthropics/claude-code-action",
+        "pypa/gh-action-pypi-publish",
+        "actions/download-artifact",
+        "actions/configure-pages",
+        "actions/upload-pages-artifact",
+        "actions/deploy-pages"
+      ],
+      "matchUpdateTypes": ["patch", "minor", "digest", "pin", "pinDigest"],
+      "groupName": "github-actions-privileged",
+      "automerge": false
     },
 
     // website/ npm: minor and patch grouped, a major on its own, since it
