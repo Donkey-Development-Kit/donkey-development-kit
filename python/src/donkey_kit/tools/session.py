@@ -547,8 +547,9 @@ class ToolSet:
         The lock is checked here, when the set lists its tools, which is bind
         time for every binding. Per-tool bindings convert this validated snapshot,
         not a second listing. A whole-server binding (ADK, Strands, CrewAI,
-        Agent Framework, OpenAI Agents) then binds the framework's own later
-        listing, narrowed by tool name, so that listing is not re-checked.
+        Agent Framework, OpenAI Agents) would bind the framework's own later
+        listing, which the lock cannot check, so it refuses a locked set with
+        ``ConfigError`` (#1981, ADR 0033).
         """
         self._require_governed()
         missing = [i for i, s in enumerate(self._servers) if s.tool_descriptors is None]
@@ -694,7 +695,9 @@ class ToolSet:
         ``per_tool`` is false for a framework that binds a whole server as one
         object (ADK, Strands, OpenAI Agents, Agent Framework, CrewAI). Those take an
         allow-list of tool names but cannot rename one tool or gate it, so a
-        collision rename or a ``require_approval()`` refuses the bind there.
+        collision rename or a ``require_approval()`` refuses the bind there. They
+        also list the tools again themselves, a listing the SDK never sees, so a
+        locked set refuses them too, before anything is sent (#1981, ADR 0033).
 
         Each tool records who it is bound for, read with the headers' user
         token, so a per-tool call under another user is refused (#1418).
@@ -707,6 +710,17 @@ class ToolSet:
             raise ConfigError(
                 "Offline MCP transport injection supports only LangGraph, "
                 "LlamaIndex, Anthropic, Agent Framework, OpenAI Agents SDK and Strands bindings."
+            )
+        if self._lock is not None and not per_tool:
+            raise ConfigError(
+                f"{binding} cannot bind a locked ToolSet: it binds each MCP server as one "
+                "object and lists the tools again itself, and that listing is not checked "
+                "against donkey.lock, so a changed description or schema would reach the model.",
+                remediation=(
+                    "Bind with langgraph(), llamaindex() or anthropic(), which build their "
+                    "tools from the descriptors the lock checked, or discover without "
+                    "locked=True to bind this framework unlocked."
+                ),
             )
         described = await self.describe()
         servers = described.servers
@@ -971,7 +985,8 @@ class ToolSet:
 
         Raises:
             UngovernedMcpServer: A server in the set is not governed (ADR 0017).
-            ConfigError: Two servers expose a tool under one name.
+            ConfigError: Two servers expose a tool under one name, or the set
+                came from ``discover(locked=True)`` (ADR 0033).
             ImportError: ``google-adk`` is not installed.
         """
         self._require_governed()
@@ -1001,7 +1016,8 @@ class ToolSet:
 
         Raises:
             UngovernedMcpServer: A server in the set is not governed (ADR 0017).
-            ConfigError: Two servers expose a tool under one name.
+            ConfigError: Two servers expose a tool under one name, or the set
+                came from ``discover(locked=True)`` (ADR 0033).
             ImportError: ``strands-agents`` is not installed.
         """
         self._require_governed()
@@ -1036,7 +1052,8 @@ class ToolSet:
 
         Raises:
             UngovernedMcpServer: A server in the set is not governed (ADR 0017).
-            ConfigError: Two servers expose a tool under one name.
+            ConfigError: Two servers expose a tool under one name, or the set
+                came from ``discover(locked=True)`` (ADR 0033).
             ImportError: ``openai-agents`` is not installed.
         """
         self._require_governed()
@@ -1074,7 +1091,8 @@ class ToolSet:
 
         Raises:
             UngovernedMcpServer: A server in the set is not governed (ADR 0017).
-            ConfigError: Two servers expose a tool under one name.
+            ConfigError: Two servers expose a tool under one name, or the set
+                came from ``discover(locked=True)`` (ADR 0033).
             ImportError: ``agent-framework`` is not installed.
         """
         self._require_governed()
@@ -1126,7 +1144,8 @@ class ToolSet:
 
         Raises:
             UngovernedMcpServer: A server in the set is not governed (ADR 0017).
-            ConfigError: Two servers expose a tool under one name.
+            ConfigError: Two servers expose a tool under one name, or the set
+                came from ``discover(locked=True)`` (ADR 0033).
             ImportError: ``crewai-tools[mcp]`` is not installed.
         """
         self._require_governed()
