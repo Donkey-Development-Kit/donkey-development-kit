@@ -17,6 +17,7 @@ every name, so ``donkey_kit.core.telemetry.run_scope`` and the rest keep working
 
 from __future__ import annotations
 
+import re
 import uuid
 import warnings
 from contextlib import contextmanager
@@ -25,6 +26,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from ._scope_entry import pop_entry, push_entry
 from .cost import CostTags, validate_tag_value
+from .errors import ConfigError
 from .runledger import (
     DEFAULT_MAX_ENTRIES,
     RunLedger,
@@ -121,6 +123,24 @@ def current_business_group() -> str | None:
     ``donkey.attribution(...)`` block, or ``None`` outside one (#310). The
     transport sends it in place of the configured ``business_group``."""
     return _business_group.get()
+
+
+#: What a run id may look like: it is sent as a request header on every call in
+#: the run, so it must be header-safe, and it is the gateway's join key, so short.
+#: The SDK's own ids (32 hex) and the gateway's dashed UUIDs fit. An inbound id is
+#: adopted only when it matches (``core.inbound``); an explicit one must (#1994).
+RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+
+
+def _checked_run_id(run_id: str | None) -> str | None:
+    """``run_id`` if it matches :data:`RUN_ID_PATTERN`, else :class:`ConfigError`."""
+    if run_id is not None and not (isinstance(run_id, str) and RUN_ID_PATTERN.fullmatch(run_id)):
+        raise ConfigError(
+            "A run id must be 1 to 128 characters of letters, digits and . _ : -, since "
+            "it is sent as a request header. Pass a ticket number or other short id, "
+            "or leave it out to get a generated one."
+        )
+    return run_id
 
 
 def _checked_group(business_group: str | None) -> str | None:
@@ -225,7 +245,7 @@ class RunScope:
         scorer: RunScorer | None = None,
         tracer: TracerFactory | None = None,
     ) -> None:
-        self._run_id = run_id
+        self._run_id = _checked_run_id(run_id)
         self._client = client
         self._scorer = scorer
         self._tracer = tracer
