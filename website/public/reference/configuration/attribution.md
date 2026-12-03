@@ -64,7 +64,9 @@ records.
 Turn it on only when the gateway's agent proxy is the one caller that can reach
 the agent, for example a private network or an agent bound to loopback behind
 `donkey dev`. Then a supervisor's run carries through to its sub-agents' calls.
-See [Serving an agent](https://docs.donkey-kit.dev/registry/serve.md#governed-inbound).
+See [Serving an agent](https://docs.donkey-kit.dev/registry/serve.md#governed-inbound). The setting doesn't
+govern `donkey.run_from_headers()`, which always trusts the headers you pass it
+(see [Across agent hops](https://docs.donkey-kit.dev/correlation.md#across-agent-hops)).
 
 ### Header names you can't use
 

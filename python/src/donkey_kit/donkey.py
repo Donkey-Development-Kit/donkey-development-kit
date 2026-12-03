@@ -885,11 +885,18 @@ class Donkey:
         The ID is read from the ``correlation_header`` setting's header
         (``X-Correlation-Id`` by default), case-insensitively. It is adopted
         when it is 1-128 of ``[A-Za-z0-9._:-]``; when it is missing or
-        malformed a fresh one is minted, never forwarded. The rule is the one a
-        served A2A task uses (``donkey.serve()``, #225). Every ``donkey.llm.chat``
+        malformed a fresh one is minted, never forwarded. Every ``donkey.llm.chat``
         span in the block records ``donkey.correlation_id.source`` as
         ``"adopted"`` or ``"minted"``, so a broken chain is visible in the trace
         rather than silently plausible. The block yields the bound ID.
+
+        It trusts the headers you pass it unconditionally: the
+        ``trust_inbound_correlation`` setting does not govern it (#1988, ADR
+        0034). That setting governs only the server ``donkey.serve()`` and
+        ``donkey dev`` run for you, which by default mints its own ID. Call
+        this only on a request whose caller you trust to choose the run, such
+        as one that reached you through the gateway; for any other request,
+        use :meth:`run` and record the caller's ID yourself if you need it.
 
         It takes the keyword arguments of :meth:`run` and binds them the same
         way. To send the bound ID on an outbound hop the governed transport

@@ -4207,6 +4207,11 @@ ID. Malformed means anything other than 1 to 128 letters, digits, `.`, `_`, `:`
 or `-`. If you renamed the header with the `correlation_header` setting, the
 renamed header is the one read.
 
+The setting governs only the server `donkey.serve()` and `donkey dev` run for
+you. [`donkey.run_from_headers()`](https://docs.donkey-kit.dev/correlation.md#across-agent-hops), which you
+call yourself in a server of your own, always trusts the headers you pass it, so
+use it only on a request from a caller you trust.
+
 **Cost tags.** The client's configured cost tags ride every downstream call, as
 the `donkey.cost.*` span attributes, and as headers when `send_cost_headers` is
 on. A `donkey.run(team=...)` or `donkey.attribution(...)` block inside the
@@ -8894,11 +8899,20 @@ async with donkey.run(id=ticket.id):
 
 The sub-agent's spans and the gateway's record then share one id end to end. The
 GenAI span inside `run_from_headers()` records `donkey.correlation_id.source`:
-`adopted` when the caller supplied the id, `minted` when it did not. A served
-[A2A task](https://docs.donkey-kit.dev/registry/serve.md#governed-inbound) applies that rule only with the
-`trust_inbound_correlation` setting on. By default it mints a fresh id and
-records the caller's as `donkey.correlation_id.caller`, because any client that
-can reach the agent can send the header.
+`adopted` when the caller supplied the id, `minted` when it did not.
+
+`run_from_headers()` trusts the headers you pass it unconditionally. The
+`trust_inbound_correlation` setting doesn't govern it, so call it only on a
+request whose caller you trust to choose the run, such as one that came through
+the gateway. For any other request, use `donkey.run()` and keep the caller's id
+as an attribute if you need it.
+
+A served [A2A task](https://docs.donkey-kit.dev/registry/serve.md#governed-inbound) is different: there DDK
+runs the server, so the `trust_inbound_correlation` setting decides. By default
+the task mints a fresh id and records the caller's as
+`donkey.correlation_id.caller`, because any client that can reach the agent can
+send the header. Turn the setting on when the gateway is the one caller that can
+reach the agent.
 
 ## Run ledger
 
@@ -17403,7 +17417,9 @@ records.
 Turn it on only when the gateway's agent proxy is the one caller that can reach
 the agent, for example a private network or an agent bound to loopback behind
 `donkey dev`. Then a supervisor's run carries through to its sub-agents' calls.
-See [Serving an agent](https://docs.donkey-kit.dev/registry/serve.md#governed-inbound).
+See [Serving an agent](https://docs.donkey-kit.dev/registry/serve.md#governed-inbound). The setting doesn't
+govern `donkey.run_from_headers()`, which always trusts the headers you pass it
+(see [Across agent hops](https://docs.donkey-kit.dev/correlation.md#across-agent-hops)).
 
 ### Header names you can't use
 

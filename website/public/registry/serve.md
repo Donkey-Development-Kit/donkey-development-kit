@@ -224,6 +224,11 @@ ID. Malformed means anything other than 1 to 128 letters, digits, `.`, `_`, `:`
 or `-`. If you renamed the header with the `correlation_header` setting, the
 renamed header is the one read.
 
+The setting governs only the server `donkey.serve()` and `donkey dev` run for
+you. [`donkey.run_from_headers()`](https://docs.donkey-kit.dev/correlation.md#across-agent-hops), which you
+call yourself in a server of your own, always trusts the headers you pass it, so
+use it only on a request from a caller you trust.
+
 **Cost tags.** The client's configured cost tags ride every downstream call, as
 the `donkey.cost.*` span attributes, and as headers when `send_cost_headers` is
 on. A `donkey.run(team=...)` or `donkey.attribution(...)` block inside the

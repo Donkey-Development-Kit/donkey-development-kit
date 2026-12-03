@@ -68,4 +68,9 @@ correlation row), so the SDK can't key trust on "came through the gateway".
   trace, unless trust is on.
 - `donkey.correlation_id.caller` joins the public telemetry keys, pinned by
   `tests/unit/test_telemetry.py`.
+- `run_from_headers()` trusts the headers the developer passes it
+  unconditionally, and `trust_inbound_correlation` does not govern it. Its
+  docstring and the correlation page say so: use it only on a request from a
+  caller you trust to choose the run (for example one that came through the
+  gateway), and `donkey.run()` for any other.
 - A TypeScript port carries the same default and setting.
