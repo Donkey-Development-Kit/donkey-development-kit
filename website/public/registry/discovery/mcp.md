@@ -97,7 +97,10 @@ latest version:
 - A `query` with `*`, `?` or `[` is a glob, matched by the SDK against the
   asset ID, name and description, ignoring case. Exchange does not match
   inside words, so a glob query reads the group's assets that pass the other
-  filters, 250 at a time, until it has `limit` matches.
+  filters, 250 at a time, until it has `limit` matches. It reads at most 40
+  pages; a search with more to scan, or a page Exchange answers with assets
+  it already returned, raises `RegistryError`. Narrow it with `asset_types=`
+  or `tags=`.
 - `asset_types` and `tags` are applied by Exchange. `"api"` covers Exchange's
   REST, HTTP and SOAP API types. `"llm"` is an LLM proxy or a custom LLM
   provider; read what one declares with

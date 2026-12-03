@@ -185,9 +185,13 @@ class Publication:
         through its gateway instance, ``donkey.tools.live_tools()``, after the
         same governance check and with the same credential as a ``donkey.tools``
         binding (§9). A tool added or removed, a changed
-        description, or a changed set of parameter names is drift. Parameter
-        types are not compared: ``donkey publish`` records only the bare
-        annotations it can read without importing the code.
+        description, a changed set of parameter names, and a changed ``type``
+        or ``enum`` of a parameter, or changed ``annotations``, where the
+        published tool records them, is drift (:func:`tool_drift`, #1986).
+        This is a catalog check, not an integrity control: the published side
+        holds only what ``donkey publish`` could read without importing the
+        code. Pin the full descriptors with ``donkey.lock`` to catch any change
+        to what a binding hands the model.
 
         For an A2A agent (``AGENT`` or ``A2A_AGENT``), the published side is the
         version's agent card file (``donkey.registry.published_card()``), and the
@@ -241,12 +245,17 @@ class Publication:
 def tool_drift(
     published: Sequence[Mapping[str, Any]], live: Sequence[Mapping[str, Any]]
 ) -> tuple[str, ...]:
-    """What differs between two tool lists (``name``, ``description``,
-    ``inputSchema``), one line per difference, sorted by tool name (BG §2.5).
-    Pure, implemented now.
+    """What differs between two tool lists, one line per difference, sorted by
+    tool name (BG §2.5). Pure.
 
     Compares the tool names, each tool's description (stripped; a missing one
-    equals an empty one) and the names of its ``inputSchema`` properties.
+    equals an empty one) and the names of its ``inputSchema`` properties. Where
+    the published tool records them, it also compares each property's ``type``
+    and ``enum`` and the tool's ``annotations`` (#1986). A published property
+    with no ``type`` accepts any value, so any live type matches it; a
+    published tool with no ``annotations`` is not compared on them. Neither
+    ``outputSchema`` nor the rest of a property's schema is compared: use
+    ``donkey.lock`` for the full descriptor (ADR 0024).
     """
     before = {str(t.get("name")): t for t in published}
     after = {str(t.get("name")): t for t in live}
@@ -264,6 +273,17 @@ def tool_drift(
         if was != now:
             change = [f"+{p}" for p in sorted(now - was)] + [f"-{p}" for p in sorted(was - now)]
             differences.append(f"tool {name}: the parameters changed ({', '.join(change)})")
+        was_props, now_props = _properties(before[name]), _properties(after[name])
+        for param in sorted(was & now):
+            for key in ("type", "enum"):
+                if key in was_props[param] and _schema_value(
+                    was_props[param].get(key)
+                ) != _schema_value(now_props[param].get(key)):
+                    differences.append(f"tool {name}: parameter {param}'s {key} changed")
+        if "annotations" in before[name]:
+            changed = _changed_keys(before[name].get("annotations"), after[name].get("annotations"))
+            if changed:
+                differences.append(f"tool {name}: the annotations changed ({', '.join(changed)})")
     return tuple(differences)
 
 
@@ -315,9 +335,31 @@ def _text(value: object) -> str:
 
 
 def _params(tool: Mapping[str, Any]) -> frozenset[str]:
+    return frozenset(_properties(tool))
+
+
+def _properties(tool: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
     schema = tool.get("inputSchema")
     properties = schema.get("properties") if isinstance(schema, Mapping) else None
-    return frozenset(properties) if isinstance(properties, Mapping) else frozenset()
+    if not isinstance(properties, Mapping):
+        return {}
+    return {str(k): (v if isinstance(v, Mapping) else {}) for k, v in properties.items()}
+
+
+def _schema_value(value: object) -> object:
+    """A ``type`` or ``enum`` compared without regard to list order; JSON text,
+    so ``1`` and ``True`` stay distinct."""
+    if isinstance(value, list):
+        return frozenset(json.dumps(v, sort_keys=True) for v in value)
+    return json.dumps(value, sort_keys=True)
+
+
+def _changed_keys(published: object, live: object) -> list[str]:
+    """The annotation keys whose values differ; a missing or non-object
+    ``annotations`` counts as empty."""
+    was = published if isinstance(published, Mapping) else {}
+    now = live if isinstance(live, Mapping) else {}
+    return sorted(str(k) for k in was.keys() | now.keys() if was.get(k) != now.get(k))
 
 
 _NORMALISE = re.compile(r"[_\W]+")

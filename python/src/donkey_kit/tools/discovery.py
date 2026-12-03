@@ -26,6 +26,7 @@ import httpx
 
 from ..core import telemetry
 from ..core.approvals import Approvals, NativePause
+from ..core.bodies import read_capped
 from ..core.cache import TTLCache
 from ..core.config import DonkeyConfig
 from ..core.errors import AuthError, RegistryError
@@ -48,6 +49,8 @@ DISCOVER_LIMIT = 200
 #: Concurrent explain()/resolve_mcp() reads, so a large catalog does not burst
 #: the control plane.
 _CONCURRENCY = 8
+#: The largest live agent card read, decoded (#1983); a card is a few KiB.
+_CARD_CAP = 1024 * 1024
 
 #: One span per discover() or warm() call (#1323). Its attributes say whether the
 #: registry was read, so a cache hit and a read are told apart from the trace.
@@ -343,7 +346,7 @@ class Discovery:
         Raises:
             RegistryError: The agent is not governed, does not resolve to one
                 deployed A2A instance behind an ``https://`` gateway URL, or the
-                card read failed.
+                card read failed, including a card larger than 1 MiB (#1983).
             ConfigError: ``base_url`` was read from the working directory's
                 config files and the credential was not
                 (:func:`~donkey_kit.tools.auth.check_gateway_endpoint`).
@@ -371,13 +374,22 @@ class Discovery:
         # only to their configured origins. Redirects are not followed, so the
         # credential goes to the gateway and nowhere else.
         try:
-            async with _card_client(self._cfg.timeout_s) as http:
-                response = await http.get(url, headers=headers)
+            async with (
+                _card_client(self._cfg.timeout_s) as http,
+                http.stream("GET", url, headers=headers) as streamed,
+            ):
+                response = await read_capped(streamed, _CARD_CAP)
         except httpx.HTTPError as exc:
             detail = excerpt(f"{type(exc).__name__}: {exc}", 200)
             raise RegistryError(
                 f"Reading the live card of {asset.coordinates} failed ({detail})."
             ) from exc
+        if response is None:
+            raise RegistryError(
+                f"The live card of {asset.coordinates} is larger than {_CARD_CAP} bytes; "
+                "it was not read.",
+                remediation="Check the agent's /.well-known/agent-card.json, then retry.",
+            )
         if response.status_code in (401, 403):
             raise AuthError(
                 f"The gateway refused the credential when reading the card of "

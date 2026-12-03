@@ -38,6 +38,10 @@ _ERROR_BODY_TIMEOUT = 5.0
 #: zero, so a spent deadline would skip the close entirely (#1785). Any positive
 #: budget lets the close begin and stops it at its first suspension.
 _CLOSE_START_BUDGET = 1e-6
+#: The most ``tools/list`` pages, and tools, one listing reads (#1983). A server
+#: past either, or one that repeats a cursor, is refused rather than followed.
+_TOOL_PAGES_MAX = 100
+_TOOLS_MAX = 10_000
 
 
 def _streamable() -> Any:  # noqa: ANN401
@@ -245,7 +249,9 @@ async def list_tools(
         GatewayApprovalPending: The gateway is waiting for the user's CIBA approval (#1320).
         GatewayApprovalDenied: The user denied that approval.
         AuthError: The gateway refused the credential (401 or 403).
-        ToolInvocationError: The server could not be reached or refused the call.
+        ToolInvocationError: The server could not be reached or refused the call,
+            or its listing does not end: more than 100 pages or 10,000 tools,
+            or a repeated cursor (#1983).
     """
     tools: list[dict[str, object]] = []
     errors: list[Any] = []
@@ -256,17 +262,7 @@ async def list_tools(
         async with open_session(
             url, headers, errors=errors, **({"http_factory": http_factory} if http_factory else {})
         ) as session:
-            cursor: str | None = None
-            while True:
-                params = PaginatedRequestParams(cursor=cursor) if cursor else None
-                listed = await session.list_tools(params=params)
-                tools.extend(
-                    t.model_dump(by_alias=True, exclude_none=True, mode="json")
-                    for t in listed.tools
-                )
-                cursor = getattr(listed, "next_cursor", None) or getattr(listed, "nextCursor", None)
-                if not cursor:
-                    break
+            unbounded = await _list_pages(session, PaginatedRequestParams, tools)
     except ImportError:
         raise
     except Exception as exc:  # the mcp client wraps HTTP errors in task groups
@@ -284,4 +280,40 @@ async def list_tools(
             ) from exc
         detail = f"HTTP {status}" if status is not None else f"{type(exc).__name__}: {exc}"
         raise ToolInvocationError(f"Listing the tools of {server} failed ({detail}).") from exc
+    # Raised once the session is closed, so the mcp client's task group cannot wrap it.
+    if unbounded is not None:
+        raise ToolInvocationError(
+            f"Listing the tools of {server} stopped: the server {unbounded}.",
+            remediation=(
+                f"A governed server lists at most {_TOOLS_MAX} tools over {_TOOL_PAGES_MAX} "
+                "tools/list pages, each with a new cursor. Fix the server's pagination, "
+                "or split its tools across servers."
+            ),
+        )
     return tuple(tools)
+
+
+async def _list_pages(
+    session: Any,  # noqa: ANN401
+    params_type: Callable[..., Any],
+    tools: list[dict[str, object]],
+) -> str | None:
+    """Append every ``tools/list`` page to ``tools``, following ``nextCursor``
+    within the bounds (#1983). ``None`` when the listing ended, else what the
+    server did past them."""
+    cursor: str | None = None
+    seen: set[str] = set()
+    for _ in range(_TOOL_PAGES_MAX):
+        listed = await session.list_tools(params=params_type(cursor=cursor) if cursor else None)
+        tools.extend(
+            t.model_dump(by_alias=True, exclude_none=True, mode="json") for t in listed.tools
+        )
+        if len(tools) > _TOOLS_MAX:
+            return f"lists more than {_TOOLS_MAX} tools"
+        cursor = getattr(listed, "next_cursor", None) or getattr(listed, "nextCursor", None)
+        if not cursor:
+            return None
+        if cursor in seen:
+            return "repeated a tools/list cursor"
+        seen.add(cursor)
+    return f"lists its tools over more than {_TOOL_PAGES_MAX} pages"

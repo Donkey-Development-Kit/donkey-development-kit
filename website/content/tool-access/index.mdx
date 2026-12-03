@@ -21,6 +21,11 @@ each policy does and how far that typing reaches per framework.
 Discovery and binding run end to end through the governed gateway, with
 every supported framework; see [Framework binding](/tool-access/binding).
 
+A tool's description and schema reach the model unchanged, as part of its
+prompt. Governance and the lockfile prove where a tool comes from and that it
+hasn't changed, not that its text is safe: see
+[Tool descriptions are untrusted input](/tool-access/binding#tool-descriptions-are-untrusted-input).
+
 ## Two lines from catalog to agent
 
 ```python

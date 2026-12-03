@@ -25,11 +25,8 @@ _PRE_COMMIT = _REPO / ".pre-commit-config.yaml"
 _LOCK_REFRESH = _REPO / ".github" / "workflows" / "lock-refresh.yml"
 
 sys.path.insert(0, str(_PYTHON_ROOT / "scripts"))
-from compile_constraints import (  # noqa: E402
-    _LINT_LOCK,
-    PreCommitSyncError,
-    sync_pre_commit_pins,
-)
+from classify_lock_refresh import PreCommitSyncError, sync_pre_commit_pins  # noqa: E402
+from compile_constraints import _LINT_LOCK  # noqa: E402
 
 
 def _require(path: Path) -> Path:
@@ -118,7 +115,7 @@ def test_a_config_without_the_hook_is_an_error_not_a_silent_skip() -> None:
 def test_the_lock_refresh_commits_the_synced_pre_commit_config() -> None:
     # The bump PR carries the rewritten hooks, or test_noxfile.py fails on it.
     workflow = yaml.safe_load(_require(_LOCK_REFRESH).read_text(encoding="utf-8"))
-    runs = [step.get("run", "") for step in workflow["jobs"]["refresh"]["steps"]]
+    runs = [step.get("run", "") for step in workflow["jobs"]["resolve"]["steps"]]
     adds = [
         line.strip() for run in runs for line in run.splitlines() if re.match(r"\s*git add ", line)
     ]

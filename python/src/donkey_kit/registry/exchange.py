@@ -42,6 +42,8 @@ _SEARCH_QUERY = (
 )
 # One page of ``assets``.
 _PAGE_MAX = 250
+# The most pages one search() reads (#1983): 10,000 assets at the largest page.
+_SEARCH_PAGES_MAX = 40
 _GLOB = re.compile(r"[*?\[]")
 # API Governance's conformance stats for one asset version (docs/verified-apis.md §6, #1298).
 _GOVERNANCE_TARGETS = "/governance/xapi/api/v1/stats/organization/targets"
@@ -116,7 +118,9 @@ class ExchangeRegistry:
         Raises:
             ConfigError: The control-plane settings are missing.
             ValueError: ``limit`` is below 1.
-            RegistryError: Exchange refused the query.
+            RegistryError: Exchange refused the query, or paging did not end:
+                more than 40 pages to scan, or a page of assets already returned
+                (#1983).
             AuthError: Exchange refused the query with ``401``/``403``.
             NotImplementedError: ``domain``, ``environment``, ``governed`` or the
                 ``a2a-agent`` type was given. ``domain`` and ``a2a-agent`` are
@@ -160,17 +164,27 @@ class ExchangeRegistry:
             return list(cached)
 
         found: list[AssetRef] = []
+        seen: set[str] = set()
         offset = 0
         page = min(limit, _PAGE_MAX) if glob is None else _PAGE_MAX
-        while len(found) < limit:
+        for _ in range(_SEARCH_PAGES_MAX):
             assets = await self._assets({**search, "limit": page, "offset": offset})
+            fresh_refs = 0
             for asset in assets:
                 ref = _asset_ref(asset)
+                if ref.coordinates in seen:
+                    continue
+                seen.add(ref.coordinates)
+                fresh_refs += 1
                 if wanted <= {tag.lower() for tag in ref.tags} and _globbed(ref, glob):
                     found.append(ref)
-            if len(assets) < page:
+            if len(found) >= limit or len(assets) < page:
                 break
+            if not fresh_refs:
+                raise _unbounded(f"answered offset {offset} with assets it had already returned")
             offset += page
+        else:
+            raise _unbounded(f"had more than {_SEARCH_PAGES_MAX} pages of {page} assets to scan")
         refs = tuple(found[:limit])
         self._index_cache.set(key, refs)
         return list(refs)
@@ -723,6 +737,17 @@ class ExchangeRegistry:
     def refresh(self) -> None:
         """Drop every cached registry lookup."""
         self._index_cache.invalidate()
+
+
+def _unbounded(what: str) -> RegistryError:
+    """The refusal of a search whose paging does not end (#1983)."""
+    return RegistryError(
+        f"Exchange search stopped: Exchange {what}.",
+        remediation=(
+            f"A search scans at most {_SEARCH_PAGES_MAX} pages. Narrow it with asset_types=, "
+            "tags= or a plain query (a glob is matched here, so it scans every page)."
+        ),
+    )
 
 
 def _asset_ref(asset: dict[str, Any]) -> AssetRef:
