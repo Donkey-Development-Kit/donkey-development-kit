@@ -400,7 +400,8 @@ Oversized, compressed, interrupted or slow bodies are not classified from
 partial bytes. Status and headers remain available: an authentication status
 can still raise `AuthError`, while an unclassifiable listing failure raises
 `ToolInvocationError`. A partial body never becomes an approval response.
-For locked per-tool metadata guarantees and whole-server limitations, see
+A set from `discover(locked=True)` binds only through `langgraph()`,
+`llamaindex()` or `anthropic()`; the whole-server bindings refuse it. See
 [Pinning & lockfile](https://docs.donkey-kit.dev/registry/lockfile.md#check-against-the-lock).
 
 ### Tools outside your access profile
