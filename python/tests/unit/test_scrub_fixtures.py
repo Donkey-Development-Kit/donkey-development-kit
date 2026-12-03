@@ -36,6 +36,7 @@ _IN_CHECKOUT = (scrub._DEFAULT_ROOT / ".git").exists()
 
 _PLATFORM = "cloud" + "hub.io"
 _TENANT_HOST = f"shared-omni-gateway-q1w2e3.r4t5y6-1.usa-e2.{_PLATFORM}"
+_ID = "21" + "123456"  # an API-instance id, assembled so this file passes the check itself
 _PROVIDER = "openai-project: proj_" + "Ab3dE5gH7jK9mN1pQ3sT5vX7"
 
 
@@ -61,6 +62,60 @@ def test_planted_platform_host_fails_the_check(tmp_path: Path) -> None:
 
 def test_planted_provider_account_header_fails_the_check() -> None:
     assert _kinds(_PROVIDER) == ["openai-project value"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"x-envoy-decorator-operation: api-instance-{_ID}.env.svc",
+        f"proxy (instance {_ID}, #1)",
+        f"API Manager instance **`{_ID}`**",
+        f'"environmentInstanceId": "instance_{_ID}"',
+        f'"id": {_ID},',
+        f"apis/{_ID}/policies",
+        f"api-instance-{_ID[:6]}.env.svc",  # any length behind the header prefix
+    ],
+)
+def test_planted_api_instance_id_fails_the_check(text: str) -> None:
+    assert _kinds(text) == ["api-instance id"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "claude-haiku-4-5-20251001",  # a model's date suffix
+        "pdfminer-six==20260107",  # a pin
+        "29139614+renovate[bot]@users.noreply.github.com",  # a bot account id
+        "build 2026-10-07 and 20261007x",  # a dated line; a trailing letter
+        "id 2" + "1123456" + "78",  # nine digits is not an instance id
+        "1" + "0000000",  # does not start with 2
+        "2134" + "5678-0000-4000-8000-000000000000",  # the head of a UUID
+        "api-instance-90123456.env.svc",  # a placeholder
+        '"id": 90123456,',
+    ],
+)
+def test_lookalikes_and_placeholders_are_not_flagged(text: str) -> None:
+    assert [k for k in _kinds(text) if k == "api-instance id"] == []
+
+
+def test_instance_id_scrub_is_deterministic_idempotent_and_keeps_json_valid() -> None:
+    import json
+
+    other = "21" + "654321"
+    text = (
+        f'{{"id": {_ID}, "other": {other}, "name": "instance_{_ID}"}}\n'
+        f"x-envoy-decorator-operation: api-instance-{_ID}.env.svc\n"
+    )
+    once = scrub.scrub_text(text)
+    assert _kinds(once) == []
+    assert scrub.scrub_text(once) == once
+    assert len(once) == len(text)
+    assert _ID not in once and other not in once
+    doc = json.loads(once.splitlines()[0])
+    # One real id maps to one placeholder, in every shape it appears in; two ids stay distinct.
+    assert once.count(str(doc["id"])) == 3
+    assert doc["id"] != doc["other"]
+    assert str(doc["id"]).startswith("90")
 
 
 def test_finding_shows_only_a_value_prefix(tmp_path: Path) -> None:

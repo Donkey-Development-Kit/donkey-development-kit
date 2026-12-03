@@ -4319,7 +4319,7 @@ $ donkey expose --service support-triage
   ✓ environment                          present  Sandbox (…)
   ✓ gateway                              present  shared-omni-gateway, ingress port 8081
   ✓ registry                             created  support-triage: published 1.4.0
-  ✓ instance                             created  support-triage (21262614), upstream https://agents.acme.example/triage/
+  ✓ instance                             created  support-triage (90205168), upstream https://agents.acme.example/triage/
   ✓ policy client-id-enforcement         created  inbound client-id-enforcement 1.3.3
   ✓ policy credential-injection-api-key  created  outbound credential-injection-api-key 1.0.1
   ✓ deployment                           created  applied on shared-omni-gateway
@@ -11413,7 +11413,7 @@ prints one line per step:
   ✓ environment         present  Sandbox (…)
   ✓ gateway             present  shared-omni-gateway, ingress port 8081
   ✓ registry            created  sku-manager: published 1.0.0
-  ✓ instance            created  sku-manager (21262612), upstream https://sku.example.com/mcp
+  ✓ instance            created  sku-manager (90549005), upstream https://sku.example.com/mcp
   ✓ policy mcp-support  created  inbound mcp-support 1.1.1
   ✓ deployment          created  applied on shared-omni-gateway
 MCP server sku-manager is exposed at https://<gateway>/sku-manager/

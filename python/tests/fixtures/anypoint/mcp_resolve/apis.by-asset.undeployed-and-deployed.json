@@ -27,9 +27,9 @@
           },
           "masterOrganizationId": "00000000-0000-4000-8000-306f0858eed3",
           "organizationId": "00000000-0000-4000-8000-4256cc8e6f68",
-          "id": 21260919,
+          "id": 90425351,
           "instanceLabel": "ddk-verify1297-a",
-          "environmentInstanceId": "instance_21260919",
+          "environmentInstanceId": "instance_90425351",
           "groupId": "00000000-0000-4000-8000-4256cc8e6f68",
           "assetId": "ddk-demo-sku-lookup",
           "assetVersion": "1.1.0",
@@ -63,7 +63,7 @@
           "pinned": false,
           "activeContractsCount": 0,
           "endpointType": "mcp",
-          "autodiscoveryInstanceName": "v1.1:21260919"
+          "autodiscoveryInstanceName": "v1.1:90425351"
         },
         {
           "audit": {
@@ -76,9 +76,9 @@
           },
           "masterOrganizationId": "00000000-0000-4000-8000-306f0858eed3",
           "organizationId": "00000000-0000-4000-8000-4256cc8e6f68",
-          "id": 21260920,
+          "id": 90210405,
           "instanceLabel": "ddk-verify1297-b",
-          "environmentInstanceId": "instance_21260920",
+          "environmentInstanceId": "instance_90210405",
           "groupId": "00000000-0000-4000-8000-4256cc8e6f68",
           "assetId": "ddk-demo-sku-lookup",
           "assetVersion": "1.1.0",
@@ -121,7 +121,7 @@
           "pinned": false,
           "activeContractsCount": 0,
           "endpointType": "mcp",
-          "autodiscoveryInstanceName": "v1.1:21260920"
+          "autodiscoveryInstanceName": "v1.1:90210405"
         }
       ],
       "totalApis": 2,

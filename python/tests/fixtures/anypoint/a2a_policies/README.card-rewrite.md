@@ -9,7 +9,7 @@ order and trailing-slash relationships preserve their observed values. Other
 fields and headers are omitted, including security metadata and reporting URLs.
 
 The capture used the DDK Sandbox on shared gateway 1.14.4, isolated `a2a_v1`
-instance `21278723`, asset `ddk-capture1393v1-card-bdc9161c` 1.0.0. Tenant IDs
+instance `90386415`, asset `ddk-capture1393v1-card-bdc9161c` 1.0.0. Tenant IDs
 remain in private capture storage, not this fixture tree. Policy `9756361` used
 definition `a-two-a-v1-agent-card` **1.0.1** and implementation
 `a-two-a-v1-agent-card-flex` **1.0.2**, applied by the maintainer in the UI after

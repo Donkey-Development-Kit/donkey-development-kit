@@ -32,7 +32,7 @@ _GATEWAY_PATH = f"/gatewaymanager/api/v1/organizations/{ORG}/environments/{ENV}/
 _ROUTES = {
     f"/accounts/api/organizations/{ORG}/environments": "environments.json",
     f"{_APIM}/apis": "apis.by-asset.json",
-    f"{_APIM}/apis/21260926": "api.describe.json",
+    f"{_APIM}/apis/90361552": "api.describe.json",
     _GATEWAY_PATH: "gateway.json",
 }
 

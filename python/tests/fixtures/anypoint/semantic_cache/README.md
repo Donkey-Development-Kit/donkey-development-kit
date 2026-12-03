@@ -5,7 +5,7 @@ with the **Semantic Caching policy**
 (`semantic-caching-policy-openai-azure-ai-search` v1.0.1) in the DDK sandbox,
 env **Sandbox** (svc id `00000000-0000-4000-8000-5c4fd1a49fc3`, from the
 `x-envoy-decorator-operation` header). Proxy asset `ddk-semantic-cache`, API
-Manager instance **`21195392`**, deployed to the `private-space-omni-gateway`
+Manager instance **`90536459`**, deployed to the `private-space-omni-gateway`
 Flex Gateway. Single OpenAI route (`openai`/`gpt-5-mini`), OpenAI
 `text-embedding-3-small` embeddings, an external **Azure AI Search** index +
 **Object Store v2** cache, `similarityThreshold` **0.75**, `ttl` **604800s**.
@@ -81,7 +81,7 @@ proxy contract without altering it.
 
 ## How this was captured
 
-Data-plane requests were issued directly against instance `21195392` with the
+Data-plane requests were issued directly against instance `90536459` with the
 shared `ddk-test-client` consumer's already-approved contract. Consumer
 `client_id`/`client_secret` are **redacted** from `request.success.http` and
 were never persisted here. From each captured header dump the Cloudflare

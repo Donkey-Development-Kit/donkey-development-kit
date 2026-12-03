@@ -1,7 +1,7 @@
 # Request rate limiting — the rest of the LIVE sequence (#974)
 
 Same probe as `python/src/donkey_kit/simulator/_fixtures/anypoint/request_rate_limit/`
-(read its README for the provenance: 2026-10-07, instance `21188400`,
+(read its README for the provenance: 2026-10-07, instance `90217907`,
 `rate-limiting` 1.5.1, 3 requests / 60000 ms per `client_id`). The simulator
 serves the first 429 from there. These are the calls a test needs but the
 simulator does not serve:

@@ -10,9 +10,9 @@
     },
     "masterOrganizationId": "00000000-0000-4000-8000-40e9a964ded9",
     "organizationId": "00000000-0000-4000-8000-40e9a964ded9",
-    "id": 21121335,
+    "id": 90141257,
     "instanceLabel": "support-case-history-mcp",
-    "environmentInstanceId": "instance_21121335",
+    "environmentInstanceId": "instance_90141257",
     "groupId": "00000000-0000-4000-8000-40e9a964ded9",
     "assetId": "support-case-history-mcp",
     "assetVersion": "1.0.0",
@@ -55,7 +55,7 @@
     "pinned": false,
     "activeContractsCount": 1,
     "endpointType": "mcp",
-    "autodiscoveryInstanceName": "v1.0:21121335"
+    "autodiscoveryInstanceName": "v1.0:90141257"
   },
   {
     "audit": {
@@ -68,9 +68,9 @@
     },
     "masterOrganizationId": "00000000-0000-4000-8000-40e9a964ded9",
     "organizationId": "00000000-0000-4000-8000-40e9a964ded9",
-    "id": 21121328,
+    "id": 90344437,
     "instanceLabel": "order-transactions-mcp",
-    "environmentInstanceId": "instance_21121328",
+    "environmentInstanceId": "instance_90344437",
     "groupId": "00000000-0000-4000-8000-40e9a964ded9",
     "assetId": "order-transactions-mcp",
     "assetVersion": "1.0.0",
@@ -113,7 +113,7 @@
     "pinned": false,
     "activeContractsCount": 1,
     "endpointType": "mcp",
-    "autodiscoveryInstanceName": "v1.0:21121328"
+    "autodiscoveryInstanceName": "v1.0:90344437"
   },
   {
     "audit": {
@@ -126,9 +126,9 @@
     },
     "masterOrganizationId": "00000000-0000-4000-8000-40e9a964ded9",
     "organizationId": "00000000-0000-4000-8000-40e9a964ded9",
-    "id": 21121325,
+    "id": 90516695,
     "instanceLabel": "marketing-engagement-mcp",
-    "environmentInstanceId": "instance_21121325",
+    "environmentInstanceId": "instance_90516695",
     "groupId": "00000000-0000-4000-8000-40e9a964ded9",
     "assetId": "marketing-engagement-mcp",
     "assetVersion": "1.0.0",
@@ -171,6 +171,6 @@
     "pinned": false,
     "activeContractsCount": 1,
     "endpointType": "mcp",
-    "autodiscoveryInstanceName": "v1.0:21121325"
+    "autodiscoveryInstanceName": "v1.0:90516695"
   }
 ]

@@ -8,10 +8,10 @@ Sandbox proxies on the shared gateway. The contract test is
 
 | Upstream | Proxy (instance) | Model |
 |---|---|---|
-| `openai` | `ddk-openai-model-routing` (21177134) | `openai/gpt-5-mini` |
-| `azureopenai` | `ddk-azure-openai-model-routing` (21188199) | `azureopenai/gpt-5-mini` |
-| `bedrockanthropic` | `ddk-bedrock-anthropic-model-routing` (21192625) | `bedrockanthropic/us.anthropic.claude-sonnet-5` |
-| `gemini` | `ddk-azure-openai-model-routing` (21188199), model-based route | `gemini/gemini-2.5-flash` |
+| `openai` | `ddk-openai-model-routing` (90777896) | `openai/gpt-5-mini` |
+| `azureopenai` | `ddk-azure-openai-model-routing` (90111406) | `azureopenai/gpt-5-mini` |
+| `bedrockanthropic` | `ddk-bedrock-anthropic-model-routing` (90380010) | `bedrockanthropic/us.anthropic.claude-sonnet-5` |
+| `gemini` | `ddk-azure-openai-model-routing` (90111406), model-based route | `gemini/gemini-2.5-flash` |
 
 Every capture's `x-llm-proxy-llm-provider` header names the intended upstream.
 

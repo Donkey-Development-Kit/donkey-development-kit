@@ -1,5 +1,5 @@
 {
-  "_note": "GET https://anypoint.mulesoft.com/apimanager/api/v1/organizations/<orgId>/environments/<envId>/apis/21189395/policies, 2026-09-30 — the two policies the platform auto-attaches to a model proxy to enforce model wallets (not applied by hand). The wallet objects are materialised verbatim into mw-find-key-policy's clientKeys; enforcement is mw-token-rate-limit-policy, a DIFFERENT policy from the llm-token-rate-limit that emits the x-token-* trio. Neither config carries a threshold/alert/warning setting. Only the two mw- entries are shown.",
+  "_note": "GET https://anypoint.mulesoft.com/apimanager/api/v1/organizations/<orgId>/environments/<envId>/apis/90442484/policies, 2026-09-30 — the two policies the platform auto-attaches to a model proxy to enforce model wallets (not applied by hand). The wallet objects are materialised verbatim into mw-find-key-policy's clientKeys; enforcement is mw-token-rate-limit-policy, a DIFFERENT policy from the llm-token-rate-limit that emits the x-token-* trio. Neither config carries a threshold/alert/warning setting. Only the two mw- entries are shown.",
   "policies": [
     {
       "policyId": 9300894,

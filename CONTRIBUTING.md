@@ -644,13 +644,17 @@ Name both fixture trees. With no path the script scans only the files git
 already tracks, so it skips a capture you have not yet added.
 
 The scrub is deterministic: the same real value always maps to the same
-placeholder (`00000000-0000-4000-8000-…`, `<name>.example.invalid`), so
-cross-file references stay consistent. It also leaves every other byte alone,
-so byte-exact captures stay byte-exact. The numeric API instance ID is kept: it
-is the provenance the ledger row cites. CI runs `scrub_fixtures.py --check`
+placeholder (`00000000-0000-4000-8000-…`, `<name>.example.invalid`, an
+8-digit `90dddddd` for a numeric API instance ID), so cross-file references
+stay consistent. It also leaves every other byte alone, so byte-exact captures
+stay byte-exact. An API instance ID maps the capturing tenant's layout, so it is
+scrubbed like any other tenant identifier (#1992): a ledger row cites the proxy
+by its asset name and the capture date, not the numeric ID. CI runs `scrub_fixtures.py --check`
 over every tracked file and over the built wheel and sdist, and fails on any
 UUID outside the script's `ALLOWED_UUIDS`, any `*.cloudhub.io` or
-`*.herokuapp.com` host, or any unscrubbed provider account header. A UUID that
+`*.herokuapp.com` host, any unscrubbed provider account header, or any API
+instance ID (`api-instance-<digits>`, `instance_<digits>`, or a standalone
+8-digit number starting with `2`). A UUID that
 is genuinely public goes in `ALLOWED_UUIDS`, with a reason.
 
 **Byte-exact captures.** When a capture must keep its exact bytes — CRLF in a
@@ -1009,7 +1013,7 @@ rule, add its row; a rule that nothing can check is a review note, not a rule.
 | Trademark-descriptive language | Review-only | review |
 | Never commit secrets | `.gitignore` entries; the committed-file secret warning in `tests/unit/test_config_endpoint_trust.py`; gitleaks (`.gitleaks.toml`); GitHub push protection | `pytest`, `secret-scan`, pre-commit hook, `git push` |
 | Hardened Actions supply chain (#757) | `tests/unit/test_workflow_supply_chain.py` (every `uses:` on a full SHA with a `# vX.Y.Z` comment, no checkout keeps the token, OIDC and Pages writes on the publish and deploy jobs only, Dependabot, CODEOWNERS and binary-image rules present); actionlint and zizmor over `.github/`, zizmor over `action/`; `pip-audit` on a fresh base and `.[all]` resolve; `dependency-review` (PRs) | `pytest`; `workflow-lint`, `pip-audit`, `dependency-review` |
-| No tenant identifiers in tracked files or built dists (#821) | `scripts/scrub_fixtures.py --check` (UUIDs outside `ALLOWED_UUIDS`, platform hosts, provider account headers) | `typecheck-and-lint`, `base-only` (wheel), publish workflows (wheel + sdist) |
+| No tenant identifiers in tracked files or built dists (#821) | `scripts/scrub_fixtures.py --check` (UUIDs outside `ALLOWED_UUIDS`, platform hosts, provider account headers, API instance IDs) | `typecheck-and-lint`, `base-only` (wheel), publish workflows (wheel + sdist) |
 | No dead parameters or stale suppressions | ruff `ARG`, `RUF100`, `TRY203` | `ruff check .` |
 | Logging convention (#717) | ruff `BLE`, `LOG`, `G`; `tests/unit/test_logging.py` (DEBUG records for retry and 401 refresh; no header value in any record) | `ruff check .`, `pytest` |
 | Public API surface (#719) | ruff `RUF022`, `SLF001`; `tests/unit/test_public_api_surface.py`; `tests/unit/test_public_api_snapshot.py` (the stable surface, #1425); `tests/unit/test_architecture.py` (no cross-package private import, #729) | `ruff check .`, `pytest` |
