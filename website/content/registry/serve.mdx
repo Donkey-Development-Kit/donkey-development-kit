@@ -151,6 +151,18 @@ recently finished tasks (completed, failed, canceled or rejected) stay readable
 with `GetTask`. Older ones are dropped, so a long-running server doesn't grow
 without bound. A task that is still running is never dropped.
 
+Each task belongs to the caller that created it. The server reads the caller
+from the ASGI scope's `user`, which only an authentication middleware sets,
+for example Starlette's `AuthenticationMiddleware` wrapped around
+`build_app(handle)`. It never reads a request header for this, so a caller
+can't claim to be someone else. With a middleware, a caller lists, reads,
+continues and cancels only its own tasks. Without one, every caller counts as
+anonymous: `ListTasks` is refused with `-32004` (`UNSUPPORTED_OPERATION`), and a
+task can be reached only by its server-generated id, which only its creator
+gets back. The gateway authenticates consumers but doesn't separate their
+tasks, so serve one consumer per agent, or add a middleware, when consumers
+must not see each other's tasks.
+
 `donkey.serve()` blocks until the server stops. To mount the agent in your own
 ASGI server, or to test it in process, build the same app with
 `donkey_kit.a2a.build_app(handle)` and run it inside its ASGI lifespan, as

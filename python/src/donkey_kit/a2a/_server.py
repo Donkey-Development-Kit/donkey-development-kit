@@ -51,6 +51,25 @@ _MODES = ("text/plain", "application/json")
 # running is never dropped.
 _MAX_FINISHED_TASKS = 1000
 
+# The task-store owner of a caller with no verified identity. A verified
+# caller's owner is prefixed, so no user name can collide with it.
+_ANONYMOUS_OWNER = ""
+_USER_OWNER_PREFIX = "user:"
+
+
+def _task_owner(context: ServerCallContext) -> str:
+    """The task-store owner for a call: the verified caller, or the anonymous owner.
+
+    The a2a-sdk's call-context builder sets ``context.user`` from the ASGI
+    ``scope["user"]``, which only an authentication middleware in front of the
+    app sets. A request header is never read here, so a caller cannot claim
+    another caller's tasks. An authenticated user with an empty name is treated
+    as anonymous, never as a shared named owner.
+    """
+    user = context.user
+    name = str(user.user_name or "") if user.is_authenticated else ""
+    return _USER_OWNER_PREFIX + name if name else _ANONYMOUS_OWNER
+
 
 class _ASGIApp(Protocol):
     """The ASGI callable :func:`build_app` returns, so callers
@@ -188,7 +207,14 @@ def build_app(
     readable with ``GetTask``; an older one is dropped, so a long-running server
     does not grow without bound. A running task is never dropped.
 
-    The app authenticates no caller: the gateway in front of it does.
+    The app authenticates no caller: the gateway in front of it does. Tasks are
+    scoped to the verified caller the ASGI scope carries (``scope["user"]``, set
+    by an authentication middleware you wrap the app in, such as Starlette's
+    ``AuthenticationMiddleware``), so one caller never reads, lists, continues or
+    cancels another's task. Without one, every caller is anonymous: ``ListTasks``
+    is refused, and a task is reachable only by its server-generated id, which
+    only its creator is sent. Serve one consumer per agent, or add the
+    middleware, when callers must not share tasks.
 
     Args:
         handler: A callable marked with ``@donkey.agent``.
@@ -236,8 +262,8 @@ def build_app(
         from a2a.server.routes import create_agent_card_routes, create_jsonrpc_routes
         from a2a.server.routes.common import DefaultServerCallContextBuilder
         from a2a.server.tasks import InMemoryTaskStore, TaskUpdater
-        from a2a.types import AgentCard, TaskState
-        from a2a.utils.errors import VersionNotSupportedError
+        from a2a.types import AgentCard, ListTasksRequest, ListTasksResponse, TaskState
+        from a2a.utils.errors import UnsupportedOperationError, VersionNotSupportedError
         from starlette.applications import Starlette
     except ImportError as exc:
         raise _missing_extra(exc) from exc
@@ -252,10 +278,11 @@ def build_app(
 
     class _BoundedTaskStore(InMemoryTaskStore):
         """The a2a-sdk's store, keeping at most ``_MAX_FINISHED_TASKS`` finished
-        tasks: the oldest is deleted through the store's own ``delete``."""
+        tasks: the oldest is deleted through the store's own ``delete``. Each
+        task is stored under its caller's owner (:func:`_task_owner`)."""
 
         def __init__(self) -> None:
-            super().__init__()
+            super().__init__(owner_resolver=_task_owner)
             self._finished: OrderedDict[str, ServerCallContext] = OrderedDict()
 
         async def save(self, task: Task, context: ServerCallContext) -> None:
@@ -340,10 +367,23 @@ def build_app(
                 raise VersionNotSupportedError(message="This agent serves A2A 0.3.0 only")
             return super().build(request)
 
+    class _RequestHandler(DefaultRequestHandler):
+        async def on_list_tasks(
+            self, params: ListTasksRequest, context: ServerCallContext
+        ) -> ListTasksResponse:
+            # Anonymous callers share one owner, so a listing would show each
+            # one every other caller's tasks. Refuse it; GetTask by id remains.
+            if _task_owner(context) == _ANONYMOUS_OWNER:
+                raise UnsupportedOperationError(
+                    message="ListTasks needs an authenticated caller on this agent"
+                )
+            response: ListTasksResponse = await super().on_list_tasks(params, context)
+            return response
+
     card = AgentCard(
         **_card_fields(spec, url=url, version=version, protocol_version=protocol_version)
     )
-    handler_ = DefaultRequestHandler(
+    handler_ = _RequestHandler(
         agent_executor=_Executor(), task_store=_BoundedTaskStore(), agent_card=card
     )
     routes = [

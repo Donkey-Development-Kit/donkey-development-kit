@@ -362,3 +362,140 @@ async def test_legacy_server_rejects_wrong_or_malformed_header_before_handler(he
 def test_build_app_rejects_unknown_protocol_before_loading_handler() -> None:
     with pytest.raises(ValueError, match="unsupported A2A protocol version"):
         build_app(lambda: None, protocol_version="2.0")
+
+
+# --- Task ownership (GHSA-mp47-jqh9-fgxf) ---------------------------------------------------
+
+
+def _rpc(method: str, params: dict[str, Any]) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": 9, "method": method, "params": params}
+
+
+def _bearer_auth(app: Any) -> Any:
+    """Wrap ``app`` in Starlette's AuthenticationMiddleware: the bearer token is the user name.
+
+    It stands in for whatever verified-identity middleware a deployment puts in front.
+    """
+    from starlette.authentication import (
+        AuthCredentials,
+        AuthenticationBackend,
+        SimpleUser,
+    )
+    from starlette.middleware.authentication import AuthenticationMiddleware
+
+    class _Bearer(AuthenticationBackend):
+        async def authenticate(self, conn: Any) -> Any:
+            scheme, _, token = conn.headers.get("authorization", "").partition(" ")
+            if scheme.lower() != "bearer" or not token:
+                return None
+            return AuthCredentials(["authenticated"]), SimpleUser(token)
+
+    return AuthenticationMiddleware(app, backend=_Bearer())
+
+
+async def _post(client: httpx.AsyncClient, body: dict[str, Any], who: str | None) -> Any:
+    headers = {"A2A-Version": "1.0"}
+    if who is not None:
+        headers["Authorization"] = f"Bearer {who}"
+    response = await client.post("/", json=body, headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_an_authenticated_caller_never_sees_another_callers_task() -> None:
+    release = asyncio.Event()
+    started: list[str] = []
+
+    @Donkey.agent(name="private")
+    async def private(task: A2ATask) -> str:
+        """Holds the "wait" task open so it can be cancelled."""
+        if task.input == "wait":
+            started.append(task.task_id)
+            await release.wait()
+        return f"for the caller: {task.input}"
+
+    inner: Any = build_app(private, telemetry=False)
+    app = _bearer_auth(inner)
+    async with (
+        inner.router.lifespan_context(inner),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c,
+    ):
+        done = (await _post(c, _send("alice's secret"), "alice"))["result"]["task"]["id"]
+        waiting = asyncio.create_task(_post(c, _send("wait"), "alice"))
+        while not started:
+            await asyncio.sleep(0)
+        running = started[0]
+        # The SDK saves the task just after the handler starts: wait until its owner sees it.
+        for _ in range(200):
+            if "result" in await _post(c, _rpc("GetTask", {"id": running}), "alice"):
+                break
+            await asyncio.sleep(0.005)
+
+        listed = await _post(c, _rpc("ListTasks", {"includeArtifacts": True}), "bob")
+        got = await _post(c, _rpc("GetTask", {"id": done}), "bob")
+        cancelled = await _post(c, _rpc("CancelTask", {"id": running}), "bob")
+        follow_up = _send("bob continues")
+        follow_up["params"]["message"]["taskId"] = done
+        continued = await _post(c, follow_up, "bob")
+        anonymous = await _post(c, _rpc("GetTask", {"id": done}), None)
+        own = await _post(c, _rpc("ListTasks", {}), "alice")
+        own_get = await _post(c, _rpc("GetTask", {"id": running}), "alice")
+        release.set()
+        await waiting
+
+    assert listed["result"].get("tasks", []) == []
+    assert "alice" not in str(listed)
+    for refused in (got, cancelled, continued, anonymous):
+        assert "error" in refused, refused
+        assert "alice" not in str(refused)
+    # Bob's cancel did not reach Alice's running task.
+    assert own_get["result"]["status"]["state"] == "TASK_STATE_WORKING"
+    assert {t["id"] for t in own["result"]["tasks"]} == {done, running}
+
+
+async def test_list_tasks_is_refused_without_an_authenticated_caller() -> None:
+    app: Any = build_app(_echo(), telemetry=False)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c,
+    ):
+        task_id = (await _post(c, _send("first caller"), None))["result"]["task"]["id"]
+        listed = await _post(c, _rpc("ListTasks", {"includeArtifacts": True}), "anyone")
+        subscribed = await c.post(
+            "/", json=_rpc("SubscribeToTask", {"id": task_id}), headers={"A2A-Version": "1.0"}
+        )
+        # The creator, who was sent the server-generated id, can still read its task.
+        own = await _post(c, _rpc("GetTask", {"id": task_id}), None)
+    assert listed["error"]["code"] == -32004, listed
+    assert "authenticated caller" in listed["error"]["message"]
+    assert "first caller" not in str(listed)
+    assert "first caller" not in subscribed.text
+    assert "error" in subscribed.text
+    assert own["result"]["id"] == task_id
+
+
+def test_only_a_named_authenticated_user_gets_its_own_owner() -> None:
+    from a2a.auth.user import User
+    from a2a.server.context import ServerCallContext
+
+    class _User(User):
+        def __init__(self, name: str, authenticated: bool = True) -> None:
+            self._name, self._authenticated = name, authenticated
+
+        @property
+        def is_authenticated(self) -> bool:
+            return self._authenticated
+
+        @property
+        def user_name(self) -> str:
+            return self._name
+
+    def owner(user: User | None = None) -> str:
+        context = ServerCallContext() if user is None else ServerCallContext(user=user)
+        return a2a_server._task_owner(context)
+
+    anonymous = owner()
+    assert owner(_User("")) == anonymous  # authenticated but nameless: never a shared name
+    assert owner(_User("alice", authenticated=False)) == anonymous
+    assert owner(_User("alice")) != anonymous
+    assert owner(_User("alice")) != owner(_User("bob"))
