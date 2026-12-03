@@ -304,6 +304,41 @@ async def test_resuming_the_graph_as_another_user_is_refused() -> None:
     assert seen == []
 
 
+async def test_a_later_caller_on_the_thread_never_rides_an_earlier_pause() -> None:
+    """GHSA-6fgj: the same tool and arguments paused again on a thread, by
+    another user, get a fresh approval id and run as that user, both while the
+    first pause is still pending and after it was approved."""
+    seen: list[tuple[str | None, str | None]] = []
+    graph = _identity_graph(seen).compile(checkpointer=MemorySaver())
+    thread = _thread("t-shared")
+
+    async with Donkey(_cfg()) as donkey:
+        async with donkey.as_user(token="token-alice"):
+            first = pending_approvals(graph.invoke({"ticket_id": "T-1"}, thread))
+        # Bob asks for the same refund on the same thread while Alice's waits.
+        async with donkey.as_user(token="token-bob"):
+            second = pending_approvals(graph.invoke({"ticket_id": "T-1"}, thread))
+        assert first[0].id != second[0].id
+        graph.invoke(approve(second[0], by="m.keller").native, thread)
+        # And again after Bob's was approved and ran.
+        async with donkey.as_user(token="token-carol"):
+            third = pending_approvals(graph.invoke({"ticket_id": "T-1"}, thread))
+        assert third[0].id not in {first[0].id, second[0].id}
+        graph.invoke(approve(third[0], by="m.keller").native, thread)
+
+    assert seen == [("token-bob", None), ("token-carol", None)]
+
+
+def test_the_approval_id_is_stable_from_pause_to_resume(spans: Any) -> None:
+    ran: list[tuple[str, float, str | None]] = []
+    graph = _refund_graph(ran).compile(checkpointer=MemorySaver())
+    thread = _thread("t-stable")
+    (paused,) = pending_approvals(graph.invoke({"ticket_id": "T-1", "amount": 1.0}, thread))
+    graph.invoke(approve(paused, by="m.keller").native, thread)
+    assert [a["donkey.approval.id"] for _, a in _events(spans)] == [paused.id, paused.id]
+    assert len(ran) == 1
+
+
 def test_outside_a_run_the_pause_and_the_tool_share_a_correlation_id() -> None:
     ran: list[tuple[str, float, str | None]] = []
     graph = _refund_graph(ran).compile(checkpointer=MemorySaver())

@@ -179,6 +179,8 @@ jobs:
           - lane: auto
             branch: bot/lock-refresh-auto
             title: "chore(deps): refresh the PR CI lock (auto lane)"
+    # #1980: the bot key is an environment secret, so only this job can read it.
+    environment: lock-bot
     permissions:
       contents: write
       pull-requests: write
