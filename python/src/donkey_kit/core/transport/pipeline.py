@@ -44,7 +44,6 @@ from .headers import (
     _CheckedEndpoints,
     _request_correlation_id,
     _resolve_header_names,
-    _strip_governance_headers,
     credential_headers,
     effective_cost_tags,
 )
@@ -59,6 +58,7 @@ from .policy import (
     decide_retry,
     refusal,
 )
+from .unchecked_origin import _strip_governance_headers
 
 if TYPE_CHECKING:
     from httpx._client import UseClientDefault

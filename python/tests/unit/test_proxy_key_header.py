@@ -209,6 +209,32 @@ def test_the_crewai_interceptor_strips_it() -> None:
     assert _HEADER not in interceptor.on_outbound(request).headers
 
 
+def test_the_crewai_interceptor_strips_governance_headers_off_unchecked_origins() -> None:
+    """#2005: the attribution and cost headers CrewAI carries as ``extra_headers``
+    reach the gateway origin only, never another origin."""
+    pytest.importorskip("crewai")
+    from donkey_kit.core.cost import CostTags
+    from donkey_kit.core.transport import attribution_headers
+    from donkey_kit.integrations.crewai import CrewAIAdapter
+
+    cfg = _cfg(application_name="billing", send_cost_headers=True, cost=CostTags(team="finance"))
+    adapter = CrewAIAdapter(cfg, DonkeyAsyncClient(cfg, None))
+    interceptor = adapter.connection_kwargs()["interceptor"]
+    governance = attribution_headers(cfg)
+    assert governance  # the snapshot carries the attribution and cost headers
+    headers = {**governance, _HEADER: _KEY}
+
+    other = httpx.Request("GET", f"{_OTHER}/x", headers=headers)
+    sent = interceptor.on_outbound(other).headers
+    assert not any(name in sent for name in governance)
+    assert _HEADER not in sent
+
+    gateway = httpx.Request("GET", f"{_PROXY}/openai/x", headers=headers)
+    kept = interceptor.on_outbound(gateway).headers
+    assert all(kept[name] == value for name, value in governance.items())
+    assert kept[_HEADER] == _KEY
+
+
 # --- the name -----------------------------------------------------------------------
 
 
