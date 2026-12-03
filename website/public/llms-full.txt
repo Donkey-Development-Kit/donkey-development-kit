@@ -4166,6 +4166,10 @@ recently finished tasks (completed, failed, canceled or rejected) stay readable
 with `GetTask`. Older ones are dropped, so a long-running server doesn't grow
 without bound. A task that is still running is never dropped.
 
+Request bodies are capped at 4 MiB, the same cap as `donkey dev` and the
+simulator. A larger `POST` gets a plain-text `413` before the `a2a-sdk` reads
+it, so one large request can't make the server buffer it in memory.
+
 `donkey.serve()` blocks until the server stops. To mount the agent in your own
 ASGI server, or to test it in process, build the same app with
 `donkey_kit.a2a.build_app(handle)` and run it inside its ASGI lifespan, as
