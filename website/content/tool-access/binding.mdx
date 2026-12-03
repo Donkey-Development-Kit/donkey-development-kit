@@ -285,6 +285,19 @@ An allow or deny entry that matches no tool on any server raises `ConfigError`
 once the tools are listed, at `describe()` or at bind time. A typo then can't
 empty the set or leave a tool you meant to deny exposed.
 
+Both lists fail closed when a server varies a tool's name. A deny entry ignores
+case and Unicode compatibility forms (NFKC, then casefolding), so
+`deny=["delete_*"]` also drops `Delete_user` and a fullwidth `ｄelete_user`.
+Any deny list also drops a tool whose name still has a non-ASCII character
+after that, such as `dеlete_user` with a Cyrillic `е`, because no pattern can
+reliably match a lookalike from another script. Each tool dropped for that
+reason is logged at `WARNING` on the `donkey_kit.tools.session` logger
+whenever `filter()` or a listing applies the deny list. The warning names the
+server and the tool, escaped to code points (`'d\u0435lete_user'`), and never
+includes the description. To keep such a tool, check its name, then narrow with
+`allow=` or `predicate=` instead of `deny=`. An allow entry stays exact, so
+`allow=["get_user"]` never admits `Get_user`.
+
 `filter(servers=[...])` narrows the servers instead, by asset ID or
 coordinates, exact or glob. It applies before any tool is listed, so a server
 it drops is never connected to. An entry that matches no server in the set
