@@ -365,10 +365,11 @@ _CORE_MODULE_BUDGET = 500  # lines
 # shrinks the file, and drop the entry once the file is within budget. The
 # transport split (#728) left no transport module past it.
 _OVERSIZED_CORE_MODULES = {
-    "config.py": 1065,  # +6: telemetry_logs switch (#1945); +6: hard-link refusal (#1993)
+    # +6: telemetry_logs (#1945); +6: hard-link refusal (#1993); +4: inbound trust (#1988)
+    "config.py": 1069,
     "errors.py": 1038,  # +9: OWASP category per refusal (#318)
     "lastcall.py": 828,
-    "telemetry.py": 652,  # +7: donkey.residency (#239); +10: GenAiSpan.as_context (#1945)
+    "telemetry.py": 654,  # +7: donkey.residency (#239); +10: as_context (#1945); +2: #1988
 }
 
 

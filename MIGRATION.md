@@ -7,6 +7,9 @@ when they may change, is in [API stability](docs/api-stability.md).
 <!-- toc -->
 **Contents**
 
+- [0.4.0: the hidden donkey status command is removed, and a served agent mints its own run](#040-the-hidden-donkey-status-command-is-removed-and-a-served-agent-mints-its-own-run)
+  - [1. The hidden donkey status command is removed](#1-the-hidden-donkey-status-command-is-removed)
+  - [2. A served agent no longer adopts its caller's correlation ID](#2-a-served-agent-no-longer-adopts-its-callers-correlation-id)
 - [0.4.0: the hidden donkey status command is removed, and a locked set refuses whole-server bindings](#040-the-hidden-donkey-status-command-is-removed-and-a-locked-set-refuses-whole-server-bindings)
   - [1. The hidden donkey status command is removed](#1-the-hidden-donkey-status-command-is-removed)
   - [2. A locked ToolSet refuses whole-server bindings](#2-a-locked-toolset-refuses-whole-server-bindings)
@@ -83,6 +86,7 @@ when they may change, is in [API stability](docs/api-stability.md).
   - [17. donkey-kit[all] leaves out the seven connection_kwargs() frameworks](#17-donkey-kitall-leaves-out-the-seven-connection_kwargs-frameworks)
 <!-- tocstop -->
 
+## 0.4.0: the hidden `donkey status` command is removed, and a served agent mints its own run
 ## 0.4.0: the hidden `donkey status` command is removed, and a locked set refuses whole-server bindings
 
 Two changes since `0.3.0` can affect existing code.
@@ -101,6 +105,26 @@ exit `3`.
 for each published MCP server and A2A agent, and `donkey doctor` reports whether
 the gateway answers.
 
+### 2. A served agent no longer adopts its caller's correlation ID
+
+**Who:** agents served with `donkey.serve()`, `donkey dev` or
+`donkey_kit.a2a.build_app()` that rely on a caller's `X-Correlation-Id` or
+`traceparent` carrying through, for example a supervisor whose run should reach
+its sub-agents' model calls. Any client that could reach the agent could choose
+that ID, so it is no longer trusted by default (#1988,
+[ADR 0037](docs/adr/0037-inbound-correlation-is-untrusted-by-default.md)).
+
+**Symptom:** `task.correlation_id` and the downstream `X-Correlation-Id` are a
+fresh 32-character hex ID, not the caller's. The `donkey.a2a.task` span's
+`donkey.correlation_id.source` is `minted`, the caller's ID is on
+`donkey.correlation_id.caller`, and the span starts its own trace with a link to
+the caller's span instead of joining it.
+
+**Fix:** if the gateway is the only caller that can reach the agent, set
+`trust_inbound_correlation = true` (or `DONKEY_TRUST_INBOUND_CORRELATION=true`,
+or `DonkeyConfig(trust_inbound_correlation=True)`). For an app you build
+yourself, pass `build_app(..., trust_inbound_correlation=True)`.
+`donkey.run_from_headers()` is unchanged and still adopts.
 ### 2. A locked `ToolSet` refuses whole-server bindings
 
 **Who:** code that builds a set with `donkey.tools.discover(locked=True)` and

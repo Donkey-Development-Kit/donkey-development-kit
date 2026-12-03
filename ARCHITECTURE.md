@@ -214,8 +214,9 @@ Beside it:
   `donkey.evaluate(...)` is then handed the ledger and its number is recorded as
   `donkey.evaluation.score`. `telemetry` sits above `correlation`, so `donkey.py`
   passes `telemetry.tracer` into `run_scope` rather than `runspan` importing it.
-  `inbound` binds the run for one inbound A2A task (#225): it adopts the
-  caller's `X-Correlation-Id` or mints one, enters `run_scope`, and opens the
+  `inbound` binds the run for one inbound A2A task (#225): it mints a run ID
+  and records the caller's `X-Correlation-Id` beside it, or adopts that ID only
+  when the server trusts its caller (`trust_inbound_correlation`, #1988), enters `run_scope`, and opens the
   `donkey.a2a.task` span. It takes headers as a plain mapping, so it imports no
    `a2a-sdk` or `starlette`; `a2a` calls it, and so could another inbound surface.
    It also owns `outbound_call()` and frozen `OutboundRun` (#1395): one

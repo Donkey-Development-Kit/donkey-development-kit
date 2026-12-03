@@ -104,6 +104,31 @@ def test_agent_version_sets_the_cards_version(
     assert seen["version"] == expected
 
 
+@pytest.mark.parametrize(("env", "expected"), [(None, False), ("true", True)])
+def test_dev_passes_trust_inbound_correlation_from_config(
+    project: dict[str, Any], monkeypatch: pytest.MonkeyPatch, env: str | None, expected: bool
+) -> None:
+    """#1988: ``donkey dev`` serves with the configured trust, off by default."""
+    import donkey_kit.a2a
+
+    if env is None:
+        monkeypatch.delenv("DONKEY_TRUST_INBOUND_CORRELATION", raising=False)
+    else:
+        monkeypatch.setenv("DONKEY_TRUST_INBOUND_CORRELATION", env)
+    seen: dict[str, Any] = {}
+    build_app = donkey_kit.a2a.build_app
+
+    def _build_app(handler: Any, **kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return build_app(handler, **kwargs)
+
+    monkeypatch.setattr("donkey_kit.a2a.build_app", _build_app)
+    result = runner.invoke(app, ["dev", "dev_agent_1284:handle"])
+
+    assert result.exit_code == 0, _combined(result)
+    assert seen["trust_inbound_correlation"] is expected
+
+
 def test_dev_version_is_no_longer_an_option(project: dict[str, Any]) -> None:
     """#1428: the card's version is ``--agent-version``; ``--version`` has no alias."""
     result = runner.invoke(app, ["dev", "dev_agent_1284:handle", "--version", "1.4.0"])
