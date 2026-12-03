@@ -10722,6 +10722,14 @@ values it found.
   The file's comments also say that URLs must use `https://`, that `localhost`
   is accepted over plain `http://`, and that `DONKEY_ALLOW_HTTP=1` in the
   environment (not in the file) allows plain `http://` to other hosts.
+- **Keeps the local overlay out of git.** In a git repository where
+  `.donkey-kit.local.toml` is not already ignored, `init` appends
+  `/.donkey-kit.local.toml` to the `.gitignore` beside the generated file
+  (creating it if needed), keeps every existing line, and says so. A repeat run
+  adds nothing, and outside a repository `init` writes no `.gitignore`. If the
+  `.gitignore` can't be updated (a symlink, say), `init` still writes the
+  project file and prints a warning naming the line to add. `donkey scaffold`
+  does the same when it writes `.donkey-kit.toml`.
 - **Idempotent.** An existing file is left untouched, and `init` exits `0`,
   unless you pass `--force`.
 - **`--force` regenerates the whole file.** It is not a merge: tables `init`
