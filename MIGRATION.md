@@ -7,12 +7,17 @@ when they may change, is in [API stability](docs/api-stability.md).
 <!-- toc -->
 **Contents**
 
-- [0.4.0: the hidden donkey status command is removed, and a served agent mints its own run](#040-the-hidden-donkey-status-command-is-removed-and-a-served-agent-mints-its-own-run)
+- [0.4.0: the hidden donkey status command is removed, and local servers, approvals and tool filters are stricter](#040-the-hidden-donkey-status-command-is-removed-and-local-servers-approvals-and-tool-filters-are-stricter)
   - [1. The hidden donkey status command is removed](#1-the-hidden-donkey-status-command-is-removed)
   - [2. A served agent no longer adopts its caller's correlation ID](#2-a-served-agent-no-longer-adopts-its-callers-correlation-id)
-- [0.4.0: the hidden donkey status command is removed, and a locked set refuses whole-server bindings](#040-the-hidden-donkey-status-command-is-removed-and-a-locked-set-refuses-whole-server-bindings)
-  - [1. The hidden donkey status command is removed](#1-the-hidden-donkey-status-command-is-removed)
-  - [2. A locked ToolSet refuses whole-server bindings](#2-a-locked-toolset-refuses-whole-server-bindings)
+  - [3. A locked ToolSet refuses whole-server bindings](#3-a-locked-toolset-refuses-whole-server-bindings)
+  - [4. A paused approval resumes only for the caller that requested it](#4-a-paused-approval-resumes-only-for-the-caller-that-requested-it)
+  - [5. A served agent refuses ListTasks without a verified caller](#5-a-served-agent-refuses-listtasks-without-a-verified-caller)
+  - [6. Local listeners refuse requests they used to accept](#6-local-listeners-refuse-requests-they-used-to-accept)
+  - [7. Attribution, cost and cache headers go only to checked origins](#7-attribution-cost-and-cache-headers-go-only-to-checked-origins)
+  - [8. A hard-linked project config file is refused, and expires_in is checked](#8-a-hard-linked-project-config-file-is-refused-and-expires_in-is-checked)
+  - [9. Tool deny filters match more names](#9-tool-deny-filters-match-more-names)
+  - [10. Reads from MCP servers and registries are bounded](#10-reads-from-mcp-servers-and-registries-are-bounded)
 - [0.3.0: the 0.2.0 CLI forms are removed, and a spent wallet is WalletExhausted](#030-the-020-cli-forms-are-removed-and-a-spent-wallet-is-walletexhausted)
   - [1. The 0.2.0 donkey expose and donkey preflight forms are removed](#1-the-020-donkey-expose-and-donkey-preflight-forms-are-removed)
   - [2. A spent model wallet raises WalletExhausted](#2-a-spent-model-wallet-raises-walletexhausted)
@@ -86,10 +91,10 @@ when they may change, is in [API stability](docs/api-stability.md).
   - [17. donkey-kit[all] leaves out the seven connection_kwargs() frameworks](#17-donkey-kitall-leaves-out-the-seven-connection_kwargs-frameworks)
 <!-- tocstop -->
 
-## 0.4.0: the hidden `donkey status` command is removed, and a served agent mints its own run
-## 0.4.0: the hidden `donkey status` command is removed, and a locked set refuses whole-server bindings
+## 0.4.0: the hidden `donkey status` command is removed, and local servers, approvals and tool filters are stricter
 
-Two changes since `0.3.0` can affect existing code.
+Ten changes since `0.3.0` can affect existing code. Items 4 to 6 are security
+fixes: they change which requests a server or an approval accepts.
 
 ### 1. The hidden `donkey status` command is removed
 
@@ -125,7 +130,7 @@ the caller's span instead of joining it.
 or `DonkeyConfig(trust_inbound_correlation=True)`). For an app you build
 yourself, pass `build_app(..., trust_inbound_correlation=True)`.
 `donkey.run_from_headers()` is unchanged and still adopts.
-### 2. A locked `ToolSet` refuses whole-server bindings
+### 3. A locked `ToolSet` refuses whole-server bindings
 
 **Who:** code that builds a set with `donkey.tools.discover(locked=True)` and
 binds it with `adk()`, `strands()`, `openai_agents()`, `agent_framework()` or
@@ -141,6 +146,116 @@ time, before any request is sent. It used to bind without the check.
 To keep one of the other five frameworks, discover without `locked=True`; you
 can still run `await donkey.tools.discover(locked=True)` followed by
 `await tools.describe()` in CI to detect drift without binding.
+
+### 4. A paused approval resumes only for the caller that requested it
+
+**Who:** code that uses framework-native approvals (`interrupt()` in LangGraph,
+the OpenAI Agents, ADK and Strands approval flows) with more than one caller on
+one thread, and anything that resumes a LangGraph pause across an upgrade
+(#2055, [ADR 0038](docs/adr/0038-native-approval-ids-bind-one-requester.md)).
+
+**Symptom:** `AuthError` when a different requester answers an approval id that
+is still held for someone else, and `AuthError` with "no recorded requester" when
+you resume a LangGraph pause that a release before 0.4.0 checkpointed. The
+LangGraph approval id now includes the paused task's checkpoint namespace, so a
+later run of the same node gets a new id.
+
+**Fix:** request the approval again after upgrading. The same requester
+repeating its own call for an id it already holds behaves as before.
+
+### 5. A served agent refuses `ListTasks` without a verified caller
+
+**Who:** agents served with `donkey.serve()` or `donkey_kit.a2a.build_app()`
+whose clients call `ListTasks`, or read a task they did not create (#2056).
+
+**Symptom:** `ListTasks` returns `-32004 UNSUPPORTED_OPERATION` when the request
+carries no verified identity. With an authentication middleware that sets the
+ASGI `scope["user"]`, `GetTask`, `CancelTask`, `SubscribeToTask`, `ListTasks`
+and a `SendMessage` that names a `taskId` stay within the caller's own tasks. A
+task is still reachable by its server-generated id.
+
+**Fix:** put an authentication middleware in front of the app if clients need to
+list their tasks, or stop calling `ListTasks`. The identity is never read from a
+request header.
+
+### 6. Local listeners refuse requests they used to accept
+
+**Who:** anything that talks to `donkey serve`, `build_app()`, `donkey dev`,
+`donkey mock` or the simulator behind the conformance `gateway` fixture through a
+name, proxy, browser or client the listener did not expect (#2057, #2012).
+
+**Symptom:** over a loopback interface, a `Host` that is not loopback,
+`host.docker.internal` or the configured host (the agent card's URL, or
+`--host`) gets `400`, and a non-`GET` request that carries another `Origin` gets
+`403`. The A2A listeners answer `415` to a `POST` whose `Content-Type` is not
+`application/json`, on every interface. A served agent answers a request body
+over 4 MiB with `413` before the SDK reads it (`donkey dev` and the simulator
+already did). A request that arrives on a non-loopback interface skips
+the `Host` and `Origin` checks.
+
+**Fix:** reach the listener by the host it was configured with, or pass
+`--host` (or put the name in the card URL). Send `Content-Type: application/json`
+and keep bodies under 4 MiB.
+
+### 7. Attribution, cost and cache headers go only to checked origins
+
+**Who:** code that sends a call to a URL other than the gateway and control-plane
+endpoints the client was configured for, relies on a redirect that crosses
+origins, or passes `donkey.run(id=...)` a value with unusual characters (#2021,
+#2005, [ADR 0035](docs/adr/0035-governance-headers-follow-credentials.md)).
+
+**Symptom:** a request to an origin the client was not checked for carries no
+attribution, cost or cache headers, the same rule the credential headers already
+follow. Framework-set copies are removed too, including renamed cost headers, and
+this includes the CrewAI adapter. Correlation and call IDs are still sent.
+`donkey.run(id=...)` raises `ConfigError` for an id that does not match
+`[A-Za-z0-9._:-]{1,128}`.
+
+**Fix:** send governed calls to the configured endpoints, and give
+`donkey.run(id=...)` an id of that shape, or drop the argument to get a minted
+one.
+
+### 8. A hard-linked project config file is refused, and `expires_in` is checked
+
+**Who:** projects whose `.donkey-kit.toml` or `.donkey-kit.local.toml` is a hard
+link, and token endpoints that return an unusual `expires_in` (#2020).
+
+**Symptom:** `ConfigError` for a working-directory config file with more than one
+hard link, as for a link that points outside the working directory. `AuthError`
+for a token response whose `expires_in` is not a finite, non-negative number. A
+cached token now lives at most 24 hours.
+
+**Fix:** replace the hard link with a copy of the file. A conforming token
+endpoint needs no change.
+
+### 9. Tool `deny` filters match more names
+
+**Who:** code that builds a `ToolSet` with `filter(deny=[...])` (#2013, #2061).
+
+**Symptom:** a deny entry now ignores case, Unicode compatibility forms and
+invisible characters, and reads a lookalike from another script as the character
+it imitates, so `deny=["delete_*"]` also drops `Delete_user` and a `dеlete_user`
+with a Cyrillic `е`. Tools you kept before can disappear. Any deny list also drops
+a tool whose name has a character that cannot be read (a control, unassigned or
+private-use code point), and logs a warning that names it. `allow` entries stay
+exact.
+
+**Fix:** none needed if the extra drops are what you meant. To keep such a tool,
+name it in `allow`; deny still wins, so remove the deny entry that matches it.
+
+### 10. Reads from MCP servers and registries are bounded
+
+**Who:** code that lists tools from a very large MCP server, runs `search()` with
+a filter that discards most pages, or fetches large agent cards and Exchange
+files (#2011).
+
+**Symptom:** `tools/list` stops after 100 pages or 10,000 tools, and a repeated
+cursor raises `ToolInvocationError`. `registry.search()` stops after 40 pages,
+and a full page with nothing new raises `RegistryError`. A live agent card over
+1 MiB, and a pre-signed Exchange POM or JSON download over 16 MiB, is not read.
+
+**Fix:** narrow the query or the filter, or split the server. A server within
+these bounds is unaffected.
 
 ## 0.3.0: the 0.2.0 CLI forms are removed, and a spent wallet is WalletExhausted
 
