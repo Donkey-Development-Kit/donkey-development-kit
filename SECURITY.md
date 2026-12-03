@@ -18,7 +18,7 @@ release of the **latest minor line**; older lines get no backports.
 
 | Version | Supported |
 | --- | --- |
-| 0.3.x (latest release) | Yes |
+| 0.4.x (latest release) | Yes |
 | Anything older, and `.devN` / `rcN` pre-releases once the final is out | No |
 
 ## Reporting a vulnerability
