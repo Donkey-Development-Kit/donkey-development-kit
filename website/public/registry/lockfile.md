@@ -18,6 +18,11 @@ different.
 `donkey.tools.lock()`, `discover(locked=True)` and `donkey_kit.ToolLockDrift`
 are **Provisional**: they may change in a minor release, with a migration note.
 
+  The lock pins what a tool's description and schema **say**; it does not
+  judge whether that text is safe. A description is part of the model's
+  prompt, so review it before you lock. A re-lock diff only names the tools
+  whose digest changed, so read those tools' text again before you commit it. See [Tool descriptions are untrusted input](https://docs.donkey-kit.dev/tool-access/binding.md#tool-descriptions-are-untrusted-input).
+
 ## Write the lock
 
 `donkey.tools.lock()` discovers servers the way
@@ -123,6 +128,7 @@ the same metadata snapshot guarantee.
 | A pinned server is no longer discovered | `ToolLockDrift`, `kind="server_missing"`, raised by `discover()` before any connection |
 | A pinned tool is no longer listed (removed, or renamed by Tool Mapping) | `ToolLockDrift`, `kind="tool_missing"` |
 | A pinned tool's descriptor changed | `ToolLockDrift`, `kind="changed"` |
+| The gateway lists a pinned tool's name more than once | `ToolLockDrift`, `kind="changed"`, even when one of the entries matches the pin |
 | The gateway lists a tool the lock does not pin | Not drift: the tool is dropped, logged as a warning, and listed in `ToolSet.excluded` with `reason="unpinned"` |
 | Discovery finds a server the lock does not pin | Not drift: the server is dropped, with a warning |
 | `donkey.lock` is missing, not valid JSON, or in a format this SDK does not read | `ConfigError`, before any discovery |

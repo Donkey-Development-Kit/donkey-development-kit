@@ -151,6 +151,22 @@ next refresh replaces it. Never add a ceiling (`§8.4`). The branch belongs to
 the workflow, so don't push to it by hand. A failed run opens or updates one
 issue labelled `lock-refresh-failure`.
 
+**The job that runs the new lock holds no write token (#1979).** Each lane is
+two jobs. `resolve` compiles the lock, installs it, regenerates the docs and
+writes the result as a patch artifact. It has `contents: read`, no secret and
+no persisted credentials. `publish` checks out `develop`, installs nothing,
+and runs only `python scripts/apply_lock_refresh.py`, which applies the patch
+only when it edits text in `python/constraints/*.txt`, `.pre-commit-config.yaml`
+and the `.md`, `.mdx` and `.txt` pages the refresh regenerates. It refuses
+binary hunks, mode changes, symlinks, other paths and a lock that no longer
+parses. A patch built on an older `develop` tip is dropped, and the next run
+rebuilds it. Only after that does `publish` mint the lock bot token, commit,
+push and open the PR. The classifier then checks the regenerated files by
+their content, not their path: `.pre-commit-config.yaml` must equal the
+ruff and import-linter sync of the new lint lock, and a regenerated page may
+change only version numbers, each to a version some lock pin moved to.
+Anything else makes the auto PR wait for a maintainer.
+
 The script refuses a refresh that moves any pin backwards (#1880). `uv` backtracks
 to older releases when a new one can't resolve, for instance when a framework caps
 a shared dependency (#1858), and committing that would ship a downgrade as a bump.
@@ -175,7 +191,8 @@ release; no added or removed package; never the release toolchain lock) and
 holds every other pin at its committed version. A file it cannot settle stays
 as committed, with a `::notice::`. After the commit, the job runs
 `python scripts/classify_lock_refresh.py --base HEAD~1 --head HEAD --allow-minor`,
-which exits 0 only when every changed pin is a patch or a stable minor, and puts
+which exits 0 only when every changed pin is a patch or a stable minor and every
+regenerated file matches the lock (above), and puts
 its verdict in the PR body. Before the force-push it disarms any auto-merge on
 the open PR. When the classifier approved and the token came from the lock bot
 app, it then arms squash auto-merge pinned to the commit it pushed, so `ci-ok`

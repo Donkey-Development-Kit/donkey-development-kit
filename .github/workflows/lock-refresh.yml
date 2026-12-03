@@ -52,6 +52,18 @@
 # untrusted code with this token. Event values reach `run:` bodies through
 # env:, never interpolated. The checkout persists no credentials (docs/ci.md
 # convention 7), so the push passes the token explicitly through env:.
+#
+# Two jobs per lane, so the code a fresh resolve pulls in never shares a job
+# with a write token (#1979):
+#   resolve  installs the new lock and runs it (the docs generator imports the
+#            package). No secret, a read-only token, no persisted credentials.
+#            Its output is a patch, uploaded as an artifact.
+#   publish  installs nothing and runs only this repository's own stdlib
+#            scripts from `develop`. scripts/apply_lock_refresh.py refuses the
+#            patch unless it is text edits to the constraints files and the
+#            files regenerated from them. Only then does the job mint the lock
+#            bot token, commit, push and open the PR, and the classifier checks
+#            the regenerated files' content before auto-merge is armed.
 
 name: Lock refresh
 
@@ -73,7 +85,7 @@ defaults:
     working-directory: python
 
 jobs:
-  refresh:
+  resolve:
     # A manual run, or a green nightly on this repository's develop branch.
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -86,37 +98,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - lane: manual
-            branch: bot/lock-refresh
-            title: "chore(deps): refresh the PR CI lock"
-          - lane: auto
-            branch: bot/lock-refresh-auto
-            title: "chore(deps): refresh the PR CI lock (auto lane)"
+        lane: [manual, auto]
+    # This job runs the freshly resolved dependencies, so it holds nothing
+    # worth stealing: no secret, and a token that can only read (#1979).
     permissions:
-      contents: write
-      pull-requests: write
-    env:
-      LANE: ${{ matrix.lane }}
-      BRANCH: ${{ matrix.branch }}
-      TITLE: ${{ matrix.title }}
+      contents: read
     steps:
-      # The lock bot's identity (ADR 0029). Skipped until a maintainer
-      # configures the app; the steps below then fall back as the header says.
-      - name: Mint the lock bot token
-        id: app-token
-        if: vars.LOCK_BOT_CLIENT_ID != ''
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.LOCK_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.LOCK_BOT_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: develop
-          # No token is left in .git/config (docs/ci.md convention 7); the push
-          # below passes the token explicitly.
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -147,7 +137,107 @@ jobs:
       - name: Regenerate the site's llms outputs
         working-directory: website
         run: node scripts/generate-llms.mjs
+      - name: Write the refresh as a patch
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/lock-refresh"
+          mkdir -p "$out"
+          git rev-parse HEAD > "$out/base.txt"
+          if [ -z "$(git status --porcelain -- constraints)" ]; then
+            echo "The lock is current; nothing to refresh."
+            : > "$out/lock-refresh.patch"
+            exit 0
+          fi
+          # Only a moved lock opens a PR; the regenerated docs ride along with it,
+          # and so do the pre-commit hook pins compile_constraints.py moved to
+          # the new lint lock (tests/unit/test_noxfile.py holds them equal, #1206).
+          # tests/unit/test_classify_lock_refresh.py holds this list equal to the
+          # files the classifier lets ride along.
+          git add constraints README.md ../README.md ../ARCHITECTURE.md ../docs ../website/content ../website/public ../.pre-commit-config.yaml
+          git diff --cached --no-ext-diff --no-textconv --no-renames > "$out/lock-refresh.patch"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lock-refresh-${{ matrix.lane }}
+          path: ${{ runner.temp }}/lock-refresh/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    # Each lane whose resolve leg finished. A lane whose leg failed has no
+    # artifact, so its publish leg fails too and the alert job reports it.
+    needs: [resolve]
+    if: ${{ !cancelled() && (needs.resolve.result == 'success' || needs.resolve.result == 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: manual
+            branch: bot/lock-refresh
+            title: "chore(deps): refresh the PR CI lock"
+          - lane: auto
+            branch: bot/lock-refresh-auto
+            title: "chore(deps): refresh the PR CI lock (auto lane)"
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      LANE: ${{ matrix.lane }}
+      BRANCH: ${{ matrix.branch }}
+      TITLE: ${{ matrix.title }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          # No token is left in .git/config (docs/ci.md convention 7); the push
+          # below passes the token explicitly.
+          persist-credentials: false
+      # Only for this repository's stdlib scripts: this job installs no package.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      # Outside the checkout: the artifact is untrusted data, never run.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lock-refresh-${{ matrix.lane }}
+          path: ${{ runner.temp }}/lock-refresh
+      - name: Check the patch and apply it
+        id: apply
+        run: |
+          set -euo pipefail
+          in="$RUNNER_TEMP/lock-refresh"
+          base=$(head -c 64 "$in/base.txt" | tr -d '\n')
+          if ! printf '%s' "$base" | grep -Eqx '[0-9a-f]{40}'; then
+            echo "::error::the resolve job's base is not a commit SHA"
+            exit 1
+          fi
+          if [ "$base" != "$(git rev-parse HEAD)" ]; then
+            echo "::notice::develop moved since the resolve job; the next run refreshes from the new tip."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python scripts/apply_lock_refresh.py "$in/lock-refresh.patch"
+          if git diff --cached --quiet -- constraints; then
+            echo "The lock is current; nothing to refresh."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      # The lock bot's identity (ADR 0029), minted only once the patch has
+      # passed. Skipped until a maintainer configures the app; the steps below
+      # then fall back as the header says.
+      - name: Mint the lock bot token
+        id: app-token
+        if: vars.LOCK_BOT_CLIENT_ID != '' && steps.apply.outputs.changed == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.LOCK_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.LOCK_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Commit, push, open or update the lock-refresh PR, and arm auto-merge
+        if: steps.apply.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.LOCK_REFRESH_TOKEN || github.token }}
           AUTO_MERGE: ${{ steps.app-token.outputs.token != '' }}
@@ -155,19 +245,10 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          if [ -z "$(git status --porcelain -- constraints)" ]; then
-            echo "The lock is current; nothing to refresh."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -C "$BRANCH"
-          # Only a moved lock opens a PR; the regenerated docs ride along with it,
-          # and so do the pre-commit hook pins compile_constraints.py moved to
-          # the new lint lock (tests/unit/test_noxfile.py holds them equal, #1206).
-          # tests/unit/test_classify_lock_refresh.py holds this list equal to the
-          # files the classifier lets ride along.
-          git add constraints README.md ../README.md ../ARCHITECTURE.md ../docs ../website/content ../website/public ../.pre-commit-config.yaml
+          # apply_lock_refresh.py staged exactly the patch's files.
           git commit -q -m "$TITLE" \
             -m "Recompiled by lock-refresh.yml after a green nightly: ${RUN_URL}"
           head=$(git rev-parse HEAD)
@@ -224,7 +305,7 @@ jobs:
     # docs/ci.md convention 4: a failed refresh must reach a human. Same
     # open-or-update pattern as nightly-matrix.yml's alert job (#755).
     if: failure()
-    needs: [refresh]
+    needs: [resolve, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
