@@ -110,4 +110,5 @@ is not rewritten.
 | [0032](0032-otlp-log-records.md) | The SDK ships its own events as OTLP log records, opt-in, scoped and redacted | Accepted | #1945 |
 | [0033](0033-locked-sets-bind-per-tool-only.md) | A locked tool set binds only through a per-tool binding; a whole-server binding refuses it | Accepted | #1981 |
 | [0034](0034-lock-refresh-privilege-split.md) | The lock refresh runs the new lock without a write token, and checks what it regenerates by content (amends 0029) | Accepted | #1979 |
+| [0035](0035-governance-headers-follow-credentials.md) | Attribution, cost and cache headers go only where the credentials go, and a run id must be header-safe | Proposed | #1994 |
 | [0036](0036-no-bot-merge-of-credentialed-actions.md) | A bot never merges an update of an action that runs with a credential (amends 0027) | Accepted | #1980 |

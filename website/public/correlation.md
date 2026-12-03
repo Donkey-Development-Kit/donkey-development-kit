@@ -28,6 +28,12 @@ response, so the request and response `x-correlation-id` are the same value.
 Both header names are overridable (`correlation_header` / `call_id_header`) for a
 gateway that expects different ones.
 
+The run id is sent as a request header, so an `id` you pass must be 1 to 128
+characters of letters, digits and `.` `_` `:` `-`, the same rule an inbound
+`X-Correlation-Id` must meet to be adopted. Any other value, including an empty
+string or a non-string, raises `ConfigError` when the block is created. Without
+an `id`, the SDK mints one that meets the rule.
+
 Propagation is contextvar-based, so it reaches through framework nodes (every
 LangGraph node, for instance) without threading an argument through every
 function, and concurrent runs never leak into each other. It works with or
