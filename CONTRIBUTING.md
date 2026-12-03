@@ -146,6 +146,21 @@ three in its **Reproduced with** section. Blank issues are off, and a
 vulnerability goes through [`SECURITY.md`](SECURITY.md), never an issue.
 Maintainers who file with `gh issue create` use the same sections.
 
+**The standards check comment.** Every new or edited issue gets one automated
+comment from the `Issue standards` workflow
+([`scripts/check_issue_standards.py`](python/scripts/check_issue_standards.py)).
+It is a keyword net, not a reviewer: it finds candidates and a person decides.
+For maintainers it is a table of categories (security, the do-not-build list,
+layering, API stability, verification, cross-surface docs, dependencies,
+completeness), each with what the net detected and a rating cell left for a
+maintainer or an agent to fill in with ✅, ⚠️, ❌ or n/a and one line of why.
+The comment stops updating itself once any cell is rated. Everyone else gets a
+short note with only the actionable items (a pasted credential, a report that
+should go through [`SECURITY.md`](SECURITY.md), empty bug-form fields), or no
+comment at all. It adds `standards/needs-rating` to a maintainer's issue and
+`standards/flagged` when it sees a credential or a vulnerability-shaped report.
+It never closes, edits or assigns an issue and is not a merge gate.
+
 ### Branch model
 
 Two long-lived branches, each with a different job:
@@ -1002,6 +1017,7 @@ rule, add its row; a rule that nothing can check is a review note, not a rule.
 | `py.typed` shipped | `py.typed` presence in `tests/unit/test_house_style_config.py` | `pytest` |
 | Value objects are frozen dataclasses; pydantic only at external-schema boundaries (#723) | Review-only: ADR 0001 records the decision; no tool checks it. That no base module imports pydantic is checked by `tests/unit/test_base_install_deps.py` and the `base-only` job | review, `pytest`, `base-only` job |
 | An ADR for any change to an `ARCHITECTURE.md` invariant, an import-linter contract, the API stability tiers or the dependency policy (#731) | The **ADR needed?** checkbox in `.github/pull_request_template.md`; `scripts/check_adr_needed.py` (the `ADR reminder` workflow) warns when a PR changes `ARCHITECTURE.md`, the dependency-policy files or an import-linter contract and the box says No, says nothing, or says Yes with no ADR. Advisory, never a gate; process in `docs/adr/README.md` | `adr-reminder` (advisory) |
+| Every issue is checked against the standards, and a pasted credential is flagged (#2022) | `scripts/check_issue_standards.py` (the `Issue standards` workflow) posts one sticky comment on each opened, edited or reopened issue; `tests/unit/test_check_issue_standards.py` covers the rules, the team and community renders, and that a credential is never echoed. Advisory, never a gate | `pytest` |
 | Three ergonomic forms per adapter | `tests/unit/test_adapter_ergonomics.py`, `tests/unit/test_adapter_capabilities.py` (every declared factory over the whole roster) | `pytest` |
 | One adapter contract, one roster (#726) | `tests/unit/test_adapter_capabilities.py` (`AdapterProtocol`, frozen per-factory capabilities that match the governed kwargs, every `connection_kwargs()` through `_connection()`, token-mode refusals); `tests/unit/test_adapter_roster.py` (`ADAPTERS` against the extras, import-linter, mypy overrides, `Donkey` annotations, exemptions, nightly matrix, examples, `verify_frameworks.py`) | `pytest` |
 | No classification in an adapter (#724) | `tests/unit/test_refusal_bridge.py` (no adapter module calls `classify(`; every adapter exposes the shared bridge) | `pytest` |
