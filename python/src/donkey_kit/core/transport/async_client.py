@@ -27,13 +27,13 @@ from .headers import (
     _apply_call_id_header,
     _apply_user_token,
     _restore_user_token,
-    _strip_a2a_headers,
     a2a_scope,
 )
 from .observe import _log_target, _observe_final
 from .pipeline import AsyncClientOptions, SendOptions, _GovernedPipeline
 from .policy import Finish, Retry, _request_model
 from .streaming import _aread_error_body, _is_streaming_success, _SpanClosingAsyncStream
+from .unchecked_origin import strip_unchecked_origin_headers
 from .views import A2AAsyncClientView, DonkeyAsyncClientView
 
 if TYPE_CHECKING:
@@ -175,7 +175,7 @@ class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
         scope = a2a_scope(request)
         if scope is not None:
             # Correlation remains shared, but the A2A callback owns all auth.
-            _strip_a2a_headers(self._cfg, request)
+            strip_unchecked_origin_headers(self._cfg, request)
             self._stamp(request)
             call_id = request.headers[self._call_id_header]
             supplied = await scope.headers(request)

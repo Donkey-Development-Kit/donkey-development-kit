@@ -17850,8 +17850,8 @@ Only the correlation and per-call IDs still go. This covers:
   no attribution, cost or cache headers.
 
 CrewAI builds its own HTTP client, so its `connection_kwargs()` includes an
-`interceptor` that removes the credential headers the same way. It doesn't
-remove the attribution and cost headers from CrewAI's header snapshot.
+`interceptor` that removes the credential headers the same way, along with the
+attribution, cost and cache headers from CrewAI's header snapshot.
 
 ### Which features use the control plane
 

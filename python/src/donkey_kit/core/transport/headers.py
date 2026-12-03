@@ -16,7 +16,7 @@ from typing import cast
 
 import httpx
 
-from .. import _verify, _wire
+from .. import _verify
 from ..cachecontrol import current_cache_controls
 from ..config import TOKEN_AUTH_MODES, DonkeyConfig
 from ..correlation import (
@@ -256,30 +256,6 @@ def a2a_scope(request: httpx.Request) -> _A2AScope | None:
         raise ConfigError("Invalid A2A request scope; build requests through a2a_view().")
     scope.validate(request)
     return scope
-
-
-def _strip_governance_headers(cfg: DonkeyConfig, request: httpx.Request) -> None:
-    """Remove the attribution, cache and cost headers (custom dimensions too) from
-    an A2A request or one to an unchecked origin, such as a redirect hop (#1994)."""
-    names = {
-        _wire.ATTRIBUTION_APP_HEADER_PLACEHOLDER,
-        _wire.ATTRIBUTION_BUSINESS_GROUP_HEADER_PLACEHOLDER,
-        _wire.CACHE_SKIP_HEADER,
-        _wire.CACHE_NO_STORE_HEADER,
-        _wire.CACHE_TTL_HEADER,
-        _wire.CACHE_THRESHOLD_HEADER,
-        _wire.CACHE_PRINCIPAL_ID_HEADER,
-    }
-    names |= {n for _f, a, d in _COST_HEADER_SOURCES for n in (d, getattr(cfg, a) or d)}
-    strip_credential_headers(request, frozenset(name.lower() for name in names))
-    prefix = _wire.COST_DIMENSION_HEADER_PREFIX.lower()
-    for name in [n for n in request.headers if n.lower().startswith(prefix)]:
-        del request.headers[name]
-
-
-def _strip_a2a_headers(cfg: DonkeyConfig, request: httpx.Request) -> None:
-    strip_credential_headers(request, credential_headers(cfg))
-    _strip_governance_headers(cfg, request)
 
 
 class _CheckedEndpoints:

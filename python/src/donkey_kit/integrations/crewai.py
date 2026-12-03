@@ -58,10 +58,10 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
-from ..core.config import LlmProxyAuth
+from ..core.config import DonkeyConfig, LlmProxyAuth
 from ..core.errors import ConfigError
 from ..core.masking import masked
-from ..core.transport import Origin, credential_headers, origin_of, strip_credential_headers
+from ..core.transport import Origin, origin_of, strip_unchecked_origin_headers
 from . import AdapterCapabilities
 from ._base import Adapter, default_adapter
 
@@ -118,8 +118,9 @@ class CrewAIAdapter(Adapter):
 
         ``interceptor`` (present when CrewAI is installed) makes that provider
         build plain ``httpx`` clients around a transport hook, so redirects are
-        not followed, and the hook removes the credential headers from any
-        request to an origin the shared client was not checked for.
+        not followed, and the hook removes the credential, attribution, cost and
+        cache headers from any request to an origin the shared client was not
+        checked for (#2005).
 
         Raises ``ConfigError`` in a token auth mode (jwt or bearer; see the
         module docstring)."""
@@ -151,7 +152,7 @@ class CrewAIAdapter(Adapter):
             cls = _interceptor_class()
         except ImportError:
             return {}
-        return {"interceptor": cls(self._http.checked_origins, credential_headers(self._cfg))}
+        return {"interceptor": cls(self._http.checked_origins, self._cfg)}
 
     def llm(self, model: str, **kw: Any) -> BaseLLM:
         """Return a native CrewAI LLM pointed at the proxy (BG §1.8).
@@ -176,24 +177,24 @@ def _interceptor_class() -> type:
     from crewai.llms.hooks.base import BaseInterceptor
 
     class CheckedEndpointInterceptor(BaseInterceptor[httpx.Request, httpx.Response]):
-        """Removes the ``names`` credential headers (the config's
-        ``credential_headers``) from requests to origins outside ``origins``
-        (the shared client's live set of checked endpoints)."""
+        """Removes the credential, attribution, cost and cache headers from
+        requests to origins outside ``origins`` (the shared client's live set of
+        checked endpoints), so the gateway-only headers reach the gateway alone."""
 
-        def __init__(self, origins: set[Origin], names: frozenset[str]) -> None:
+        def __init__(self, origins: set[Origin], cfg: DonkeyConfig) -> None:
             self._origins = origins
-            self._names = names
+            self._cfg = cfg
 
         def __eq__(self, other: object) -> bool:
             if not isinstance(other, CheckedEndpointInterceptor):
                 return NotImplemented
-            return self._origins == other._origins and self._names == other._names
+            return self._origins == other._origins and self._cfg == other._cfg
 
         __hash__ = object.__hash__
 
         def on_outbound(self, message: httpx.Request) -> httpx.Request:
             if origin_of(message.url) not in self._origins:
-                strip_credential_headers(message, self._names)
+                strip_unchecked_origin_headers(self._cfg, message)
             return message
 
         def on_inbound(self, message: httpx.Response) -> httpx.Response:
