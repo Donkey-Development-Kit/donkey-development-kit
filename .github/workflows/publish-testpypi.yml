@@ -146,6 +146,8 @@ jobs:
     # PR never shows a missing run as green.
     needs: [build, publish-testpypi]
     runs-on: ubuntu-latest
+    # #1980: the dispatch token is an environment secret, so only this job can read it.
+    environment: acceptance
     # The acceptance workflow's own limit is 25 minutes (a cold run of the
     # offline groups takes about 7); the wait below gives up at 26, before
     # this bound, so a slow run still ends in a status.
