@@ -9,6 +9,9 @@
 - **Amended by:** [ADR 0031](0031-lock-refresh-two-lanes.md) (2026-12-02,
   #1941): rule 4's lock-refresh clause again. An auto lane merges patches and
   14-day minors; a manual lane keeps the rest for a maintainer.
+- **Amended by:** [ADR 0036](0036-no-bot-merge-of-credentialed-actions.md)
+  (2026-12-03, #1980): rule 4. A bot never merges an update of an action that
+  runs with a credential.
 - **Date:** 2026-12-01
 - **Issue:** #1901 (part of #1900). The code that makes it true is #1902 (the
   Python lock and the framework-release watch) and #1903 (Renovate and

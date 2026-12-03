@@ -12,9 +12,13 @@
 # tests/unit/test_noxfile.py keeps the ruff and import-linter versions below
 # equal to the typecheck-and-lint job's lock, and python/scripts/
 # compile_constraints.py rewrites both whenever it refreshes that lock.
+# A hook repo's tag can be moved, so its `rev:` is the commit SHA with the tag in
+# a `# frozen:` comment (what `pre-commit autoupdate --freeze` writes); move both
+# together. ruff-pre-commit stays on its tag for now: the lock refresh rewrites
+# that rev from the lint lock (#1980, tests/unit/test_workflow_supply_chain.py).
 repos:
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.1
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e  # frozen: v8.30.1
     hooks:
       - id: gitleaks
 
