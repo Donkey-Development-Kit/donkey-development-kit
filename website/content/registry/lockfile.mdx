@@ -137,6 +137,7 @@ the same metadata snapshot guarantee.
 | A pinned server is no longer discovered | `ToolLockDrift`, `kind="server_missing"`, raised by `discover()` before any connection |
 | A pinned tool is no longer listed (removed, or renamed by Tool Mapping) | `ToolLockDrift`, `kind="tool_missing"` |
 | A pinned tool's descriptor changed | `ToolLockDrift`, `kind="changed"` |
+| The gateway lists a pinned tool's name more than once | `ToolLockDrift`, `kind="changed"`, even when one of the entries matches the pin |
 | The gateway lists a tool the lock does not pin | Not drift: the tool is dropped, logged as a warning, and listed in `ToolSet.excluded` with `reason="unpinned"` |
 | Discovery finds a server the lock does not pin | Not drift: the server is dropped, with a warning |
 | `donkey.lock` is missing, not valid JSON, or in a format this SDK does not read | `ConfigError`, before any discovery |
