@@ -25,6 +25,13 @@ different.
 `donkey.tools.lock()`, `discover(locked=True)` and `donkey_kit.ToolLockDrift`
 are **Provisional**: they may change in a minor release, with a migration note.
 
+<Callout type="info">
+  The lock pins what a tool's description and schema **say**; it does not
+  judge whether that text is safe. A description is part of the model's
+  prompt, so review it before you lock. A re-lock diff only names the tools
+  whose digest changed, so read those tools' text again before you commit it. See [Tool descriptions are untrusted input](/tool-access/binding#tool-descriptions-are-untrusted-input).
+</Callout>
+
 ## Write the lock
 
 `donkey.tools.lock()` discovers servers the way
