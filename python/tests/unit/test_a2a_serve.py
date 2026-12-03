@@ -287,7 +287,21 @@ def test_donkey_serve_delegates_with_its_governance_settings(
         "version": "0.0.0",
         "telemetry": False,
         "correlation_header": "X-Run-Id",
+        "trust_inbound_correlation": False,
     }
+
+
+def test_donkey_serve_forwards_trust_inbound_correlation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1988: the setting reaches ``serve()``; it is off unless configured."""
+    import donkey_kit.a2a
+    from donkey_kit.core.config import DonkeyConfig
+
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(donkey_kit.a2a, "serve", lambda h, **kw: calls.append(kw))
+    Donkey(DonkeyConfig(telemetry=False, trust_inbound_correlation=True)).serve(_echo())
+    assert calls[0]["trust_inbound_correlation"] is True
 
 
 def test_importing_donkey_kit_does_not_load_the_a2a_sdk() -> None:

@@ -4192,13 +4192,20 @@ A task that arrives over A2A gets the same governance as a call your agent makes
 `donkey.serve()` wraps each task's handler in a `donkey.run()` scope, so the
 downstream calls it makes are grouped and attributed with no code in the handler.
 
-**One correlation ID per task.** If the caller sends `X-Correlation-Id`, the task
-adopts it. If the header is missing or malformed, the task gets a fresh ID.
-Malformed means anything other than 1 to 128 letters, digits, `.`, `_`, `:` or
-`-`. Every governed call in the handler sends that ID, so the gateway joins the
-caller's request and your agent's model calls on one key. The handler reads it as
-`task.correlation_id`. If you renamed the header with the `correlation_header`
-setting, the renamed header is the one read.
+**One correlation ID per task.** Each task gets a fresh ID, and every governed
+call in the handler sends it. The handler reads it as `task.correlation_id`.
+A caller's `X-Correlation-Id` isn't adopted by default, because any client that
+can reach the agent can send one and would write into that run's records. New in
+0.4.0, the task span records the caller's offer as `donkey.correlation_id.caller`
+instead, so you can still join the two runs.
+
+Turn on the [`trust_inbound_correlation`](https://docs.donkey-kit.dev/reference/configuration/attribution.md#trusting-a-served-agents-caller)
+setting when the gateway is the one caller that can reach the agent. Then the
+task adopts the caller's ID, so the gateway joins the caller's request and your
+agent's model calls on one key. A missing or malformed header still gets a fresh
+ID. Malformed means anything other than 1 to 128 letters, digits, `.`, `_`, `:`
+or `-`. If you renamed the header with the `correlation_header` setting, the
+renamed header is the one read.
 
 **Cost tags.** The client's configured cost tags ride every downstream call, as
 the `donkey.cost.*` span attributes, and as headers when `send_cost_headers` is
@@ -4208,12 +4215,15 @@ adopted: who pays is your agent's configuration, not the caller's claim.
 
 **One span per task.** A `donkey.a2a.task` SERVER span wraps the handler, so the
 `donkey.llm.chat` spans of its model calls are its children. If the caller sends
-a W3C `traceparent`, the task span joins the caller's trace. The span carries:
+a W3C `traceparent`, the task span starts a new trace with a link to the
+caller's span. With `trust_inbound_correlation` on, it joins the caller's trace
+as a child instead. The span carries:
 
 | Attribute | Value |
 |---|---|
 | `donkey.correlation_id` | the task's run ID |
-| `donkey.correlation_id.source` | `adopted` (the caller sent it) or `minted` |
+| `donkey.correlation_id.source` | `adopted` (a trusted caller sent it) or `minted` |
+| `donkey.correlation_id.caller` | the caller's well-formed `X-Correlation-Id`, when it was offered and not adopted |
 | `donkey.a2a.agent` | the `@donkey.agent` name |
 | `donkey.a2a.task_id`, `donkey.a2a.context_id` | the A2A IDs |
 | `error.type` | the exception type, on a failed task only |
@@ -4252,8 +4262,8 @@ message and traceback are not emitted in the failed parts or the executor's
 log: they can name your configuration or repeat the request's content.
 
 `donkey_kit.a2a.build_app()` does the same for an app you mount yourself. Pass
-`telemetry=`, `correlation_header=` and `refusals=donkey_kit.typed_refusals()` to
-match `donkey.serve()`, which fills them from the client's configuration.
+`telemetry=`, `correlation_header=`, `trust_inbound_correlation=` and
+`refusals=donkey_kit.typed_refusals()` to match `donkey.serve()`, which fills them from the client's configuration.
 
   **Not inbound enforcement.** Nothing here blocks an inbound task. Inbound
   policy (auth, rate limits, PII screening of the caller's message) is the
@@ -8078,6 +8088,7 @@ donkey.budget.remaining     = 18450
 donkey.residency            = eu                  # the residency requirement, when one is set
 donkey.correlation_id       = …
 donkey.correlation_id.source = adopted       # adopted | minted, inside donkey.run_from_headers() only
+donkey.correlation_id.caller = …             # a served A2A task's untrusted caller id (new in 0.4.0)
 donkey.cost.team            = support
 donkey.cost.project         = triage-v2
 donkey.cost.env             = prod
@@ -8190,8 +8201,9 @@ model token usage. The shared transport still observes budget headers,
 
 The span preserves the enclosing run's correlation ID/source or temporarily
 mints one for the operation. It injects W3C `traceparent` and, when present,
-`tracestate`, without baggage. A remote DDK inbound `donkey.a2a.task` span can
-adopt that parent. Team/project/environment cost tags may be recorded, with
+`tracestate`, without baggage. A remote DDK inbound `donkey.a2a.task` span links to
+that span, and adopts it as its parent only when the remote agent sets
+`trust_inbound_correlation`. Team/project/environment cost tags may be recorded, with
 run overrides winning; end-user IDs and raw diagnostics are not recorded on
 this span. No LLM cost headers are
 sent on the scoped A2A plane.
@@ -8883,7 +8895,10 @@ async with donkey.run(id=ticket.id):
 The sub-agent's spans and the gateway's record then share one id end to end. The
 GenAI span inside `run_from_headers()` records `donkey.correlation_id.source`:
 `adopted` when the caller supplied the id, `minted` when it did not. A served
-[A2A task](https://docs.donkey-kit.dev/a2a/call.md) applies the same rule on its own.
+[A2A task](https://docs.donkey-kit.dev/registry/serve.md#governed-inbound) applies that rule only with the
+`trust_inbound_correlation` setting on. By default it mints a fresh id and
+records the caller's as `donkey.correlation_id.caller`, because any client that
+can reach the agent can send the header.
 
 ## Run ledger
 
@@ -16724,6 +16739,7 @@ This table is generated from the field table in `core/config.py`.
 | `DONKEY_TELEMETRY_INSTALL_GLOBAL` | `telemetry_install_global` | `telemetry_install_global` | `false` |
 | `DONKEY_TELEMETRY_LOGS` | `telemetry_logs` | `telemetry_logs` | `false` |
 | `DONKEY_ALLOW_A2A_SDK_TELEMETRY` | `allow_a2a_sdk_telemetry` | `allow_a2a_sdk_telemetry` | `false` |
+| `DONKEY_TRUST_INBOUND_CORRELATION` | `trust_inbound_correlation` | `trust_inbound_correlation` | `false` |
 | `DONKEY_ON_MODEL_SUBSTITUTION` | `on_model_substitution` | `on_model_substitution` | `off` |
 | `DONKEY_SEND_COST_HEADERS` | `send_cost_headers` | `send_cost_headers` | `false` |
 | `DONKEY_RETRY_MODEL_CALLS_ON_GATEWAY_ERRORS` | `retry_model_calls_on_gateway_errors` | `retry_model_calls_on_gateway_errors` | `false` |
@@ -17370,6 +17386,25 @@ proxy of your own in front of the gateway expects a different name:
 | `DONKEY_CORRELATION_HEADER` | `correlation_header` | `X-Correlation-Id` | Request header that carries the per-run correlation ID. |
 | `DONKEY_CALL_ID_HEADER` | `call_id_header` | `X-Donkey-Request-Id` | Request header that carries the per-call ID. |
 
+### Trusting a served agent's caller
+
+New in 0.4.0. An agent you serve with `donkey.serve()` or `donkey dev` doesn't
+adopt the run of whoever calls it. Each inbound task mints a fresh correlation
+ID, records the caller's offered `X-Correlation-Id` on its `donkey.a2a.task`
+span as `donkey.correlation_id.caller`, and links to the caller's
+`traceparent` rather than joining its trace. Any client that can reach the agent
+can send those headers, so adopting them would let it write into another run's
+records.
+
+| Env var | `DonkeyConfig` field | Default | Meaning |
+|---|---|---|---|
+| `DONKEY_TRUST_INBOUND_CORRELATION` | `trust_inbound_correlation` | `false` | Adopt the caller's correlation ID and parent the task span on its `traceparent`. |
+
+Turn it on only when the gateway's agent proxy is the one caller that can reach
+the agent, for example a private network or an agent bound to loopback behind
+`donkey dev`. Then a supervisor's run carries through to its sub-agents' calls.
+See [Serving an agent](https://docs.donkey-kit.dev/registry/serve.md#governed-inbound).
+
 ### Header names you can't use
 
 `correlation_header`, `call_id_header` and the four `cost_*_header` keys
@@ -17568,7 +17603,7 @@ request is sent. One error lists every bad field and where each was set:
 |---|---|
 | `timeout_s` | A number greater than `0` |
 | `max_retries`, `registry_cache_ttl_s`, `tool_warn_count`, `tool_warn_tokens` | A whole number, `0` or more |
-| `telemetry`, `telemetry_capture_content`, `telemetry_install_global`, `telemetry_logs`, `send_cost_headers`, `retry_model_calls_on_gateway_errors` | `True` or `False` in code; `1`, `true`, `yes`, `on`, `0`, `false`, `no` or `off` (any case) in the environment or a config file |
+| `telemetry`, `telemetry_capture_content`, `telemetry_install_global`, `telemetry_logs`, `send_cost_headers`, `retry_model_calls_on_gateway_errors`, `trust_inbound_correlation` | `True` or `False` in code; `1`, `true`, `yes`, `on`, `0`, `false`, `no` or `off` (any case) in the environment or a config file |
 | `region` | `us`, `eu`, `ca` or `jp` |
 | `residency` | `us`, `eu`, `ca` or `jp` (any case in the environment or a config file), or unset |
 | `llm_proxy_region` | `us`, `eu`, `ca` or `jp` (any case in the environment or a config file), or unset |

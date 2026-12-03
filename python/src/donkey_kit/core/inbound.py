@@ -5,17 +5,21 @@ An agent served over A2A makes its downstream model and tool calls for a caller.
 :func:`inbound_task` turns the caller's request headers into the run state an
 outbound ``donkey.run()`` binds, so those calls join the caller's run:
 
-* **Correlation.** The caller's ``X-Correlation-Id`` is adopted when it is a
-  well-formed id, and a fresh one is minted when it is absent or malformed
-  (:func:`correlation_id_from_headers`). Every downstream call in the task sends
-  it, so the gateway joins the caller's request and the agent's calls on one key.
+* **Correlation.** A served task mints its own run id by default and records a
+  well-formed caller ``X-Correlation-Id`` as ``donkey.correlation_id.caller``: the
+  server authenticates no caller, so a caller must not choose the id every
+  downstream call sends (#1988, ADR 0034). With ``trust_inbound_correlation`` the
+  caller's id is adopted when it is well-formed, and a fresh one is minted when it
+  is absent or malformed (:func:`correlation_id_from_headers`). Every downstream
+  call in the task sends the run id.
 * **Cost tags and business group.** The configured tags ride every downstream
   call, as for any governed call. A ``donkey.run()`` or ``donkey.attribution()``
   inside the handler layers on top. A caller's own cost headers are not adopted:
   who pays is the serving agent's configuration, not the caller's claim.
 * **One span per task.** A ``donkey.a2a.task`` SERVER span wraps the handler, so
   the ``donkey.llm.chat`` spans of its downstream calls are its children. A W3C
-  ``traceparent`` from the caller makes it a child of the caller's span.
+  ``traceparent`` from the caller is a span link on a new trace by default, and
+  the span's parent with ``trust_inbound_correlation``.
 * **Typed refusals.** The typed-refusal bridge applies on exit, so a framework's
   wrapped refusal leaves the block as its typed ``DonkeyError``.
 
@@ -43,6 +47,7 @@ from .correlation import (
     run_scope,
 )
 from .telemetry import (
+    DONKEY_CORRELATION_CALLER_ID,
     DONKEY_CORRELATION_ID,
     DONKEY_CORRELATION_SOURCE,
     DONKEY_COST_ENV,
@@ -250,15 +255,22 @@ def inbound_task(
     refusals: TypedRefusals | None,
     header: str | None = None,
     attributes: Mapping[str, str] | None = None,
+    trust_correlation: bool = False,
 ) -> Iterator[InboundRun]:
     """Bind the run for one inbound task and open its span.
 
     Yields the :class:`InboundRun`. The block runs inside ``run_scope`` with the
-    adopted or minted id and its source, so every governed call in it sends that
-    id and its span records where the id came from (#308), and inside
-    the ``donkey.a2a.task`` span when ``telemetry`` is on and OpenTelemetry is
+    task's id and its source, so every governed call in it sends that id and its
+    span records where the id came from (#308), and inside the
+    ``donkey.a2a.task`` span when ``telemetry`` is on and OpenTelemetry is
     installed. An exception leaving the block marks the span as an error with its
     type name only, never its message, which may repeat request content.
+
+    By default the caller is not trusted (#1988, ADR 0034): the task mints its
+    own id, a well-formed caller id is recorded on the span as
+    ``donkey.correlation_id.caller``, and a caller ``traceparent`` is a span link
+    on a new trace, not the span's parent. ``trust_correlation`` adopts both, as
+    :func:`correlation_id_from_headers` and the W3C propagator read them.
 
     Args:
         headers: The inbound request's headers.
@@ -266,8 +278,16 @@ def inbound_task(
         refusals: The typed-refusal bridge to apply on exit, or ``None``.
         header: The ``correlation_header`` setting; ``None`` reads ``X-Correlation-Id``.
         attributes: Extra span attributes, e.g. the A2A task id.
+        trust_correlation: The ``trust_inbound_correlation`` setting: adopt the
+            caller's correlation id and trace parent.
     """
-    run = correlation_id_from_headers(headers, header)
+    offered = correlation_id_from_headers(headers, header)
+    caller_id: str | None = None
+    if trust_correlation or offered.source == "minted":
+        run = offered
+    else:
+        run = InboundRun(new_correlation_id(), "minted")
+        caller_id = offered.correlation_id
     # Resolved per task, as every DDK span is, so a provider set later still wins.
     from .telemetry import _tracer
 
@@ -276,15 +296,20 @@ def inbound_task(
         with run_scope(run.correlation_id, refusals=refusals, source=run.source):
             yield run
         return
+    span_attributes = {
+        DONKEY_CORRELATION_ID: run.correlation_id,
+        DONKEY_CORRELATION_SOURCE: run.source,
+        **(attributes or {}),
+    }
+    if caller_id is not None:
+        span_attributes[DONKEY_CORRELATION_CALLER_ID] = caller_id
+    caller_trace = _parent(headers)
     with tracer.start_as_current_span(
         SPAN_A2A_TASK,
-        context=_parent(headers),
+        context=caller_trace if trust_correlation else _new_trace(),
         kind=_server_kind(),
-        attributes={
-            DONKEY_CORRELATION_ID: run.correlation_id,
-            DONKEY_CORRELATION_SOURCE: run.source,
-            **(attributes or {}),
-        },
+        attributes=span_attributes,
+        links=() if trust_correlation else _links(caller_trace),
         # OTel's own exception handling would copy the message into the span.
         record_exception=False,
         set_status_on_exception=False,
@@ -302,6 +327,21 @@ def _parent(headers: Mapping[str, str]) -> Any:
     from opentelemetry.propagate import extract
 
     return extract({name.lower(): value for name, value in headers.items()})
+
+
+def _new_trace() -> Any:
+    """An empty context, so the span starts a new trace whatever is current."""
+    from opentelemetry.context import Context
+
+    return Context()
+
+
+def _links(context: Any) -> tuple[Any, ...]:
+    """A link to the caller's span from an extracted context, if it named a valid one."""
+    from opentelemetry.trace import Link, get_current_span
+
+    caller = get_current_span(context).get_span_context()
+    return (Link(caller),) if caller.is_valid else ()
 
 
 def _mark_failed(span: Any, exc: BaseException) -> None:

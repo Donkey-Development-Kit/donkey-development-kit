@@ -170,6 +170,25 @@ def test_a2a_sdk_permission_precedence(tmp_path, monkeypatch: pytest.MonkeyPatch
     assert DonkeyConfig(telemetry=True).allow_a2a_sdk_telemetry is False
 
 
+def test_trust_inbound_correlation_is_off_unless_set(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1988 / ADR 0034: a served agent adopts no caller's run unless told to."""
+    _isolate_toml(tmp_path, monkeypatch)
+    monkeypatch.delenv("DONKEY_TRUST_INBOUND_CORRELATION", raising=False)
+    assert DonkeyConfig().trust_inbound_correlation is False
+    assert DonkeyConfig.resolve().trust_inbound_correlation is False
+    project = tmp_path / ".donkey-kit.toml"
+    project.write_text("[donkey]\ntrust_inbound_correlation = true\n")
+    assert DonkeyConfig.resolve().trust_inbound_correlation is True
+    monkeypatch.setenv("DONKEY_TRUST_INBOUND_CORRELATION", "false")
+    cfg = DonkeyConfig.resolve()
+    assert cfg.trust_inbound_correlation is False
+    assert cfg.source_of("trust_inbound_correlation").kind == "env"
+    monkeypatch.setenv("DONKEY_TRUST_INBOUND_CORRELATION", "1")
+    assert DonkeyConfig.from_env().trust_inbound_correlation is True
+
+
 @pytest.mark.parametrize("token", ["1", "true", "YES", " on ", "0", "false", "NO", "off"])
 def test_a2a_sdk_permission_bool_tokens(tmp_path, monkeypatch, token) -> None:
     _isolate_toml(tmp_path, monkeypatch)

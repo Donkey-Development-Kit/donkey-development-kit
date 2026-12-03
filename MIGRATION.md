@@ -7,7 +7,9 @@ when they may change, is in [API stability](docs/api-stability.md).
 <!-- toc -->
 **Contents**
 
-- [0.4.0: the hidden donkey status command is removed](#040-the-hidden-donkey-status-command-is-removed)
+- [0.4.0: the hidden donkey status command is removed, and a served agent mints its own run](#040-the-hidden-donkey-status-command-is-removed-and-a-served-agent-mints-its-own-run)
+  - [1. The hidden donkey status command is removed](#1-the-hidden-donkey-status-command-is-removed)
+  - [2. A served agent no longer adopts its caller's correlation ID](#2-a-served-agent-no-longer-adopts-its-callers-correlation-id)
 - [0.3.0: the 0.2.0 CLI forms are removed, and a spent wallet is WalletExhausted](#030-the-020-cli-forms-are-removed-and-a-spent-wallet-is-walletexhausted)
   - [1. The 0.2.0 donkey expose and donkey preflight forms are removed](#1-the-020-donkey-expose-and-donkey-preflight-forms-are-removed)
   - [2. A spent model wallet raises WalletExhausted](#2-a-spent-model-wallet-raises-walletexhausted)
@@ -81,9 +83,11 @@ when they may change, is in [API stability](docs/api-stability.md).
   - [17. donkey-kit[all] leaves out the seven connection_kwargs() frameworks](#17-donkey-kitall-leaves-out-the-seven-connection_kwargs-frameworks)
 <!-- tocstop -->
 
-## 0.4.0: the hidden `donkey status` command is removed
+## 0.4.0: the hidden `donkey status` command is removed, and a served agent mints its own run
 
-One change since `0.3.0` can affect a script.
+Two changes since `0.3.0` can affect existing code.
+
+### 1. The hidden `donkey status` command is removed
 
 **Who:** scripts and CI jobs that run `donkey status`. It was hidden from
 `donkey --help`, and every call exited `3` with `blocked on verification`,
@@ -96,6 +100,27 @@ exit `3`.
 **Fix:** remove the call. `donkey verify` reports published and governed state
 for each published MCP server and A2A agent, and `donkey doctor` reports whether
 the gateway answers.
+
+### 2. A served agent no longer adopts its caller's correlation ID
+
+**Who:** agents served with `donkey.serve()`, `donkey dev` or
+`donkey_kit.a2a.build_app()` that rely on a caller's `X-Correlation-Id` or
+`traceparent` carrying through, for example a supervisor whose run should reach
+its sub-agents' model calls. Any client that could reach the agent could choose
+that ID, so it is no longer trusted by default (#1988,
+[ADR 0034](docs/adr/0034-inbound-correlation-is-untrusted-by-default.md)).
+
+**Symptom:** `task.correlation_id` and the downstream `X-Correlation-Id` are a
+fresh 32-character hex ID, not the caller's. The `donkey.a2a.task` span's
+`donkey.correlation_id.source` is `minted`, the caller's ID is on
+`donkey.correlation_id.caller`, and the span starts its own trace with a link to
+the caller's span instead of joining it.
+
+**Fix:** if the gateway is the only caller that can reach the agent, set
+`trust_inbound_correlation = true` (or `DONKEY_TRUST_INBOUND_CORRELATION=true`,
+or `DonkeyConfig(trust_inbound_correlation=True)`). For an app you build
+yourself, pass `build_app(..., trust_inbound_correlation=True)`.
+`donkey.run_from_headers()` is unchanged and still adopts.
 
 ## 0.3.0: the 0.2.0 CLI forms are removed, and a spent wallet is WalletExhausted
 

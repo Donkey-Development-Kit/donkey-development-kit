@@ -163,6 +163,7 @@ class ConfigOverrides(TypedDict, total=False):
     telemetry_install_global: bool
     telemetry_logs: bool
     allow_a2a_sdk_telemetry: bool
+    trust_inbound_correlation: bool
     on_model_substitution: OnModelSubstitution
     send_cost_headers: bool
     retry_model_calls_on_gateway_errors: bool
@@ -389,6 +390,8 @@ class DonkeyConfig:
     telemetry_logs: bool = False
     # SDK tracing may export sensitive diagnostics; independent permission (#1395).
     allow_a2a_sdk_telemetry: bool = False
+    # A served A2A task adopts the caller's run id and trace: unauthenticated (ADR 0034).
+    trust_inbound_correlation: bool = False
     # On a model substitution (see ``OnModelSubstitution``, #309): default "off".
     on_model_substitution: OnModelSubstitution = "off"
     # Send the cost tags as request headers too. Default FALSE: nothing on the
@@ -861,6 +864,7 @@ _FIELDS: tuple[_Field, ...] = (
     _Field("telemetry_install_global", "DONKEY_TELEMETRY_INSTALL_GLOBAL", as_bool, is_bool),
     _Field("telemetry_logs", "DONKEY_TELEMETRY_LOGS", as_bool, is_bool),
     _Field("allow_a2a_sdk_telemetry", "DONKEY_ALLOW_A2A_SDK_TELEMETRY", as_bool, is_bool),
+    _Field("trust_inbound_correlation", "DONKEY_TRUST_INBOUND_CORRELATION", as_bool, is_bool),
     _Field(
         "on_model_substitution", "DONKEY_ON_MODEL_SUBSTITUTION", as_token, one_of("off", "raise")
     ),

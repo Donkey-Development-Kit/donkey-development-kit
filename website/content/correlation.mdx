@@ -82,7 +82,10 @@ async with donkey.run(id=ticket.id):
 The sub-agent's spans and the gateway's record then share one id end to end. The
 GenAI span inside `run_from_headers()` records `donkey.correlation_id.source`:
 `adopted` when the caller supplied the id, `minted` when it did not. A served
-[A2A task](/a2a/call) applies the same rule on its own.
+[A2A task](/registry/serve#governed-inbound) applies that rule only with the
+`trust_inbound_correlation` setting on. By default it mints a fresh id and
+records the caller's as `donkey.correlation_id.caller`, because any client that
+can reach the agent can send the header.
 
 ## Run ledger
 
