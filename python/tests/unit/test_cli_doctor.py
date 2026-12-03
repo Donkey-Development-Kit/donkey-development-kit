@@ -21,7 +21,7 @@ from typer.testing import CliRunner
 from donkey_kit.cli import app, doctor
 from donkey_kit.cli.doctor import ProbeResult
 from donkey_kit.core.budget import Budget
-from donkey_kit.core.errors import AuthError, UpstreamRequestError
+from donkey_kit.core.errors import AuthError, GatewayUnavailable, UpstreamRequestError
 
 runner = CliRunner()
 
@@ -219,3 +219,66 @@ def test_missing_llm_extra_prints_pip_install_and_exits_1(
     out = _combined(result)
     assert 'pip install "donkey-kit[llm]"' in out
     assert "blocked on verification" not in out  # not a verification-discipline gate
+
+
+# --- a malformed host never echoes the URL, never crashes (#1989) --------------
+
+
+def _live_env(monkeypatch: pytest.MonkeyPatch, tmp_path: object, url: str) -> None:
+    monkeypatch.chdir(tmp_path)  # type: ignore[arg-type]
+    monkeypatch.setenv("DONKEY_LLM_PROXY_URL", url)
+    monkeypatch.setenv("DONKEY_LLM_PROXY_CLIENT_ID", "cid")
+    monkeypatch.setenv("DONKEY_LLM_PROXY_CLIENT_SECRET", "secret")
+
+
+@pytest.mark.parametrize("flags", [[], ["--json"]])
+def test_unencodable_host_never_prints_the_query_secret(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: object, flags: list[str]
+) -> None:
+    """``a..b`` fails inside the HTTP stack with no response; the outage line used to
+    print the whole configured URL, query token included. No socket is opened."""
+    pytest.importorskip("openai")
+    _live_env(monkeypatch, tmp_path, "https://a..b.invalid:1/p/?token=S3CRETQ")
+
+    result = runner.invoke(app, ["doctor", *flags])
+
+    out = _combined(result)
+    assert result.exit_code == 1
+    for leaked in ("S3CRETQ", "token=", "/p/"):
+        assert leaked not in out
+    assert "[!!] gateway" in out or '"gateway"' in out
+
+
+def test_bridge_error_names_the_origin_only() -> None:
+    cfg = object.__new__(doctor.DonkeyConfig)
+    object.__setattr__(cfg, "llm_proxy_url", "https://u:pw@gw.example:8443/x?token=S3CRETQ")
+
+    err = doctor._bridge(RuntimeError("boom https://gw.example/?token=S3CRETQ"), cfg)
+
+    assert isinstance(err, GatewayUnavailable)
+    assert err.base_url == "https://gw.example:8443"
+    assert "S3CRETQ" not in str(err) and "pw" not in str(err)
+
+
+def test_probe_check_redacts_a_base_url_set_by_outside_code() -> None:
+    err = GatewayUnavailable("down", base_url="https://u:pw@gw.example/x?token=S3CRETQ")
+
+    check = doctor._probe_checks(ProbeResult(err, None))[0]
+
+    assert "S3CRETQ" not in check.detail and "pw" not in check.detail
+    assert "https://gw.example" in check.detail
+
+
+def test_idna_failure_on_client_construction_is_a_fail_line_not_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: object
+) -> None:
+    pytest.importorskip("openai")
+    _live_env(monkeypatch, tmp_path, "https://xn--zz.invalid/")
+
+    result = runner.invoke(app, ["doctor"])
+
+    assert result.exit_code == 1
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    out = _combined(result)
+    assert "[!!] gateway" in out
+    assert "Traceback" not in out
