@@ -129,12 +129,12 @@ def current_business_group() -> str | None:
 #: the run, so it must be header-safe, and it is the gateway's join key, so short.
 #: The SDK's own ids (32 hex) and the gateway's dashed UUIDs fit. An inbound id is
 #: adopted only when it matches (``core.inbound``); an explicit one must (#1994).
-RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+_RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9._:-]{1,128}")
 
 
 def _checked_run_id(run_id: str | None) -> str | None:
-    """``run_id`` if it matches :data:`RUN_ID_PATTERN`, else :class:`ConfigError`."""
-    if run_id is not None and not (isinstance(run_id, str) and RUN_ID_PATTERN.fullmatch(run_id)):
+    """``run_id`` if it matches :data:`_RUN_ID_PATTERN`, else :class:`ConfigError`."""
+    if run_id is not None and not (isinstance(run_id, str) and _RUN_ID_PATTERN.fullmatch(run_id)):
         raise ConfigError(
             "A run id must be 1 to 128 characters of letters, digits and . _ : -, since "
             "it is sent as a request header. Pass a ticket number or other short id, "

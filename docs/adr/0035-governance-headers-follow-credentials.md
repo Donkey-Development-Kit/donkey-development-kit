@@ -36,7 +36,7 @@ when it matches `[A-Za-z0-9._:-]{1,128}` (`core/inbound.py`).
    with no user data, and dropping them would break the join for a hop the
    user asked for.
 3. A run id is 1 to 128 characters of `[A-Za-z0-9._:-]`, the inbound adoption
-   rule, held in one place (`core.correlation.RUN_ID_PATTERN`, used by
+   rule, held in one place (`core.correlation._RUN_ID_PATTERN`, used by
    `core.inbound`). An explicit id outside it raises `ConfigError` when the
    run scope is created. Enforced by `tests/unit/test_run_id_validation.py`.
 

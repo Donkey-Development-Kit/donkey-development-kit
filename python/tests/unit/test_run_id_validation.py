@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from donkey_kit import Donkey, DonkeyConfig
-from donkey_kit.core.correlation import RUN_ID_PATTERN, current_correlation_id, run_scope
+from donkey_kit.core.correlation import _RUN_ID_PATTERN, current_correlation_id, run_scope
 from donkey_kit.core.errors import ConfigError
 from donkey_kit.core.inbound import correlation_id_from_headers
 
@@ -41,7 +41,7 @@ def test_no_run_id_still_mints_one() -> None:
     with run_scope():
         minted = current_correlation_id()
     assert minted is not None
-    assert RUN_ID_PATTERN.fullmatch(minted)
+    assert _RUN_ID_PATTERN.fullmatch(minted)
 
 
 def test_donkey_run_refuses_a_malformed_id() -> None:

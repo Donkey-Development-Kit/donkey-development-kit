@@ -34,7 +34,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import _verify, _wire
 from .correlation import (
-    RUN_ID_PATTERN,
+    _RUN_ID_PATTERN,
     CorrelationSource,
     current_correlation_id,
     current_correlation_source,
@@ -83,7 +83,7 @@ DONKEY_A2A_QUALITY_EXPLANATION = "donkey.a2a.quality.explanation"
 SPAN_A2A_TASK = "donkey.a2a.task"
 
 # What an adopted id may look like: the rule every run id follows (#1994).
-_ADOPTABLE = RUN_ID_PATTERN
+_ADOPTABLE = _RUN_ID_PATTERN
 
 
 @dataclass(frozen=True)
