@@ -166,14 +166,16 @@ Beside it:
   (`tests/unit/test_architecture.py`): httpx and the stdlib backfills at module
   level, plus the optional `opentelemetry` lazily.
 - **core is layered too:** `runtime` → `transport | approvals | inbound` → `budget | cache |
-  cachecontrol | identity | telemetry | toolspec` → `auth | correlation | spanflush` → `config | runspan` →
+  cachecontrol | identity | telemetry | toolspec` → `auth | correlation | spanflush` → `config | runspan | listener` →
   `classifier | cost | endpoints | header_names | reactions | refusals` →
    `tool_access` → `_policy_spec` → `jsonrpc_refusals` →
    `runledger | step_up | wallet | _tool_access` → `approval_types` → `errors` →
   `_refusal_body | lastcall | masking` → `_verify` →
    `_wire | _response | _budget_headers | _window | _policy_sample | _scope_entry`.
   `lastcall` sits below `errors` because a `DonkeyError` reads its request id
-  through it. `runledger` holds the run ledger (#613): `correlation` binds one per
+  through it. `listener` holds the Host, Origin and JSON content-type checks every
+  local listener (`donkey.serve()`, `donkey dev`, `donkey mock`, the `gateway`
+  fixture) wraps its ASGI app in; it reads only `endpoints`. `runledger` holds the run ledger (#613): `correlation` binds one per
   `donkey.run()` block and the transport appends each call's `lastcall` record and
   each typed refusal to it. `reactions` holds the `donkey.on(...)` refusal handlers (#208):
   sans-IO, it decides each next step and the clients sleep and send.

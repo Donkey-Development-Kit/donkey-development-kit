@@ -113,7 +113,7 @@ async def _client(
         yield c
 
 
-_HEADERS = {"A2A-Version": "1.0"}
+_HEADERS = {"A2A-Version": "1.0", "content-type": "application/json"}
 
 
 async def test_a_card_passes_through_byte_identical_and_stamped() -> None:
@@ -347,7 +347,12 @@ async def test_a_streamed_body_stops_being_read_at_the_cap(
     async def send(message: dict[str, Any]) -> None:
         sent.append(message)
 
-    scope = {"type": "http", "method": "POST", "path": "/", "headers": []}
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/",
+        "headers": [(b"host", b"127.0.0.1"), (b"content-type", b"application/json")],
+    }
     await build_ingress(agent)(scope, receive, send)
     assert reached == []
     assert read == 2
@@ -569,7 +574,7 @@ async def test_legacy_stream_without_scenarios_and_noncalls_preserve_bytes() -> 
             b'{"method":"unknown/method"}',
             b"not json",
         ):
-            response = await c.post("/", content=body)
+            response = await c.post("/", content=body, headers={"content-type": "application/json"})
             assert bodies[-1] == body
             assert response.content == b"agent bytes"
             assert response.headers[SIMULATOR_HEADER] == "true"

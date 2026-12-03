@@ -23,9 +23,10 @@ from collections.abc import AsyncIterator, Awaitable, Callable, MutableMapping
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, Protocol
 
-from ..core.endpoints import is_loopback_host
+from ..core.endpoints import host_of, is_loopback_host
 from ..core.errors import ConfigWarning, DonkeyError, PolicyViolation
 from ..core.inbound import InboundRun, inbound_task
+from ..core.listener import guard_listener
 from ..core.refusals import TypedRefusals
 from ..core.toolspec import AgentSpec, agent_spec
 from .protocol import matches_protocol_version
@@ -188,6 +189,12 @@ def build_app(
     readable with ``GetTask``; an older one is dropped, so a long-running server
     does not grow without bound. A running task is never dropped.
 
+    The app refuses what a web page could send it. On a loopback listener a
+    request whose ``Host`` is not loopback, ``host.docker.internal`` or the host
+    of ``url`` gets a ``400`` (DNS rebinding), and a ``POST`` with an ``Origin``
+    that is not one of those gets a ``403``. On any interface a ``POST`` that is
+    not ``Content-Type: application/json`` gets a ``415``.
+
     The app authenticates no caller: the gateway in front of it does.
 
     Args:
@@ -239,6 +246,7 @@ def build_app(
         from a2a.types import AgentCard, TaskState
         from a2a.utils.errors import VersionNotSupportedError
         from starlette.applications import Starlette
+        from starlette.middleware import Middleware
     except ImportError as exc:
         raise _missing_extra(exc) from exc
 
@@ -363,7 +371,14 @@ def build_app(
         yield
         await handler_.aclose()
 
-    app: _ASGIApp = Starlette(routes=routes, lifespan=lifespan)
+    # Refuse a rebinding Host, a cross-origin POST and a non-JSON POST before
+    # the a2a-sdk parses the request (core/listener.py). Added as Starlette
+    # middleware so the app stays a Starlette app (``app.router`` and its lifespan).
+    url_host = host_of(url)
+    guard = Middleware(
+        guard_listener, allowed_hosts=(url_host,) if url_host else (), json_post=True
+    )
+    app: _ASGIApp = Starlette(routes=routes, lifespan=lifespan, middleware=[guard])
     return app
 
 

@@ -147,7 +147,7 @@ def dev(
         "This is NOT a real gateway: no policy is enforced."
     )
     uvicorn.run(
-        build_ingress(agent, scenarios, protocol_version=protocol_version),
+        build_ingress(agent, scenarios, protocol_version=protocol_version, allowed_hosts=(host,)),
         host=host,
         port=port,
         log_level="info",

@@ -68,7 +68,11 @@ not an invented gateway refusal. Every response carries
 `--host` defaults to `127.0.0.1`. A host that isn't loopback, such as
 `0.0.0.0`, still binds, but `donkey dev` prints a warning on stderr. Nothing
 authenticates the caller, so anyone who can reach the port can call the agent.
-The ingress answers a request body over 4 MiB with a `413`.
+The ingress answers a request body over 4 MiB with a `413`. Over loopback, a
+`Host` that is not loopback, `host.docker.internal` or `--host` gets a `400`,
+and a cross-origin `POST` a `403`. A `POST` that is not
+`Content-Type: application/json` gets a `415`. See
+[Local listeners refuse browser requests](/security#local-listeners-refuse-browser-requests).
 
 ## `donkey test`
 
