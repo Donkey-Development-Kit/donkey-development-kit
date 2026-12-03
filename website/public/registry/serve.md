@@ -188,6 +188,15 @@ to `donkey publish` / `donkey expose` registration.
   completed task back. It has not yet been run behind a governed gateway, which
   is what `donkey expose` adds.
 
+  **The listener refuses browser requests.** A JSON-RPC `POST` must be
+  `Content-Type: application/json` (`415` otherwise). Over loopback, a `Host`
+  that is not loopback, `host.docker.internal` or the host of `url` gets a
+  `400`, and a `POST` from another `Origin` gets a `403`. That stops a web page
+  from driving the agent with your credentials, or reading its tasks through
+  DNS rebinding. When you call the agent through a name of your own, such as a
+  tunnel or a `/etc/hosts` entry, pass that name's URL as `url`. See
+  [Local listeners refuse browser requests](https://docs.donkey-kit.dev/security.md#local-listeners-refuse-browser-requests).
+
 ## Why the agent still runs a listener
 
 An A2A agent *is* a server: it serves an agent card at a well-known path and
@@ -423,6 +432,10 @@ only; `injection` with `0.3.0` fails at startup.
   v1 streaming refusals are request-phase HTTP responses, not SSE error events.
 - **Every response carries `x-donkey-simulator: true`.** That includes the
   responses the agent produced.
+- **It refuses browser requests.** Over loopback, a `Host` that is not
+  loopback, `host.docker.internal` or the `--host` you bound gets a `400`, and a
+  cross-origin `POST` a `403`. A `POST` that is not `application/json` gets a
+  `415`. A refused request never advances a `--scenario` counter.
 - **Request bodies are capped at 4 MiB.** A larger `POST` gets a `413` from the
   ingress and never reaches the agent.
 - **It binds `127.0.0.1` by default.** A `--host` that isn't loopback, such as

@@ -4224,6 +4224,15 @@ to `donkey publish` / `donkey expose` registration.
   completed task back. It has not yet been run behind a governed gateway, which
   is what `donkey expose` adds.
 
+  **The listener refuses browser requests.** A JSON-RPC `POST` must be
+  `Content-Type: application/json` (`415` otherwise). Over loopback, a `Host`
+  that is not loopback, `host.docker.internal` or the host of `url` gets a
+  `400`, and a `POST` from another `Origin` gets a `403`. That stops a web page
+  from driving the agent with your credentials, or reading its tasks through
+  DNS rebinding. When you call the agent through a name of your own, such as a
+  tunnel or a `/etc/hosts` entry, pass that name's URL as `url`. See
+  [Local listeners refuse browser requests](https://docs.donkey-kit.dev/security.md#local-listeners-refuse-browser-requests).
+
 ## Why the agent still runs a listener
 
 An A2A agent *is* a server: it serves an agent card at a well-known path and
@@ -4459,6 +4468,10 @@ only; `injection` with `0.3.0` fails at startup.
   v1 streaming refusals are request-phase HTTP responses, not SSE error events.
 - **Every response carries `x-donkey-simulator: true`.** That includes the
   responses the agent produced.
+- **It refuses browser requests.** Over loopback, a `Host` that is not
+  loopback, `host.docker.internal` or the `--host` you bound gets a `400`, and a
+  cross-origin `POST` a `403`. A `POST` that is not `application/json` gets a
+  `415`. A refused request never advances a `--scenario` counter.
 - **Request bodies are capped at 4 MiB.** A larger `POST` gets a `413` from the
   ingress and never reaches the agent.
 - **It binds `127.0.0.1` by default.** A `--host` that isn't loopback, such as
@@ -9484,6 +9497,12 @@ donkey mock --port 9000 --host 0.0.0.0
   network. It is a fixture replay that enforces no policy and ignores
   credentials, so only expose it on a network you trust.
 
+Over loopback, the simulator answers a request whose `Host` is not a loopback
+name or `host.docker.internal` with a `400`, and a `POST` from another `Origin`
+with a `403`, so a web page cannot read its fixtures or advance a scenario
+counter through your browser. See
+[Local listeners refuse browser requests](https://docs.donkey-kit.dev/security.md#local-listeners-refuse-browser-requests).
+
 Point your client at the same address: set
 `DONKEY_LLM_PROXY_URL=http://127.0.0.1:<port>` (for the example above,
 `http://127.0.0.1:9000`). The SDK accepts plain `http://` for loopback hosts
@@ -10933,7 +10952,11 @@ not an invented gateway refusal. Every response carries
 `--host` defaults to `127.0.0.1`. A host that isn't loopback, such as
 `0.0.0.0`, still binds, but `donkey dev` prints a warning on stderr. Nothing
 authenticates the caller, so anyone who can reach the port can call the agent.
-The ingress answers a request body over 4 MiB with a `413`.
+The ingress answers a request body over 4 MiB with a `413`. Over loopback, a
+`Host` that is not loopback, `host.docker.internal` or `--host` gets a `400`,
+and a cross-origin `POST` a `403`. A `POST` that is not
+`Content-Type: application/json` gets a `415`. See
+[Local listeners refuse browser requests](https://docs.donkey-kit.dev/security.md#local-listeners-refuse-browser-requests).
 
 ## `donkey test`
 
@@ -19182,6 +19205,30 @@ the check can fail.
 
 The test is `tests/unit/test_credentials_never_observable.py` in the
 [repository](https://github.com/Donkey-Development-Kit/donkey-development-kit).
+
+## Local listeners refuse browser requests
+
+`donkey.serve()`, `donkey dev`, `donkey mock` and the conformance `gateway`
+fixture each run an HTTP listener that authenticates no caller. A web page open
+in your browser can still reach a port on `127.0.0.1`, so each listener checks
+every request before it reaches your agent or the simulator:
+
+- **`Host`.** On a request that arrived over loopback, the `Host` header must be
+  a loopback name (`localhost`, `127.0.0.0/8`, `::1`), `host.docker.internal`,
+  or the host you bound or advertised. Anything else gets a `400`. A page that
+  re-points its own domain at `127.0.0.1` (DNS rebinding) sends its domain, so
+  it cannot read your agent's responses or tasks.
+- **`Origin`.** Over loopback, a `POST` that carries an `Origin` header must
+  come from a loopback origin or that same host. Any other origin gets a `403`.
+- **`Content-Type`.** The A2A listeners (`donkey.serve()` and `donkey dev`)
+  take a JSON-RPC `POST` only as `Content-Type: application/json`, on every
+  interface. Anything else gets a `415`, so a cross-site form or a no-CORS
+  `fetch` cannot start a task.
+
+A request that arrives on another interface, after you bind a non-loopback
+`--host`, skips the `Host` and `Origin` checks: the network can already reach
+the port directly, and a gateway in front of it may send any `Host`. These
+checks keep a browser out; they do not authenticate anyone.
 
 ## What installing DDK runs
 
