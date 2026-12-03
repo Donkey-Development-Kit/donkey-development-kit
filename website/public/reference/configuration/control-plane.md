@@ -77,16 +77,19 @@ A request to any other origin is still sent, but without credentials: the SDK
 adds none and removes the credential headers the framework set
 (`Authorization`, `x-api-key`, `client_id`, `client_secret`, `X-Client-Id` and
 the other names in [What printed output hides](https://docs.donkey-kit.dev/reference/configuration.md#what-printed-output-hides)).
-The correlation, attribution and other headers in the next table still go.
-This covers:
+It also sends none of the attribution, cost or cache headers in the next table,
+and removes them if the framework set them, including a renamed cost header.
+Only the correlation and per-call IDs still go. This covers:
 
 - a URL changed outside the factories, for example
   `ChatOpenAI(**{**kwargs, "base_url": other})`;
 - every redirect hop. The SDK's clients don't follow redirects; if your code
-  asks for it on a request, a hop to another origin carries no credentials.
+  asks for it on a request, a hop to another origin carries no credentials and
+  no attribution, cost or cache headers.
 
 CrewAI builds its own HTTP client, so its `connection_kwargs()` includes an
-`interceptor` that removes the credential headers the same way.
+`interceptor` that removes the credential headers the same way. It doesn't
+remove the attribution and cost headers from CrewAI's header snapshot.
 
 ### Which features use the control plane
 
@@ -130,9 +133,10 @@ trace context are propagated. `max_retries` and
 `retry_model_calls_on_gateway_errors` never enable A2A replay or 401 refresh.
 
 The correlation and per-call IDs go on every request the SDK's HTTP clients
-send, on both planes. The other headers go only on model requests to the LLM
-proxy: the connected-app token request and the registry and tool requests
-never carry them.
+send, on both planes, and to any origin. The other headers go only on model
+requests to the LLM proxy's origin, or a URL you passed to a factory: the
+connected-app token request, the registry and tool requests, and a request or
+redirect hop to any other origin never carry them.
 
 | Header (default name) | Value | When | Sent to |
 |---|---|---|---|

@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import contextlib
 import math
-import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -39,6 +38,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import _verify, _wire
 from .correlation import (
+    _RUN_ID_PATTERN,
     CorrelationSource,
     current_correlation_id,
     current_correlation_source,
@@ -87,10 +87,8 @@ DONKEY_A2A_QUALITY_EXPLANATION = "donkey.a2a.quality.explanation"
 #: The span one inbound A2A task opens around its handler.
 SPAN_A2A_TASK = "donkey.a2a.task"
 
-# What an adopted id may look like. It is sent on as a request header on every
-# downstream call, so it must be header-safe, and it is the gateway's join key, so
-# it must be short. The SDK's own ids (32 hex) and the gateway's dashed UUIDs fit.
-_ADOPTABLE = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+# What an adopted id may look like: the rule every run id follows (#1994).
+_ADOPTABLE = _RUN_ID_PATTERN
 
 
 @dataclass(frozen=True)

@@ -118,10 +118,13 @@ build native tools from an owned copy of the validated descriptor snapshot,
 not a second listing. Their names and metadata stay with that snapshot through
 invocation; the gateway still decides whether each call is allowed.
 
-Whole-server bindings (ADK, Strands, CrewAI, Agent Framework and OpenAI Agents)
-instead use the framework's later listing, narrowed by tool name. That later
-listing is not re-checked against the lock, so these bindings do not provide
-the same metadata snapshot guarantee.
+Whole-server bindings (`adk()`, `strands()`, `crewai()`, `agent_framework()`
+and `openai_agents()`) refuse a locked set with `ConfigError`, before anything
+is sent. Each of those frameworks lists the tools again itself, later, and the
+lock cannot check that listing, so a changed description or schema could reach
+the model under a pinned name. Bind a locked set with `langgraph()`,
+`llamaindex()` or `anthropic()`, or discover without `locked=True` to use one
+of the other five (ADR 0033).
 
 | What changed at the gateway | Result |
 | --- | --- |

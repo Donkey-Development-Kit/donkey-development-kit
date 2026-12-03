@@ -10,6 +10,9 @@ when they may change, is in [API stability](docs/api-stability.md).
 - [0.4.0: the hidden donkey status command is removed, and a served agent mints its own run](#040-the-hidden-donkey-status-command-is-removed-and-a-served-agent-mints-its-own-run)
   - [1. The hidden donkey status command is removed](#1-the-hidden-donkey-status-command-is-removed)
   - [2. A served agent no longer adopts its caller's correlation ID](#2-a-served-agent-no-longer-adopts-its-callers-correlation-id)
+- [0.4.0: the hidden donkey status command is removed, and a locked set refuses whole-server bindings](#040-the-hidden-donkey-status-command-is-removed-and-a-locked-set-refuses-whole-server-bindings)
+  - [1. The hidden donkey status command is removed](#1-the-hidden-donkey-status-command-is-removed)
+  - [2. A locked ToolSet refuses whole-server bindings](#2-a-locked-toolset-refuses-whole-server-bindings)
 - [0.3.0: the 0.2.0 CLI forms are removed, and a spent wallet is WalletExhausted](#030-the-020-cli-forms-are-removed-and-a-spent-wallet-is-walletexhausted)
   - [1. The 0.2.0 donkey expose and donkey preflight forms are removed](#1-the-020-donkey-expose-and-donkey-preflight-forms-are-removed)
   - [2. A spent model wallet raises WalletExhausted](#2-a-spent-model-wallet-raises-walletexhausted)
@@ -84,6 +87,7 @@ when they may change, is in [API stability](docs/api-stability.md).
 <!-- tocstop -->
 
 ## 0.4.0: the hidden `donkey status` command is removed, and a served agent mints its own run
+## 0.4.0: the hidden `donkey status` command is removed, and a locked set refuses whole-server bindings
 
 Two changes since `0.3.0` can affect existing code.
 
@@ -121,6 +125,22 @@ the caller's span instead of joining it.
 or `DonkeyConfig(trust_inbound_correlation=True)`). For an app you build
 yourself, pass `build_app(..., trust_inbound_correlation=True)`.
 `donkey.run_from_headers()` is unchanged and still adopts.
+### 2. A locked `ToolSet` refuses whole-server bindings
+
+**Who:** code that builds a set with `donkey.tools.discover(locked=True)` and
+binds it with `adk()`, `strands()`, `openai_agents()`, `agent_framework()` or
+`crewai()`. Those frameworks list the tools again themselves, and that listing
+was never checked against `donkey.lock`, so a changed tool description or
+schema still reached the model (#1981, ADR 0033).
+
+**Symptom:** `ConfigError: adk() cannot bind a locked ToolSet: ...` at bind
+time, before any request is sent. It used to bind without the check.
+
+**Fix:** bind the locked set with `langgraph()`, `llamaindex()` or
+`anthropic()`, which build their tools from the descriptors the lock checked.
+To keep one of the other five frameworks, discover without `locked=True`; you
+can still run `await donkey.tools.discover(locked=True)` followed by
+`await tools.describe()` in CI to detect drift without binding.
 
 ## 0.3.0: the 0.2.0 CLI forms are removed, and a spent wallet is WalletExhausted
 
