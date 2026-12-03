@@ -3922,8 +3922,17 @@ lists the live server's tools through its gateway instance, with the same
 governance check and credential as a [`donkey.tools`](https://docs.donkey-kit.dev/tool-access.md) binding:
 an ungoverned server raises `UngovernedMcpServer` and is sent nothing. A tool
 added or removed, a changed description, or a changed set of parameter names
-is drift. Parameter types are not compared, because `donkey publish` records
-only the plain annotations it reads without running your code.
+is drift. So is a parameter whose `type` or `enum` changed, or a tool whose
+`annotations` (such as `readOnlyHint` or `destructiveHint`) changed, wherever
+the published tool records them. `donkey publish` records a parameter's type
+only for a plain `str`, `int`, `float`, `bool`, `list` or `dict` annotation,
+and records no enums or annotations, so for its assets those checks cover the
+plain types only.
+
+`verify()` checks that the catalog still describes the server. It is not an
+integrity control. To catch any change to the descriptors your agent binds,
+including `outputSchema` and the rest of each schema, pin them with a
+[lockfile](https://docs.donkey-kit.dev/registry/lockfile.md) and bind with `discover(locked=True)`.
 
 For an `AGENT` (or `A2A_AGENT`) publication it reads the card the version was
 published with (its `a2a-v1-card` file, or the `a2a-card` of a version published

@@ -146,7 +146,7 @@ def test_identical_tools_do_not_drift() -> None:
     assert tool_drift(_PUBLISHED, _PUBLISHED) == ()
 
 
-def test_parameter_types_and_whitespace_are_not_drift() -> None:
+def test_unrecorded_schema_keywords_and_whitespace_are_not_drift() -> None:
     live = [
         {
             "name": "lookup_sku",
@@ -171,6 +171,64 @@ def test_every_difference_is_reported_in_name_order() -> None:
         "tool c: the parameters changed (+z, -y)",
         "tool d is live but was not published",
     )
+
+
+def _typed(name: str, props: dict[str, Any], **extra: Any) -> dict[str, Any]:
+    return {
+        "name": name,
+        "description": "Does a thing well.",
+        "inputSchema": {"type": "object", "properties": props},
+        **extra,
+    }
+
+
+def test_a_changed_parameter_type_is_drift() -> None:
+    published = [_typed("t", {"n": {"type": "integer"}})]
+    live = [_typed("t", {"n": {"type": "string"}})]
+
+    assert tool_drift(published, live) == ("tool t: parameter n's type changed",)
+
+
+def test_a_dropped_or_changed_enum_is_drift() -> None:
+    published = [_typed("t", {"mode": {"type": "string", "enum": ["read", "list"]}})]
+    widened = [_typed("t", {"mode": {"type": "string"}})]
+    changed = [_typed("t", {"mode": {"type": "string", "enum": ["read", "delete"]}})]
+    reordered = [_typed("t", {"mode": {"type": "string", "enum": ["list", "read"]}})]
+
+    assert tool_drift(published, widened) == ("tool t: parameter mode's enum changed",)
+    assert tool_drift(published, changed) == ("tool t: parameter mode's enum changed",)
+    assert tool_drift(published, reordered) == ()
+
+
+def test_an_untyped_published_parameter_matches_any_live_type() -> None:
+    """``donkey publish`` leaves a parameter with a non-bare annotation untyped."""
+    published = [_typed("t", {"q": {}})]
+    live = [_typed("t", {"q": {"type": "string", "enum": ["a"]}})]
+
+    assert tool_drift(published, live) == ()
+
+
+def test_changed_annotations_are_drift() -> None:
+    hints = {"readOnlyHint": True, "destructiveHint": False}
+    published = [_typed("t", {}, annotations=hints)]
+    dropped = [_typed("t", {}, annotations={"destructiveHint": True})]
+    gone = [_typed("t", {})]
+
+    assert tool_drift(published, dropped) == (
+        "tool t: the annotations changed (destructiveHint, readOnlyHint)",
+    )
+    assert tool_drift(published, gone) == (
+        "tool t: the annotations changed (destructiveHint, readOnlyHint)",
+    )
+    assert tool_drift(published, [_typed("t", {}, annotations=dict(hints))]) == ()
+
+
+def test_annotations_are_not_compared_when_none_were_published() -> None:
+    """``donkey publish`` records no annotations, so a live server's are not drift."""
+    published = [_typed("t", {"n": {"type": "integer"}})]
+    live = [_typed("t", {"n": {"type": "integer"}}, annotations={"readOnlyHint": True})]
+
+    assert tool_drift(published, live) == ()
 
 
 # ---- verify() ---------------------------------------------------------------------
