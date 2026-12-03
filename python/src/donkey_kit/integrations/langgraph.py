@@ -261,8 +261,9 @@ def approval_interrupt(
     rejection records it and raises
     :class:`~donkey_kit.core.approvals.ApprovalRejected`.
 
-    The approval id is derived from the thread, the tool and its arguments, so
-    the pending and the decision events share it across a process restart. The
+    The approval id is derived from the thread, the paused task, the tool and its
+    arguments, so the pending and the decision events share it across a process
+    restart, and a later run of the node pauses under a new id. The
     checkpointer holds the pause, so ``approval_timeout`` does not apply.
 
     Raises:
@@ -288,7 +289,11 @@ def approval_interrupt(
     thread = configurable.get("thread_id")
     if thread is None:
         return None
-    digest = hashlib.sha256(repr((str(thread), tool, sorted(arguments.items()))).encode())
+    # The task's checkpoint namespace names this pause: the same on its resume,
+    # new on every later run of the node, so a later caller on the thread never
+    # shares an earlier pause's id, nor the requester recorded for it.
+    task = str(configurable.get("checkpoint_ns") or "")
+    digest = hashlib.sha256(repr((str(thread), task, tool, sorted(arguments.items()))).encode())
     approval_id = digest.hexdigest()[:32]
     approval = Approval(
         id=approval_id,

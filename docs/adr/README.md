@@ -108,3 +108,4 @@ is not rewritten.
 | [0030](0030-workload-identity-deferred.md) | Workload identity (SPIFFE, Entra Agent ID) is deferred; the bearer seam is the supported path | Proposed | #240 |
 | [0031](0031-lock-refresh-two-lanes.md) | The lock refresh runs in two lanes, and a bot merges the auto lane's patches and 14-day minors (amends 0029) | Accepted | #1941 |
 | [0032](0032-otlp-log-records.md) | The SDK ships its own events as OTLP log records, opt-in, scoped and redacted | Accepted | #1945 |
+| [0033](0033-native-approval-ids-bind-one-requester.md) | A native approval id binds one requester; a conflicting pause is refused (amends 0026) | Accepted | GHSA-6fgj-jvch-rmww |

@@ -203,7 +203,9 @@ Beside it:
   evidence after a restart. Only initial native pauses register origin evidence;
   OpenAI Agents does this in `needs_approval`, not `pending_approvals()`.
   Inspection never reconstructs origin evidence, and repeated registration
-  preserves the retained origin without another pending event.
+  by the same requester preserves the retained origin without another pending
+  event; a different requester registering a retained id raises `AuthError`,
+  and a rejection releases the id (ADR 0033).
   Inside a LangGraph graph the gate pauses with `interrupt()` instead
   (#212): `donkey.py` passes the LangGraph adapter's hook into `gate(natives=...)`,
   so core still imports no framework.
