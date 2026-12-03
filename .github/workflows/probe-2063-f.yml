@@ -1,0 +1,14 @@
+name: probe 2063 f
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [opened, edited, reopened, ready_for_review, closed]
+permissions:
+  issues: read
+  pull-requests: write
+jobs:
+  probe:
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo probe f
