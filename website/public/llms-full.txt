@@ -1974,7 +1974,12 @@ case and Unicode compatibility forms (NFKC, then casefolding), so
 `deny=["delete_*"]` also drops `Delete_user` and a fullwidth `ｄelete_user`.
 Any deny list also drops a tool whose name still has a non-ASCII character
 after that, such as `dеlete_user` with a Cyrillic `е`, because no pattern can
-reliably match a lookalike from another script. An allow entry stays exact, so
+reliably match a lookalike from another script. Each tool dropped for that
+reason is logged at `WARNING` on the `donkey_kit.tools.session` logger
+whenever `filter()` or a listing applies the deny list. The warning names the
+server and the tool, escaped to code points (`'d\u0435lete_user'`), and never
+includes the description. To keep such a tool, check its name, then narrow with
+`allow=` or `predicate=` instead of `deny=`. An allow entry stays exact, so
 `allow=["get_user"]` never admits `Get_user`.
 
 `filter(servers=[...])` narrows the servers instead, by asset ID or

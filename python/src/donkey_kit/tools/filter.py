@@ -25,6 +25,7 @@ __all__ = [
     "check_patterns",
     "descriptor_tokens",
     "resolve_collisions",
+    "script_dropped",
 ]
 
 # A rough tokens-per-character ratio for English text and JSON under the common
@@ -92,6 +93,14 @@ def _denied(patterns: frozenset[str], tool: ToolDescriptor) -> bool:
     return not _fold(tool.name).isascii() or _folded_match(patterns, tool)
 
 
+def script_dropped(f: ToolFilter, tools: Iterable[ToolDescriptor]) -> list[ToolDescriptor]:
+    """The tools ``f``'s deny list drops only because the name keeps a non-ASCII
+    character after folding, not because a pattern matches it (#1985)."""
+    if not f.deny:
+        return []
+    return [t for t in tools if not _fold(t.name).isascii() and not _folded_match(f.deny, t)]
+
+
 @dataclass(frozen=True)
 class ToolFilter:
     """Allow-list, deny-list and predicate applied to tool descriptors; deny wins.
@@ -105,7 +114,8 @@ class ToolFilter:
     ``Delete_user``, and with any deny entry a tool whose name keeps a
     non-ASCII character after folding is dropped too, since a lookalike from
     another script (a Cyrillic ``е`` in ``dеlete_user``) would slip past every
-    pattern. ``allow`` stays exact, so it never admits a variant it does not
+    pattern. ``ToolSet`` logs a warning naming each tool dropped for that
+    reason. ``allow`` stays exact, so it never admits a variant it does not
     name."""
 
     allow: frozenset[str] | None = None

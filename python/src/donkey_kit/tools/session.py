@@ -84,6 +84,7 @@ from .filter import (
     check_patterns,
     descriptor_tokens,
     resolve_collisions,
+    script_dropped,
 )
 from .lockfile import Lockfile, ToolLockDrift, compare_lock, server_key
 from .mcp import client_factory, list_tools, open_session, open_transport
@@ -276,8 +277,9 @@ class ToolSet:
         (``hr__get_employee``, ``hr__*``); deny wins. A deny entry ignores case
         and Unicode compatibility forms, and any deny list drops a tool whose
         name keeps a non-ASCII character, such as a lookalike from another
-        script; an allow entry stays exact (#1985). Calls chain and only
-        narrow: ``tools.filter(allow=["get_*"]).filter(deny=["get_ssn"])``
+        script, with a warning naming it; an allow entry stays exact (#1985).
+        Calls chain and only narrow:
+        ``tools.filter(allow=["get_*"]).filter(deny=["get_ssn"])``
         exposes the ``get_`` tools except ``get_ssn``, and no call can bring
         back a tool an earlier one removed (#222).
 
@@ -311,7 +313,9 @@ class ToolSet:
         )
         kept = self._servers if servers is None else _select(self._servers, servers)
         if all(s.tool_descriptors is not None for s in kept):
-            check_patterns(new, [d for _, d in _index(kept, None)])
+            every = [d for _, d in _index(kept, None)]
+            check_patterns(new, every)
+            _warn_script_dropped(new, every)
         names = {s.ref.asset_id for s in kept}
         unpinned = tuple(e for e in self._unpinned if e.server in names)
         return self._with(_servers=kept, _filters=(*self._filters, new), _unpinned=unpinned)
@@ -569,6 +573,8 @@ class ToolSet:
         every = [d for _, d in _index(servers, None)]
         for each in self._filters:
             check_patterns(each, every)
+            if missing:
+                _warn_script_dropped(each, every)
         check_rules(self._approvals, every)
         if missing or unpinned is not self._unpinned:
             return self._with(_servers=servers, _unpinned=unpinned)
@@ -1286,6 +1292,20 @@ def _index(
     kept = [(i, d) for i, d in descs if all(f.accepts(d) for f in filters)]
     _log.debug("ToolSet exposes %d of %d tool descriptors", len(kept), len(descs))
     return kept
+
+
+def _warn_script_dropped(f: ToolFilter, tools: Sequence[ToolDescriptor]) -> None:
+    """Log each tool ``f``'s deny list drops only for a non-ASCII name (#1985).
+    The name is logged ASCII-escaped, so a lookalike character shows as its
+    code point; the description is never logged."""
+    for tool in script_dropped(f, tools):
+        _log.warning(
+            "filter(deny=...) dropped tool %s from MCP server %s: its name has a "
+            "non-ASCII character no deny pattern can be trusted to match. To keep it, "
+            "check the name, then narrow with allow= or predicate= instead of deny=.",
+            ascii(tool.name),
+            tool.server,
+        )
 
 
 async def _all_or_none(calls: Sequence[Awaitable[_T]]) -> list[_T]:
