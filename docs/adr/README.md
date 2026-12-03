@@ -113,3 +113,4 @@ is not rewritten.
 | [0035](0035-governance-headers-follow-credentials.md) | Attribution, cost and cache headers go only where the credentials go, and a run id must be header-safe | Proposed | #1994 |
 | [0036](0036-no-bot-merge-of-credentialed-actions.md) | A bot never merges an update of an action that runs with a credential (amends 0027) | Accepted | #1980 |
 | [0037](0037-inbound-correlation-is-untrusted-by-default.md) | A served agent does not adopt its caller's correlation ID or trace by default | Accepted | #1988 |
+| [0038](0038-native-approval-ids-bind-one-requester.md) | A native approval id binds one requester; a conflicting pause is refused (amends 0026) | Accepted | GHSA-6fgj-jvch-rmww |

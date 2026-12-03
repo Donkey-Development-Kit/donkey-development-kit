@@ -422,7 +422,7 @@ def test_native_initial_unbound_execution_can_pause_and_resume() -> None:
     assert seen == [(None, None, None)]
 
 
-def test_repeat_registration_does_not_replace_original_requester() -> None:
+def test_repeat_registration_by_the_same_requester_keeps_the_origin() -> None:
     framework = _FakeFramework()
     seen: Seen = []
     tool = _native_tool(seen, framework)
@@ -430,10 +430,57 @@ def test_repeat_registration_does_not_replace_original_requester() -> None:
         with donkey.as_user(token=_ALICE), pytest.raises(_Paused):
             tool("T-1")
         assert framework.approval is not None
+        origin = approvals_mod.native_approval(framework.approval.id)
+        with donkey.as_user(token=_ALICE):
+            record_pending(framework.approval)
+        assert approvals_mod.native_approval(framework.approval.id) == origin
+        tool("T-1")
+    assert seen == [(_ALICE, None, None)]
+
+
+@pytest.mark.parametrize("later", ["bob", "service", "attribution"])
+def test_a_different_requester_cannot_reuse_a_recorded_pause_id(later: str) -> None:
+    """GHSA-6fgj: a second pause under an id already recorded for someone else
+    is refused, so approving it can never run as the first requester."""
+    framework = _FakeFramework()
+    seen: Seen = []
+    tool = _native_tool(seen, framework)
+    with Donkey(_cfg()) as donkey:
+        with donkey.as_user(token=_ALICE), pytest.raises(_Paused):
+            tool("T-1")
+        assert framework.approval is not None
+        with pytest.raises(AuthError, match="another requester") as info:
+            if later == "bob":
+                with donkey.as_user(token=_BOB):
+                    record_pending(framework.approval)
+            elif later == "service":
+                record_pending(framework.approval)
+            else:
+                with donkey.as_user(token=_ALICE), donkey.attribution(business_group="other"):
+                    record_pending(framework.approval)
+        for token in (_ALICE, _BOB):
+            assert token not in str(info.value) and token not in info.value.remediation
+        # Alice's own pause is untouched and still resumes as Alice.
+        tool("T-1")
+    assert seen == [(_ALICE, None, None)]
+
+
+def test_a_rejected_native_pause_releases_its_requester() -> None:
+    """GHSA-6fgj: a rejection drops the recorded requester, so a later pause
+    under the same framework id records its own and no stale binding remains."""
+    framework = _FakeFramework()
+    seen: Seen = []
+    tool = _native_tool(seen, framework)
+    with Donkey(_cfg()) as donkey:
+        with donkey.as_user(token=_ALICE), pytest.raises(_Paused):
+            tool("T-1")
+        assert framework.approval is not None
+        approvals_mod.record_decision(framework.approval, approved=False, by="m.keller")
+        assert approvals_mod.native_approval(framework.approval.id) is None
         with donkey.as_user(token=_BOB):
             record_pending(framework.approval)
         tool("T-1")
-    assert seen == [(_ALICE, None, None)]
+    assert seen == [(_BOB, None, None)]
 
 
 @pytest.mark.parametrize(

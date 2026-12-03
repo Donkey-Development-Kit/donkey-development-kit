@@ -7340,7 +7340,10 @@ initial `needs_approval` callback installed by DDK's OpenAI Agents SDK
 initial callback records the origin. `pending_approvals()` only inspects pauses:
 it never reconstructs lost requester evidence or rebinds it to the inspector.
 Repeated inspection in the same process preserves retained origin evidence
-and emits no additional pending event.
+and emits no additional pending event. A pause can never take over another
+requester's: if a framework pauses a second call under an approval id DDK
+already holds for a different user or attribution, that call raises
+`AuthError` and is not paused. A rejected pause releases its id.
 
   A framework pause keeps its requester in process memory only, for the most
   recent 1,024 pauses, by the framework's approval id. DDK never writes the
@@ -7579,8 +7582,10 @@ The pause lives in your checkpointer, not in `donkey.approvals`: `pending()`
 does not list it, and `resolve` and `reject` do not apply to it. A durable
 checkpointer keeps it across a restart, but a fresh process cannot run the gated
 tool without the retained requester evidence: it raises `AuthError`. Request a
-fresh approval instead. The approval id is derived from the thread, the tool
-and the arguments. The
+fresh approval instead. The approval id is derived from the thread, the
+paused task, the tool and the arguments, so it stays the same from the pause to
+its resume, and the same call asked for again on the thread, by anyone, pauses
+under a new id. The
 interrupt's value, arguments included, is stored by your checkpointer like the
 rest of the graph's state.
 

@@ -204,7 +204,10 @@ initial `needs_approval` callback installed by DDK's OpenAI Agents SDK
 initial callback records the origin. `pending_approvals()` only inspects pauses:
 it never reconstructs lost requester evidence or rebinds it to the inspector.
 Repeated inspection in the same process preserves retained origin evidence
-and emits no additional pending event.
+and emits no additional pending event. A pause can never take over another
+requester's: if a framework pauses a second call under an approval id DDK
+already holds for a different user or attribution, that call raises
+`AuthError` and is not paused. A rejected pause releases its id.
 
 <Callout type="warning">
   A framework pause keeps its requester in process memory only, for the most

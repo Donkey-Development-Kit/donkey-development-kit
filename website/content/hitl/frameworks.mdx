@@ -111,8 +111,10 @@ The pause lives in your checkpointer, not in `donkey.approvals`: `pending()`
 does not list it, and `resolve` and `reject` do not apply to it. A durable
 checkpointer keeps it across a restart, but a fresh process cannot run the gated
 tool without the retained requester evidence: it raises `AuthError`. Request a
-fresh approval instead. The approval id is derived from the thread, the tool
-and the arguments. The
+fresh approval instead. The approval id is derived from the thread, the
+paused task, the tool and the arguments, so it stays the same from the pause to
+its resume, and the same call asked for again on the thread, by anyone, pauses
+under a new id. The
 interrupt's value, arguments included, is stored by your checkpointer like the
 rest of the graph's state.
 

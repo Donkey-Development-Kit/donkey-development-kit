@@ -81,6 +81,7 @@ __all__ = [
     "UserScope",
     "capture_requester",
     "check_requester",
+    "check_same",
     "check_user_token_endpoint",
     "current_user",
     "requester_scope",
@@ -271,6 +272,29 @@ def check_requester(requester: Requester, *, what: str) -> None:
             "requester, with the requester's user token and attribution. Inside "
             "as_user(), only the requester's own token may resume it."
         ),
+    )
+
+
+def check_same(recorded: Requester, requester: Requester, what: str, correlation_id: str) -> None:
+    """Refuse to pause ``what`` for ``requester`` under a framework id already
+    recorded for ``recorded``, a different requester: another user token
+    (compared in constant time), or another attribution (ADR 0038).
+
+    Raises:
+        AuthError: The requesters differ; the call must not be paused, or
+            approving it would run it as ``recorded``.
+    """
+    if (
+        _same_user(recorded.user, requester.user)
+        and recorded.cost == requester.cost
+        and recorded.business_group == requester.business_group
+    ):
+        return
+    raise AuthError(
+        f"{what} is already paused for another requester, so this call was not "
+        "paused: approving it would have run it as that requester.",
+        remediation="Give each request its own framework pause id, or decide that one first.",
+        correlation_id=correlation_id,
     )
 
 
