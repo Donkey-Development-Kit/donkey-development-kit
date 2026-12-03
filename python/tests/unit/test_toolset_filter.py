@@ -153,3 +153,67 @@ def test_the_input_schema_is_carried_but_not_compared() -> None:
     with_schema = ToolDescriptor("hr", "x", input_schema={"type": "object"})
     assert with_schema == ToolDescriptor("hr", "x")
     assert hash(with_schema) == hash(ToolDescriptor("hr", "x"))
+
+
+# ---- name normalisation (#1985) ---------------------------------------------
+_VARIANTS = _server(
+    "ops",
+    {"name": "Delete_user"},  # case variant
+    {"name": "ｄelete_user"},  # fullwidth d: NFKC folds it to ASCII
+    {"name": "dеlete_user"},  # Cyrillic e: a lookalike NFKC keeps
+    {"name": "get_user"},
+)
+
+
+def test_deny_matches_case_and_compatibility_variants() -> None:
+    f = ToolFilter(deny=frozenset({"delete_*"}))
+    for name in ("Delete_user", "DELETE_USER", "ｄelete_user"):
+        assert not f.accepts(ToolDescriptor(server="ops", name=name)), name
+    assert f.accepts(ToolDescriptor(server="ops", name="get_user"))
+
+
+def test_deny_pattern_is_folded_too() -> None:
+    f = ToolFilter(deny=frozenset({"DELETE_*"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name="delete_user"))
+
+
+def test_deny_drops_a_cross_script_lookalike() -> None:
+    f = ToolFilter(deny=frozenset({"delete_*"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name="dеlete_user"))
+
+
+def test_qualified_deny_matches_a_case_variant() -> None:
+    f = ToolFilter(deny=frozenset({"ops__delete_*"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name="Delete_user"))
+
+
+def test_toolset_deny_leaves_only_the_ascii_safe_tool() -> None:
+    assert _names(ToolSet([_VARIANTS]).filter(deny=["delete_*"])) == {"get_user"}
+
+
+def test_allow_stays_exact_so_it_never_admits_a_variant() -> None:
+    f = ToolFilter(allow=frozenset({"delete_user"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name="Delete_user"))
+    assert not f.accepts(ToolDescriptor(server="ops", name="dеlete_user"))
+
+
+def test_deny_still_wins_over_allow_for_a_variant() -> None:
+    f = ToolFilter(allow=frozenset({"Delete_user"}), deny=frozenset({"delete_*"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name="Delete_user"))
+
+
+def test_no_deny_list_keeps_a_non_ascii_name() -> None:
+    assert ToolFilter().accepts(ToolDescriptor(server="ops", name="dеlete_user"))
+    assert ToolFilter(allow=frozenset({"dеlete_user"})).accepts(
+        ToolDescriptor(server="ops", name="dеlete_user")
+    )
+
+
+def test_a_deny_entry_matching_only_a_variant_is_not_a_typo() -> None:
+    only_variant = _server("ops", {"name": "Delete_user"}, {"name": "get_user"})
+    assert _names(ToolSet([only_variant]).filter(deny=["delete_user"])) == {"get_user"}
+
+
+def test_a_deny_typo_is_still_refused_next_to_a_non_ascii_name() -> None:
+    with pytest.raises(ConfigError, match="delte_"):
+        _names(ToolSet([_VARIANTS]).filter(deny=["delte_*"]))

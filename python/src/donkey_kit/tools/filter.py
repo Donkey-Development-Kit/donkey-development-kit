@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
@@ -63,7 +64,32 @@ class ToolExclusion:
 
 
 def _matches(patterns: Iterable[str], tool: ToolDescriptor) -> bool:
+    """Whether a pattern matches ``tool``'s name exactly (case and code points)."""
     return any(fnmatchcase(tool.name, p) or fnmatchcase(tool.qualified_name, p) for p in patterns)
+
+
+def _fold(text: str) -> str:
+    """``text`` NFKC-normalised, then casefolded: ``Delete_user`` and a fullwidth
+    ``ｄｅｌｅｔｅ_user`` both fold to ``delete_user`` (#1985)."""
+    return unicodedata.normalize("NFKC", text).casefold()
+
+
+def _folded_match(patterns: Iterable[str], tool: ToolDescriptor) -> bool:
+    """Whether a pattern matches ``tool``, both sides folded (#1985)."""
+    name, qualified = _fold(tool.name), _fold(tool.qualified_name)
+    return any(
+        fnmatchcase(name, p) or fnmatchcase(qualified, p) for p in (_fold(p) for p in patterns)
+    )
+
+
+def _denied(patterns: frozenset[str], tool: ToolDescriptor) -> bool:
+    """Whether a deny list drops ``tool``: a folded pattern matches it, or the
+    list is not empty and the name keeps a non-ASCII character after folding.
+    NFKC does not map lookalikes across scripts (a Cyrillic ``е`` stays
+    Cyrillic), so no pattern could be trusted to catch such a name (#1985)."""
+    if not patterns:
+        return False
+    return not _fold(tool.name).isascii() or _folded_match(patterns, tool)
 
 
 @dataclass(frozen=True)
@@ -72,7 +98,15 @@ class ToolFilter:
 
     ``allow`` and ``deny`` hold exact names or glob patterns (``get_*``), each
     matched against the bare tool name and the server-qualified one
-    (``hr__get_employee``, ``hr__*``)."""
+    (``hr__get_employee``, ``hr__*``).
+
+    Each side fails closed (#1985). ``deny`` compares names and patterns
+    NFKC-normalised and casefolded, so ``deny=["delete_*"]`` also drops
+    ``Delete_user``, and with any deny entry a tool whose name keeps a
+    non-ASCII character after folding is dropped too, since a lookalike from
+    another script (a Cyrillic ``е`` in ``dеlete_user``) would slip past every
+    pattern. ``allow`` stays exact, so it never admits a variant it does not
+    name."""
 
     allow: frozenset[str] | None = None
     deny: frozenset[str] = frozenset()
@@ -80,7 +114,7 @@ class ToolFilter:
 
     def accepts(self, tool: ToolDescriptor) -> bool:
         """True when ``tool`` passes the deny-list, the allow-list and the predicate."""
-        if _matches(self.deny, tool):
+        if _denied(self.deny, tool):
             return False
         if self.allow is not None and not _matches(self.allow, tool):
             return False
@@ -99,7 +133,8 @@ def check_patterns(f: ToolFilter, tools: Sequence[ToolDescriptor]) -> None:
         ConfigError: An entry matches no tool.
     """
     unmatched = sorted(
-        p for p in (f.allow or frozenset()) | f.deny if not any(_matches((p,), t) for t in tools)
+        {p for p in f.allow or frozenset() if not any(_matches((p,), t) for t in tools)}
+        | {p for p in f.deny if not any(_folded_match((p,), t) for t in tools)}
     )
     if unmatched:
         raise ConfigError(

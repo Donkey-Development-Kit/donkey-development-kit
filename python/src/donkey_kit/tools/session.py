@@ -273,7 +273,10 @@ class ToolSet:
 
         ``allow`` and ``deny`` take exact names or glob patterns (``get_*``),
         matched against the bare tool name and the server-qualified one
-        (``hr__get_employee``, ``hr__*``); deny wins. Calls chain and only
+        (``hr__get_employee``, ``hr__*``); deny wins. A deny entry ignores case
+        and Unicode compatibility forms, and any deny list drops a tool whose
+        name keeps a non-ASCII character, such as a lookalike from another
+        script; an allow entry stays exact (#1985). Calls chain and only
         narrow: ``tools.filter(allow=["get_*"]).filter(deny=["get_ssn"])``
         exposes the ``get_`` tools except ``get_ssn``, and no call can bring
         back a tool an earlier one removed (#222).
