@@ -10,7 +10,10 @@
 # Renovate raises security fixes for Actions and npm as well (it reads GitHub
 # advisories and OSV), and it merges a non-major one itself, so a Dependabot
 # security PR for the same advisory is a duplicate and closes when the
-# vulnerable version is gone. A Dependabot PR is never merged by a bot. pip is
+# vulnerable version is gone. A bot merges a Dependabot PR in one case only: a
+# website npm lock bump that is a patch or stable minor, into develop, once
+# dependabot-security-merge.yml's classifier approves it and ci-ok passes
+# (ADR 0040). Every other Dependabot PR is merged by a maintainer. pip is
 # Dependabot's alone: Renovate never touches python/ (ADR 0007, ADR 0011).
 version: 2
 updates:

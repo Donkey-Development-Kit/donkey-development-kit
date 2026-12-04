@@ -12,6 +12,9 @@
 - **Amended by:** [ADR 0036](0036-no-bot-merge-of-credentialed-actions.md)
   (2026-12-03, #1980): rule 4. A bot never merges an update of an action that
   runs with a credential.
+- **Amended by:** [ADR 0040](0040-bot-merges-npm-security-lock-bumps.md)
+  (2026-12-04, #2083): rule 4. A bot merges a Dependabot security PR that only
+  bumps a patch or stable minor in the website npm lock, into `develop`.
 - **Date:** 2026-12-01
 - **Issue:** #1901 (part of #1900). The code that makes it true is #1902 (the
   Python lock and the framework-release watch) and #1903 (Renovate and

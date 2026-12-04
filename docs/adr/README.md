@@ -115,3 +115,4 @@ is not rewritten.
 | [0037](0037-inbound-correlation-is-untrusted-by-default.md) | A served agent does not adopt its caller's correlation ID or trace by default | Accepted | #1988 |
 | [0038](0038-native-approval-ids-bind-one-requester.md) | A native approval id binds one requester; a conflicting pause is refused (amends 0026) | Accepted | GHSA-6fgj-jvch-rmww |
 | [0039](0039-compile-only-httpx-cap-for-upstream-ceiling.md) | A compile-only cap may hold the agent_framework locks while an upstream cap is open (amends 0007) | Accepted | #2080 |
+| [0040](0040-bot-merges-npm-security-lock-bumps.md) | A bot merges a Dependabot security PR that only bumps a patch or stable minor in the website npm lock, into `develop` (amends 0027) | Accepted | #2083 |

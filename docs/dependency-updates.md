@@ -100,6 +100,13 @@ The wait must not delay a fix for a vulnerability we are exposed to.
   wait and outside the weekly schedule, and Dependabot security updates stay on
   for every ecosystem, both into `develop`. If both open a PR for one advisory,
   close the duplicate (ADR 0027).
+- **Transitive npm.** Renovate does not raise a transitive npm advisory
+  ([ADR 0028](adr/0028-no-repo-npm-cooldown.md)), so the Dependabot security PR is
+  the fix. When it only bumps a patch or stable minor in `website/package-lock.json`
+  and `ci-ok` passes, `dependabot-security-merge.yml` arms auto-merge into
+  `develop` ([ADR 0040](adr/0040-bot-merges-npm-security-lock-bumps.md), #2083).
+  Any other Dependabot security PR (a major, a `package.json` edit, pip, or an
+  Action) is merged by a maintainer.
 - A security fix that is a major update is reviewed, not merged by a bot.
 
 ## What a bot merges, and what stops it
@@ -119,6 +126,11 @@ A bot PR merges itself when all of these hold:
    `actions/upload-pages-artifact`. Those updates come as one
    `github-actions-privileged` PR, and a maintainer merges it
    ([ADR 0036](adr/0036-no-bot-merge-of-credentialed-actions.md), #1980).
+
+The one Dependabot PR a bot may merge is the transitive npm security bump above,
+and only into `develop`, under its own rule
+([ADR 0040](adr/0040-bot-merges-npm-security-lock-bumps.md)). It has no wait,
+because a security fix skips it (rule 3 of ADR 0027).
 
 ```mermaid
 flowchart TD
