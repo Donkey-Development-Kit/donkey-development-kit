@@ -304,6 +304,37 @@ async def test_resuming_the_graph_as_another_user_is_refused() -> None:
     assert seen == []
 
 
+@pytest.mark.parametrize("retry", [None, "token-alice"])
+async def test_a_refused_resume_does_not_bank_its_approval_for_a_retry(
+    spans: Any, retry: str | None
+) -> None:
+    """LangGraph keeps the refused resume's value for the pause and hands it to
+    every later resume, whatever that resume sends. So the retry is refused: it
+    neither runs the tool on the refused approval nor honours its own rejection."""
+    seen: list[tuple[str | None, str | None]] = []
+    graph = _identity_graph(seen).compile(checkpointer=MemorySaver())
+    thread = _thread("t-identity-retry")
+    reject_it = Command(resume={"approved": False, "by": "m.keller"})
+
+    async with Donkey(_cfg()) as donkey:
+        async with donkey.as_user(token="token-alice"):
+            graph.invoke({"ticket_id": "T-1"}, thread)
+        async with donkey.as_user(token="token-bob"):
+            with pytest.raises(AuthError, match="as_user"):
+                graph.invoke(Command(resume={"approved": True, "by": "bob.reviewer"}), thread)
+        with pytest.raises(AuthError, match="was refused") as info:
+            if retry is None:
+                graph.invoke(reject_it, thread)
+            else:
+                async with donkey.as_user(token=retry):
+                    graph.invoke(reject_it, thread)
+
+    assert seen == []
+    assert "invoke the graph again" in info.value.remediation
+    refusals = [name for name, _ in _events(spans) if name == "donkey.approval.resume_refused"]
+    assert len(refusals) == 2
+
+
 async def test_a_later_caller_on_the_thread_never_rides_an_earlier_pause() -> None:
     """GHSA-6fgj: the same tool and arguments paused again on a thread, by
     another user, get a fresh approval id and run as that user, both while the
