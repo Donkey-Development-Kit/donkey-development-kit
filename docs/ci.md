@@ -679,6 +679,13 @@ into a `run:` body. In place:
 - `ci.yml`'s `renovate-config` job runs Renovate's own validator on
   `.github/renovate.json5` (#1903). It runs when the config, its validator, the
   noxfile or `ci.yml` changes, and `ci-ok` requires it.
+- `.github/workflows/dependabot-security-merge.yml` arms squash auto-merge into
+  `develop` on a Dependabot security PR that `python/scripts/classify_dependabot_pr.py`
+  approves: a website npm lock bump that is a patch or stable minor, with no other
+  file changed (#2083, [ADR 0040](adr/0040-bot-merges-npm-security-lock-bumps.md)).
+  It runs under `pull_request_target`, so it checks out `develop` only, never the
+  PR head, and it reads the PR's lock files as text. Its zizmor waiver matches
+  `pr-labels.yml`. `tests/unit/test_dependabot_security_merge_workflow.py` pins its shape.
 - `.github/CODEOWNERS` covers `.github/`, `python/pyproject.toml`,
   `python/scripts/`, `python/src/donkey_kit/core/` and `python/tests/fixtures/`.
   GitHub requests the owners' review, but nothing requires it: the `develop`
