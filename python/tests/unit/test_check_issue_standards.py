@@ -261,3 +261,19 @@ def test_cli_dry_run_prints_the_comment(tmp_path: Path, capsys: pytest.CaptureFi
     body.write_text(_DONE, encoding="utf-8")
     assert cis.main(["--file", str(body), "--title", "Add X"]) == 0
     assert capsys.readouterr().out.startswith(cis.MARKER)
+
+
+def test_the_footer_points_to_the_rating_comment_not_the_table() -> None:
+    # #2053: a user token cannot edit the bot comment, so ratings are a separate comment
+    # and the table keeps refreshing. The footer must not say a rating freezes it.
+    comment = cis.render(_team("Add X"), had_comment=False)
+    assert "<!-- ddk-standards-rating -->" in comment
+    assert "stops updating itself" not in comment
+    assert "keeps refreshing" in comment
+
+
+def test_a_rated_issue_is_not_given_the_needs_rating_label_again() -> None:
+    # #2078: the label is only added on create, so an edit after rating cannot bring it back.
+    existing = cis.render(_team("Add X"), had_comment=False)
+    _, _, labels = cis.decide(_team("Add X, edited", "## Done when\n- [ ] changed\n"), existing)
+    assert cis.LABEL_NEEDS_RATING not in labels

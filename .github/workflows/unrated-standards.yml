@@ -1,0 +1,82 @@
+name: Unrated standards
+
+# #2078: the issue-standards workflow (#2022) labels a team issue
+# `standards/needs-rating` and leaves the rating to a person or an agent. When
+# 29 issues were filed in one batch, none was rated and nothing said so. Daily,
+# this lists the open issues that have carried the label for more than two days
+# (python/scripts/check_unrated_standards.py) in the job summary. It is a
+# reminder, not a gate, so it is not in ci.yml's ci-ok, and it never edits,
+# labels, assigns or closes an issue: the `watch` job's token is read-only.
+#
+# Security: issue titles are outside text. They reach the summary through a file,
+# escaped by the script, never a `run:` body, and every `${{ }}` value in a
+# `run:` is bound to env: first.
+on:
+  schedule:
+    - cron: "0 9 * * *" # 09:00 UTC every day
+  workflow_dispatch: {}
+
+# Least privilege: no workflow-wide token; each job grants itself what it needs.
+permissions: {}
+
+concurrency:
+  group: unrated-standards
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: python/scripts
+          persist-credentials: false
+      - name: list the issues still waiting for a rating
+        run: |
+          set -euo pipefail
+          gh issue list --repo "$REPO" --label standards/needs-rating --state open \
+            --limit 200 --json number,title,url,createdAt > "$RUNNER_TEMP/unrated.json"
+          python3 python/scripts/check_unrated_standards.py < "$RUNNER_TEMP/unrated.json" \
+            > "$RUNNER_TEMP/unrated.md"
+          if [ -s "$RUNNER_TEMP/unrated.md" ]; then
+            cat "$RUNNER_TEMP/unrated.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No issue has been waiting for a rating for more than two days." \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  alert:
+    needs: [watch]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: open or update the unrated-standards-failure tracking issue
+        run: |
+          set -euo pipefail
+          gh label create unrated-standards-failure --repo "$REPO" --force \
+            --color B60205 --description "The unrated standards watch failed (#2078)"
+          existing=$(gh issue list --repo "$REPO" --label unrated-standards-failure \
+            --state open --json number --jq '.[0].number // empty')
+          body="The unrated standards watch failed: ${RUN_URL}
+
+          Issues waiting for a standards rating are not being reported until this is fixed (docs/ci.md, \`unrated-standards.yml\`)."
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "Unrated standards watch failing" \
+              --label unrated-standards-failure --body "$body"
+          fi

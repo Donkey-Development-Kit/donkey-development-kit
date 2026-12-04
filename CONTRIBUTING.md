@@ -154,7 +154,12 @@ For maintainers it is a table of categories (security, the do-not-build list,
 layering, API stability, verification, cross-surface docs, dependencies,
 completeness), each with what the net detected and a rating cell left for a
 maintainer or an agent to fill in with ✅, ⚠️, ❌ or n/a and one line of why.
-The comment stops updating itself once any cell is rated. Everyone else gets a
+The rating goes in a new comment that starts with `<!-- ddk-standards-rating -->`,
+because the table is a bot comment that keeps refreshing when the issue is
+edited; rating also swaps the label `standards/needs-rating` for
+`standards/rated`. The `Unrated standards` workflow
+(`.github/workflows/unrated-standards.yml`) lists every issue still labelled
+`standards/needs-rating` after two days in its daily job summary. Everyone else gets a
 short note with only the actionable items (a pasted credential, a report that
 should go through [`SECURITY.md`](SECURITY.md), empty bug-form fields), or no
 comment at all. It adds `standards/needs-rating` to a maintainer's issue and
