@@ -152,6 +152,10 @@
 - [Anthropic](https://docs.donkey-kit.dev/examples/anthropic.md): (status: offline-verified) Two scripts for the native anthropic client from donkey.anthropic.client() — /v1/messages on a Format=Anthropic proxy with last_call, and typed refusals simulated in-process.
 - [Gemini](https://docs.donkey-kit.dev/examples/gemini.md): (status: offline-verified) Two plain-httpx scripts against a Format=Gemini proxy — native generateContent, and an OpenAI-shaped request classified as UpstreamRequestError.
 
+## Learn
+
+- [Video gallery](https://docs.donkey-kit.dev/video-gallery.md): Short feature videos for each DDK capability, and end-to-end tutorial videos that build, test and deploy a governed agent.
+
 ## Configuration
 
 - [Overview & all settings](https://docs.donkey-kit.dev/reference/configuration.md): (status: live) Every DDK configuration value — LLM proxy URL and credentials, JWT model-wallet auth, attribution, cost tags, telemetry, and Anypoint control-plane settings — as env vars, config file, or code.

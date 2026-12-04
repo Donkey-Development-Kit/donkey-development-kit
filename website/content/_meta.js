@@ -62,6 +62,7 @@ export default {
   },
   scenarios: 'Scenarios',
   examples: 'Examples',
+  'video-gallery': 'Video gallery',
   '-- reference-project': {
     type: 'separator',
     title: 'Reference & project',
