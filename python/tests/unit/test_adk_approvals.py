@@ -216,6 +216,18 @@ async def test_resuming_as_another_user_is_refused() -> None:
     assert users == []
 
 
+async def test_a_refused_resume_is_not_retried() -> None:
+    """ADR 0041: once refused, the pause stays refused, even for the requester."""
+    async with _donkey() as donkey:
+        runner, session_id, request = await _paused_as_alice(donkey)
+        async with donkey.as_user(token="token-bob"):
+            with pytest.raises(AuthError, match="as_user"):
+                await _send(runner, session_id, _user(approve(request, by="m.keller").native))
+        with pytest.raises(AuthError, match="was refused"):
+            await _send(runner, session_id, _user(approve(request, by="m.keller").native))
+    assert users == []
+
+
 async def test_a_gated_tool_without_the_plugin_raises_approval_required() -> None:
     ran.clear()
     runner, sessions = _runner()

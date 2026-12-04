@@ -382,6 +382,21 @@ async def test_resuming_as_another_user_is_refused() -> None:
     assert users == []
 
 
+async def test_a_refused_resume_is_not_retried() -> None:
+    """ADR 0041: once refused, the pause stays refused, even for the requester."""
+    users: list[str | None] = []
+    async with Donkey(_cfg()) as donkey:
+        agent, approval = await _paused_as_alice(donkey, users)
+        async with donkey.as_user(token="token-bob"):
+            with pytest.raises(AuthError, match="as_user"):
+                async with donkey.run():
+                    await agent.invoke_async([approve(approval, by="m.keller").native])
+        with pytest.raises(AuthError, match="was refused"):
+            async with donkey.run():
+                await agent.invoke_async([approve(approval, by="m.keller").native])
+    assert users == []
+
+
 async def test_a_rejected_call_is_not_run_and_the_model_is_told(
     recorded: list[tuple[str, Approval, str | None]],
 ) -> None:

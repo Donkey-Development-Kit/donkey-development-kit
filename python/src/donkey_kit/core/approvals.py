@@ -113,6 +113,7 @@ class _Pending:
 _LOCK = threading.Lock()
 _NATIVE_REQUESTERS: OrderedDict[str, tuple[Requester, Approval]] = OrderedDict()
 _NATIVE_KEPT = 1024
+_REFUSED = Requester(None, None, None)  # the requester of a pause refused once (ADR 0041)
 
 
 class Approvals:
@@ -221,8 +222,7 @@ class Approvals:
 
 
 def _reset_for_tests() -> None:
-    """Forget every framework pause's requester (only the autouse fixture in
-    ``tests/conftest.py``; pending approvals live on each client)."""
+    """Forget every framework pause's requester (the ``tests/conftest.py`` autouse fixture)."""
     with _LOCK:
         _NATIVE_REQUESTERS.clear()
 
@@ -267,12 +267,11 @@ def gate(
 
     A call a native hook approves runs as the requester :func:`record_pending`
     kept for it when this process paused it (#1416). Only the gated tool is
-    re-bound: the framework's other model calls in the resumed run keep the
-    resuming code's binding. A pause from another process, or past the latest
-    1024, has no recorded requester: the call is refused with ``AuthError``
-    (ADR 0026). A resume refused for running as another user records
-    a ``donkey.approval.resume_refused`` span event, so the audit trail does not
-    end on an approval whose tool never ran.
+    re-bound: the framework's other model calls keep the resuming code's binding.
+    A pause from another process, or past the latest 1024, has no recorded
+    requester and is refused with ``AuthError`` (ADR 0026). A resume refused for
+    another user records a ``donkey.approval.resume_refused`` span event and
+    refuses every later resume of that pause, even the requester's (ADR 0041).
 
     Raises:
         ConfigError: (from the gated call) No client owns it: it ran outside any
@@ -361,18 +360,17 @@ def _owner(tool: str, declared_on: Approvals | None) -> Approvals:
 
 def _native_requester(approved: Approval) -> Requester:
     """Check the retained requester and argument snapshot of a native pause."""
-    with _LOCK:
+    with _LOCK:  # a refused pause may hold the refused resume's decision (ADR 0041)
         recorded = _NATIVE_REQUESTERS.get(approved.id)
-    if recorded is None:
+    if recorded is None or recorded[0] is _REFUSED:
         _record(approved, _EVENT_RESUME_REFUSED, {})
+        cause = "was refused for another user" if recorded else "has no recorded requester"
         raise AuthError(
-            f"{_what(approved)} has no recorded requester; the tool was not run "
-            "(the pause was recorded in another process, before a restart, or was evicted)",
-            remediation=(
-                "Request a fresh approval in the original requester's context and resume "
-                "it in the same process while its requester state is retained. Merely "
-                "binding the resumer with donkey.as_user() cannot restore lost evidence."
-            ),
+            f"{_what(approved)} {cause}; the tool was not run (a refused pause stays refused; "
+            "a lost one was recorded in another process, before a restart, or was evicted)",
+            remediation="Request a fresh approval in the original requester's context (for "
+            "LangGraph, invoke the graph again with its input) and resume it in the same process. "
+            "Binding the resumer with donkey.as_user() cannot restore lost evidence.",
             correlation_id=approved.correlation_id,
         )
     requester, origin = recorded
@@ -384,6 +382,8 @@ def _native_requester(approved: Approval) -> Requester:
     try:
         check_requester(requester, what=_what(approved))
     except AuthError:
+        with _LOCK:  # in place, so the mark leaves with the entry (ADR 0041)
+            _NATIVE_REQUESTERS[approved.id] = (_REFUSED, origin)
         _record(approved, _EVENT_RESUME_REFUSED, {})
         _log.info("approval %s for tool %s: resume refused", approved.id, approved.tool)
         raise

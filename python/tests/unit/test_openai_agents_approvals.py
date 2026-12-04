@@ -725,6 +725,27 @@ async def test_resuming_the_run_as_another_user_is_refused() -> None:
     assert seen == []
 
 
+async def test_a_refused_resume_is_not_retried() -> None:
+    """ADR 0041: once refused, the pause stays refused, even for the requester."""
+    seen: list[str | None] = []
+    async with Donkey(_cfg()) as donkey:
+        agent, state, approval = await _paused_as_alice(donkey, seen)
+        ddk_agents.approve(state, approval, by="m.keller")
+        stored = state.to_string()  # the decided state, as a durable store keeps it
+        async with donkey.as_user(token="token-bob"):
+            with pytest.raises(AuthError, match="as_user"):
+                async with donkey.run():
+                    await agents.Runner.run(agent, state, run_config=_RUN)
+        # The Agents SDK will not re-run the same live state, but a stored copy
+        # still carries the decision.
+        replayed = await agents.RunState.from_string(agent, stored)
+        with pytest.raises(AuthError, match="was refused"):
+            async with donkey.run():
+                await agents.Runner.run(agent, replayed, run_config=_RUN)
+
+    assert seen == []
+
+
 # --- rejection -----------------------------------------------------------------
 async def test_reject_records_the_rejecter_and_tells_the_model(spans: Any) -> None:
     async with Donkey(_cfg()) as donkey:

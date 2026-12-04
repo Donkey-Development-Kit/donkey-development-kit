@@ -190,7 +190,12 @@ reviewer's identity nor the service's.
 |---|---|
 | Runs outside any `as_user()` block | The tool runs as its requester. |
 | Runs inside `as_user()` with the requester's token | The tool runs as its requester. |
-| Runs inside `as_user()` with another token, or with any token when the requester had none | `AuthError`, and the tool is not run. A `resolve()` refused this way leaves the approval pending. |
+| Runs inside `as_user()` with another token, or with any token when the requester had none | `AuthError`, and the tool is not run. A `resolve()` refused this way leaves the approval pending. A framework pause refused this way stays refused (below). |
+
+A framework pause whose resume was refused this way cannot be resumed again,
+not even by its requester: DDK refuses every later resume of the pause with
+`AuthError`. Request the approval again: in LangGraph, invoke the graph again
+with its input, which pauses under a new approval id.
 
 "The same user" means the same token. DDK reads no claims, so a refreshed token
 for the same person counts as another user: resume outside `as_user()`
@@ -252,7 +257,8 @@ whatever span is current, with one event:
 whose resume DDK refused with `AuthError`, because it ran as another user or
 its requester state was missing (see
 [Who a resumed call runs as](#who-a-resumed-call-runs-as)). The trail then
-shows that the approved tool never ran.
+shows that the approved tool never ran. Each later resume of a pause refused
+for another user records it again.
 
 Every event also carries `gen_ai.tool.name`, `donkey.approval.id`,
 `donkey.correlation_id` and, when the tool declared one,

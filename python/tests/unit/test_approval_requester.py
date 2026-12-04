@@ -381,6 +381,49 @@ async def test_a_native_resume_under_another_user_is_refused() -> None:
     assert seen == []
 
 
+@pytest.mark.parametrize("retry", [None, _ALICE, _BOB])
+async def test_a_refused_native_resume_cannot_be_retried(retry: str | None) -> None:
+    """A framework may keep the refused resume's decision (LangGraph does), so
+    no later resume of that pause is trusted, not even the requester's own."""
+    seen: Seen = []
+    tool = _native_tool(seen, _FakeFramework())
+    async with Donkey(_cfg()) as donkey:
+        async with donkey.as_user(token=_ALICE):
+            with pytest.raises(_Paused):
+                tool("T-1")
+        async with donkey.as_user(token=_BOB):
+            with pytest.raises(AuthError, match="as_user"):
+                tool("T-1")
+        with pytest.raises(AuthError, match="was refused") as info:
+            if retry is None:
+                tool("T-1")
+            else:
+                async with donkey.as_user(token=retry):
+                    tool("T-1")
+    assert seen == []
+    assert "fresh approval" in info.value.remediation
+    assert info.value.correlation_id == "native-1"
+    for token in (_ALICE, _BOB):
+        assert token not in str(info.value) and token not in info.value.remediation
+
+
+def test_a_refused_pause_is_forgotten_with_its_requester(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The refusal mark lives and dies with the pause's requester evidence, so
+    eviction cannot reopen a refused pause: it then has no requester at all."""
+    monkeypatch.setattr(approvals_mod, "_NATIVE_KEPT", 1)
+    pause = Approval("a0", "issue_refund", {}, None, "a0", time.time(), math.inf)
+    with Donkey(_cfg()) as donkey:
+        with donkey.as_user(token=_ALICE):
+            record_pending(pause)
+        with donkey.as_user(token=_BOB), pytest.raises(AuthError):
+            approvals_mod._native_requester(pause)
+    assert approvals_mod._NATIVE_REQUESTERS["a0"][0] is approvals_mod._REFUSED
+    record_pending(Approval("a1", "issue_refund", {}, None, "a1", time.time(), math.inf))
+    assert list(approvals_mod._NATIVE_REQUESTERS) == ["a1"]
+    with pytest.raises(AuthError, match="no recorded requester"):
+        approvals_mod._native_requester(pause)
+
+
 @pytest.mark.parametrize("loss", ["missing", "evicted"])
 @pytest.mark.parametrize("resumer", [None, _ALICE, _BOB])
 async def test_native_requester_loss_fails_closed(
