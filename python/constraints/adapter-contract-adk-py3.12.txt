@@ -13,8 +13,8 @@ anyio==4.16.0
 ast-serialize==0.13.1
 attrs==26.1.0
 authlib==1.9.10
-boto3==1.44.11
-botocore==1.44.11
+boto3==1.44.12
+botocore==1.44.12
 certifi==2026.11.20
 cffi==2.1.1
 charset-normalizer==3.5.3
@@ -105,7 +105,7 @@ tiktoken==0.14.0
 tokenizers==0.23.3
 tqdm==4.70.1
 truststore==0.10.5
-typer==0.29.2
+typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
