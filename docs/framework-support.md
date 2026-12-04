@@ -92,3 +92,4 @@ including the mitigated ones, which the SDK already handles:
 | The framework extras together (`adk`, `agent_framework`, `anthropic`, `crewai`, …) | `anthropic>=1.0`, `google-adk>=2.10`, `agent-framework>=1.19` | MITIGATED |
 | `anthropic` | `>=1.0` | MITIGATED |
 | `langgraph` × `langchain-core` | `langgraph==0.5.0` with `langchain-core>=1.0` | OPEN (upstream) |
+| `agent-framework-declarative` (>=1.4.1, latest 1.5.1) × `httpx` | `httpx>=0.29` | MITIGATED (compile-only cap) |

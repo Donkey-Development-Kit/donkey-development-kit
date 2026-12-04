@@ -203,12 +203,16 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.11",),
         "strands-demo",
     ),
+    # Compile-only cap (#2080, ADR 0039): agent-framework-declarative>=1.4.1
+    # (latest 1.5.1) requires httpx<0.29 (#1858), so an uncapped resolve takes
+    # httpx 0.29.0 and backtracks agent-framework to 1.19.0. Remove when #1858 closes.
     Combo(
         "agent-framework-middleware",
         ("llm", "agent_framework"),
         True,
         ("3.12",),
         "agent-framework-middleware",
+        requirements=("httpx<0.29",),
     ),
     Combo(
         "llamaindex-transport",
@@ -259,6 +263,8 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.12",),
         "adapter-contract(agent_framework)",
         groups=("contract-agent_framework",),
+        # Compile-only cap, same as agent-framework-middleware above (#2080).
+        requirements=("httpx<0.29",),
     ),
     Combo(
         "adapter-contract-openai-agents",

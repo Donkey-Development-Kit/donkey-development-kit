@@ -126,7 +126,7 @@ advisory published between PRs still reaches a human (#757). A live proxy
 round-trip is available only through
 `workflow_dispatch` with `live: true`. A red nightly is an upstream signal: fix
 it by adapting the code or by moving the lock, never by adding a ceiling
-(`§8.4`). Any failed run, scheduled or manual, opens one issue labelled
+(`§8.4`; the one compile-only exception is ADR 0039). Any failed run, scheduled or manual, opens one issue labelled
 `nightly-failure`, or comments on it if it is already open (#755). Close that
 issue once the nightly is green again.
 
@@ -148,7 +148,7 @@ body of the one already open. It does this in two lanes, one matrix leg each
 `bot/lock-refresh-auto` (the auto lane). Merge the manual PR once its CI is
 green. The auto PR merges itself when auto-merge is armed (below). A red bump PR is an upstream
 change the lock can't take yet: fix the code, or leave the PR open until the
-next refresh replaces it. Never add a ceiling (`§8.4`). The branch belongs to
+next refresh replaces it. Never add a ceiling (`§8.4`), except the compile-only cap ADR 0039 allows. The branch belongs to
 the workflow, so don't push to it by hand. A failed run opens or updates one
 issue labelled `lock-refresh-failure`.
 
