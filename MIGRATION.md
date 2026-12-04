@@ -7,6 +7,8 @@ when they may change, is in [API stability](docs/api-stability.md).
 <!-- toc -->
 **Contents**
 
+- [0.4.1: a refused approval resume refuses the pause for good](#041-a-refused-approval-resume-refuses-the-pause-for-good)
+  - [1. A pause whose resume was refused cannot be resumed again](#1-a-pause-whose-resume-was-refused-cannot-be-resumed-again)
 - [0.4.0: the hidden donkey status command is removed, and local servers, approvals and tool filters are stricter](#040-the-hidden-donkey-status-command-is-removed-and-local-servers-approvals-and-tool-filters-are-stricter)
   - [1. The hidden donkey status command is removed](#1-the-hidden-donkey-status-command-is-removed)
   - [2. A served agent no longer adopts its caller's correlation ID](#2-a-served-agent-no-longer-adopts-its-callers-correlation-id)
@@ -90,6 +92,26 @@ when they may change, is in [API stability](docs/api-stability.md).
   - [16. An Agent Kill Switch block raises AgentKilled](#16-an-agent-kill-switch-block-raises-agentkilled)
   - [17. donkey-kit[all] leaves out the seven connection_kwargs() frameworks](#17-donkey-kitall-leaves-out-the-seven-connection_kwargs-frameworks)
 <!-- tocstop -->
+
+## 0.4.1: a refused approval resume refuses the pause for good
+
+### 1. A pause whose resume was refused cannot be resumed again
+
+**Who:** code that uses framework-native approvals (`interrupt()` in LangGraph,
+the OpenAI Agents, ADK and Strands approval flows) and retries a resume after it
+raised `AuthError` because a different user answered it (#2085,
+[ADR 0041](docs/adr/0041-a-refused-native-resume-refuses-the-pause.md), which
+amends [ADR 0038](docs/adr/0038-native-approval-ids-bind-one-requester.md)).
+
+**Symptom:** after a resume refused with `AuthError`, every later resume of that
+approval id also raises `AuthError`, including one from the original requester.
+The tool is not run, and each attempt records `donkey.approval.resume_refused`.
+Before 0.4.1, a later resume could complete the pause.
+
+**Fix:** request a fresh approval for the call. In LangGraph, invoke the graph
+again with its input; that pauses under a new approval id. Do not retry the
+refused resume. `donkey.approvals.resolve()` is unchanged: a refused `resolve()`
+leaves the approval pending, as before.
 
 ## 0.4.0: the hidden `donkey status` command is removed, and local servers, approvals and tool filters are stricter
 
