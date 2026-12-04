@@ -27,7 +27,7 @@ install takes each framework's newest release.
 |---|---|---|---|---|---|---|
 | [LangGraph](https://docs.donkey-kit.dev/frameworks/langgraph.md) | Conformance-tested | `[langgraph]` | `langgraph` | 0.4 | 1.2.24 | `langgraph==0.5.0` with `langchain-core>=1.0` |
 |  |  |  | `langchain-openai` | 0.3.9 | 1.8.5 |  |
-|  |  |  | `langchain-core` | 0.3.45 | 1.8.4 |  |
+|  |  |  | `langchain-core` | 0.3.45 | 1.8.5 |  |
 | [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | Conformance-tested | `[adk]` | `google-adk` | 2.4 | 2.15.1 | None known |
 |  |  |  | `litellm` | 1.84 | 1.111.1 |  |
 | [Strands](https://docs.donkey-kit.dev/frameworks/strands.md) | Conformance-tested | `[strands]` | `strands-agents` | 1.57.1 | 1.68.0 | None known |
