@@ -1,0 +1,16 @@
+{
+  "ddk-quickstart": {
+    "title": "DDK Quickstart",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/quickstart",
+    "issue": 2029
+  },
+  "ddk-tutorial-support-triage": {
+    "title": "Support triage with LangGraph",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage",
+    "issue": 2036
+  }
+}

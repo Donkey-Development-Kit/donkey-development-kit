@@ -1,6 +1,9 @@
 import React from 'react'
 import Link from 'next/link'
 import NextImage from 'next/image'
+import videos from '../data/videos.json'
+import manifest from '../public/videos.json'
+import { mediaOf } from '../lib/videos.mjs'
 
 /* Presentation components for the docs pages.
  *
@@ -218,5 +221,77 @@ export function TeamMember({
         <span className="af-team-link">LinkedIn</span>
       </span>
     </a>
+  )
+}
+
+/* ----------------------------------------------------------------- videos */
+
+// The video map (data/videos.json, lib/videos.mjs). A `<Watch id="…"/>` embed
+// on a docs page plays the video, or says it is coming when the map has no url
+// yet. An unknown id throws at build time, so a typo cannot ship.
+type VideoEntry = {
+  title: string
+  module: string
+  tag: 'Intro' | 'Feature' | 'Tutorial'
+  page: string
+  issue: number
+}
+const VIDEOS = videos as Record<string, VideoEntry>
+// What publishing decided (url, poster, duration): public/videos.json, written
+// by the video-making skill's gallery/publish.sh. No entry means "coming".
+const PUBLISHED = (manifest as { videos: Record<string, { base: string; dur: number }> }).videos
+
+function duration(seconds: number | null): string {
+  if (seconds === null) return 'Coming soon'
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+export function Watch({ id }: { id: string }) {
+  const video = VIDEOS[id]
+  if (!video) {
+    throw new Error(`<Watch id="${id}"/>: no entry in website/data/videos.json`)
+  }
+  const media = mediaOf(id, PUBLISHED)
+  if (!media) {
+    return (
+      <p className="af-video-coming">
+        <Badge tone="roadmap">Video coming soon</Badge> {video.title}
+      </p>
+    )
+  }
+  return (
+    <figure className="af-video">
+      <video controls preload="none" poster={media.poster} src={media.url} aria-label={video.title} />
+      <figcaption>{video.title}</figcaption>
+    </figure>
+  )
+}
+
+// The gallery grid: one card per video, grouped by module in map order.
+export function VideoGallery() {
+  const modules = [...new Set(Object.values(VIDEOS).map(v => v.module))]
+  return (
+    <>
+      {modules.map(module => (
+        <section key={module}>
+          <h2>{module}</h2>
+          <CardGrid>
+            {Object.entries(VIDEOS)
+              .filter(([, v]) => v.module === module)
+              .map(([id, v]) => (
+                <Card
+                  key={id}
+                  title={v.title}
+                  href={v.page}
+                  badge={v.tag}
+                  badgeTone={v.tag === 'Tutorial' ? 'accent' : 'neutral'}
+                >
+                  {duration(mediaOf(id, PUBLISHED)?.duration ?? null)} · Related docs →
+                </Card>
+              ))}
+          </CardGrid>
+        </section>
+      ))}
+    </>
   )
 }
