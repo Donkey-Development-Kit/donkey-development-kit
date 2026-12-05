@@ -240,7 +240,7 @@ async def publish_plan(
     return tuple(outcomes)
 
 
-async def _publish_one(
+async def _publish_one(  # noqa: C901
     asset: PlannedAsset,
     result: ScanResult,
     exchange: _Exchange,

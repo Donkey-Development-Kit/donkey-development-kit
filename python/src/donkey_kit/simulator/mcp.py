@@ -38,7 +38,7 @@ _METHODS = {
 }
 
 
-def mcp_baseline(
+def mcp_baseline(  # noqa: C901
     url: str,
     *,
     tools: Sequence[Mapping[str, Any]],
@@ -74,7 +74,7 @@ def mcp_baseline(
             raise ValueError("Baseline tools require an inputSchema object")
         names.add(name)
 
-    def respond(request: httpx.Request) -> httpx.Response:
+    def respond(request: httpx.Request) -> httpx.Response:  # noqa: C901
         if request.url != endpoint:
             raise ValueError("MCP baseline request escaped its endpoint")
         headers = {"x-donkey-simulator": "true"}
@@ -175,7 +175,7 @@ class McpReplay:
             )
         self._fixture = Fixture(capture, status, headers, body, headers["content-type"])
 
-    def client(
+    def client(  # noqa: C901
         self,
         url: str,
         credentials: Mapping[str, str] | None = None,

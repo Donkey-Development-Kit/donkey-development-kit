@@ -462,11 +462,19 @@ exclude = ["src/donkey_kit/simulator/_fixtures/**", "tests/fixtures/**"]
 # syntax; RUF100 drops stale noqa; TRY203 forbids bare re-raise handlers; ARG
 # flags unused arguments; ANN401 forbids `Any` in signatures outside the
 # pass-through seams listed in per-file-ignores.
+# C901 (#2091): no function in src/ is more complex than the mccabe ceiling below.
 select = [
     "E", "F", "I", "UP", "B", "BLE", "LOG", "G", "SLF001", "RUF022",
     "D101", "D102", "D103",
-    "I002", "FA", "RUF100", "TRY203", "ARG", "ANN401",
+    "I002", "FA", "RUF100", "TRY203", "ARG", "ANN401", "C901",
 ]
+
+[tool.ruff.lint.mccabe]
+# The ceiling is ruff's own default of 10 (#2091). Functions already over it carry a
+# `# noqa: C901` on their `def` line: that list is the baseline. It is not a licence:
+# split a function you touch, and never add a new one. Refactoring one off the
+# baseline means deleting its noqa (RUF100 flags it as stale once it fits).
+max-complexity = 10
 
 [tool.ruff.lint.pydocstyle]
 # Google-style "Args:" / "Raises:" sections; the prose-only docstrings fit it too.
@@ -515,12 +523,15 @@ ignore-variadic-names = true
 # rules apply to the shipped package only (#722). Tests also request fixtures for
 # their side effects and write doubles that mirror third-party signatures, so
 # unused and `Any`-typed arguments are expected there.
-"tests/**" = ["SLF001", "D101", "D102", "D103", "ARG", "ANN401"]
+# Test helpers and fakes branch the way the thing they imitate does; C901 guards
+# the shipped package only (#2091).
+"tests/**" = ["SLF001", "D101", "D102", "D103", "ARG", "ANN401", "C901"]
 # The surface snapshot holds one signature per string so a change reads as a
 # one-line diff, and some signatures are longer than a line (#1425).
 "tests/unit/test_public_api_snapshot.py" = ["E501"]
 "examples/**" = ["D101", "D102", "D103"]
-"scripts/**" = ["D101", "D102", "D103"]
+# Maintainer scripts are not shipped and read as a linear procedure (#2091).
+"scripts/**" = ["D101", "D102", "D103", "C901"]
 # The §10 capture reads framework objects the way a user would, private ADK
 # method included, and its reference function is a schema, not logic (#1024).
 "scripts/capture_descriptor_fixtures.py" = ["ANN401", "ARG001", "SLF001"]

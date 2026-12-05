@@ -230,7 +230,7 @@ def _dropped_tables(path: Path) -> list[str] | None:
 
 
 @app.command()
-def init(
+def init(  # noqa: C901
     ctx: typer.Context,
     force: bool = typer.Option(
         False,

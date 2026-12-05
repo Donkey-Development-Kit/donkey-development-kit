@@ -257,7 +257,7 @@ class A2AFacade:
         return await self._registry.resolve_agent(asset)
 
     @asynccontextmanager
-    async def _transport(
+    async def _transport(  # noqa: C901
         self, ref: AssetRef | str, auth: McpAuth | None, criteria: GovernanceCriteria | None
     ) -> AsyncIterator[tuple[ClientTransport, list[httpx.Response]]]:
         try:

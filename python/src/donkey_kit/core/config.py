@@ -461,7 +461,7 @@ class DonkeyConfig:
 
     # ----------------------------------------------------------------- factory
     @classmethod
-    def resolve(
+    def resolve(  # noqa: C901
         cls,
         *,
         path: str | os.PathLike[str] | None = None,
@@ -636,7 +636,7 @@ class DonkeyConfig:
         check_residency(need, self, lambda key: _where(self.source_of(key), _ENV_VARS[key]))
         return self
 
-    def missing_fields(self, *, need: Capability) -> list[str]:
+    def missing_fields(self, *, need: Capability) -> list[str]:  # noqa: C901
         """Every required field for ``need`` that is unset, each with the env var
         that sets it. The list :meth:`validated` reports."""
         missing: list[str] = []

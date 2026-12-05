@@ -242,7 +242,7 @@ class Publication:
         return differences
 
 
-def tool_drift(
+def tool_drift(  # noqa: C901
     published: Sequence[Mapping[str, Any]], live: Sequence[Mapping[str, Any]]
 ) -> tuple[str, ...]:
     """What differs between two tool lists, one line per difference, sorted by

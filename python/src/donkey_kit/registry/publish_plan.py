@@ -191,7 +191,7 @@ class PublishPlan:
         return json.dumps(self.to_dict(), sort_keys=True, indent=2) + "\n"
 
 
-def plan_publication(
+def plan_publication(  # noqa: C901
     result: ScanResult,
     root: str | Path,
     *,
@@ -355,7 +355,7 @@ class _Declaration:
     def asset(self, service_id: str) -> dict[str, Any]:
         return self.assets.get(service_id, {})
 
-    def _read(self, path: Path, name: str) -> None:
+    def _read(self, path: Path, name: str) -> None:  # noqa: C901
         # Unreadable or malformed files are already scan issues, from the
         # [donkey.mcp_servers] reader of the same two files.
         try:
@@ -409,7 +409,7 @@ class _Declaration:
         for service_id, entry in assets.items():
             self._asset(service_id, entry, name)
 
-    def _asset(self, service_id: str, entry: object, name: str) -> None:
+    def _asset(self, service_id: str, entry: object, name: str) -> None:  # noqa: C901
         subject = f"publication asset {service_id}"
         if not isinstance(entry, dict):
             self.issue("invalid-publication", subject, "must be a table", path=name)
