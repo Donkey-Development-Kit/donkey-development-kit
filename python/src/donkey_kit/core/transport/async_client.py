@@ -371,7 +371,8 @@ class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
                 continue
             # Refresh: an auth re-send, not a backoff. It does not consume the
             # retry budget, and the event hook re-runs on send() for a fresh token.
-            assert provider is not None  # Refresh only when can_refresh
+            # type narrowing: Refresh only when can_refresh.
+            assert provider is not None  # noqa: S101
             refreshed_once = True
             _log.debug(
                 "%s returned 401; refreshing the token and re-sending once", _log_target(request)

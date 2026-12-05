@@ -136,7 +136,8 @@ async def _publish(
 ) -> tuple[PublishOutcome, ...]:
     runtime = _runtime(cfg)
     try:
-        assert cfg.org_id is not None  # validated(need="control_plane")
+        if cfg.org_id is None:  # validated(need="control_plane") guarantees it
+            raise ConfigError("Publishing needs an Anypoint org id, and none is set.")
         return await publish_plan(
             plan,
             result,

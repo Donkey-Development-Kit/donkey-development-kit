@@ -139,7 +139,7 @@ def _retry_delay(attempt: int, response: httpx.Response) -> float:
     if retry_after is not None:
         return min(retry_after, _BACKOFF_CAP_S)
     exp = min(_BACKOFF_BASE_S * (2.0**attempt), _BACKOFF_CAP_S)
-    return exp * (0.5 + random.random() / 2.0)  # full-ish jitter
+    return exp * (0.5 + random.random() / 2.0)  # noqa: S311 - backoff jitter, not a secret
 
 
 def _body_model(request: httpx.Request) -> str | None:

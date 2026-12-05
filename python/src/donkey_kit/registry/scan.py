@@ -917,7 +917,8 @@ class _Collector(ast.NodeVisitor):
 
     def _agent(self, node: _FuncDef, qualname: str, kwargs: dict[str, object]) -> None:
         skills = kwargs.get("skills", ())
-        assert isinstance(skills, list | tuple)  # checked by _valid_agent
+        # type narrowing: checked by _valid_agent.
+        assert isinstance(skills, list | tuple)  # noqa: S101
         self.agents.append(
             ScannedAgent(
                 name=str(kwargs["name"]),
