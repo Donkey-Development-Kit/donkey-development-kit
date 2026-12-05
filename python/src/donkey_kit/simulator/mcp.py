@@ -220,7 +220,8 @@ class McpReplay:
                 if inject:
                     self._remaining -= 1
             if inject:
-                assert isinstance(rpc, dict)
+                # type narrowing: `matches` is only true for a dict.
+                assert isinstance(rpc, dict)  # noqa: S101
                 fixture = self._fixture
                 body = fixture.body
                 sse = fixture.content_type == "text/event-stream"

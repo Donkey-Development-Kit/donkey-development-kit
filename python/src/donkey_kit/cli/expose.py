@@ -178,7 +178,8 @@ async def _expose(
 
 
 def _print(plan: ExposePlan, report: ExposeReport) -> None:
-    assert plan.asset is not None
+    # type narrowing: the plan has no issues here, so it has an asset.
+    assert plan.asset is not None  # noqa: S101
     width = max(len(s.name) for s in report.steps)
     for s in report.steps:
         good = s.status in ("present", "created", "planned")

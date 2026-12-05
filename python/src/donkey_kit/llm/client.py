@@ -152,7 +152,17 @@ class LLMClient:
                 '    pip install "donkey-kit[llm]"'
             ) from exc
 
-        assert self._cfg.llm_proxy_url is not None  # validated() guarantees this
+        if self._cfg.llm_proxy_url is None:
+            # validated(need="llm") guarantees it. Without it the OpenAI client would
+            # fall back to api.openai.com, so refuse here instead of sending the
+            # proxy credentials to the wrong host (never an assert: python -O strips it).
+            raise ConfigError(
+                "The raw LLM client has no llm_proxy_url to send requests to.",
+                remediation=(
+                    "Set DONKEY_LLM_PROXY_URL (or llm_proxy_url=) to the proxy base URL, "
+                    "with a trailing slash and no /v1."
+                ),
+            )
         shared: dict[str, Any] = {
             # no /v1 at ingress (docs/verified-apis.md §2) — verbatim
             "base_url": self._cfg.llm_proxy_url,
