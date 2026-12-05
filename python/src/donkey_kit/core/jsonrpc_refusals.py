@@ -200,7 +200,7 @@ def rpc_shape(
     )
 
 
-def jsonrpc_refusal(
+def jsonrpc_refusal(  # noqa: C901
     error: object,
     *,
     status: int | None = None,

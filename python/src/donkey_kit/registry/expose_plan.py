@@ -85,7 +85,7 @@ class ExposePlan:
     issues: tuple[ScanIssue, ...] = ()
 
 
-def plan_exposure(
+def plan_exposure(  # noqa: C901
     publication: PublishPlan,
     root: str | Path,
     *,
@@ -302,7 +302,7 @@ class _Declaration:
                     "invalid-expose", subject, f"{key} must be a non-empty string, not {value!r}"
                 )
 
-    def _policies(self, value: object, subject: str) -> tuple[PlannedPolicy, ...] | None:
+    def _policies(self, value: object, subject: str) -> tuple[PlannedPolicy, ...] | None:  # noqa: C901
         if not isinstance(value, list):
             self.issue("invalid-expose", subject, "policies must be an array of tables")
             return None

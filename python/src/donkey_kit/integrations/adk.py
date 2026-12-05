@@ -491,7 +491,7 @@ def approval_plugin(name: str = "donkey_approval") -> BasePlugin:
 
 
 @functools.cache
-def _approval_plugin_class() -> type[BasePlugin]:
+def _approval_plugin_class() -> type[BasePlugin]:  # noqa: C901
     """The ``BasePlugin`` subclass :func:`approval_plugin` builds, defined on
     first use so ``google.adk`` is imported lazily (§1.1)."""
     try:

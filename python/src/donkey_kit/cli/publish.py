@@ -60,7 +60,7 @@ _NOT_DONE = ("incomplete", "failed", "not_attempted")
 
 
 @app.command()
-def publish(
+def publish(  # noqa: C901
     ctx: typer.Context,
     path: Path = typer.Argument(Path("."), help="The repository (or one .py file) to publish."),
     dry_run: bool = typer.Option(

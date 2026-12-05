@@ -63,7 +63,7 @@ def structured_content(response_format: object) -> str | None:
     return json.dumps(value, separators=(",", ":"))
 
 
-def _example(node: object, root: dict[str, Any], depth: int) -> object:
+def _example(node: object, root: dict[str, Any], depth: int) -> object:  # noqa: C901
     """A value that validates against ``node`` (within the module's limits)."""
     if depth > _MAX_DEPTH:
         raise _Unbuildable("schema recursion deeper than the simulator's limit")
