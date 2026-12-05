@@ -461,7 +461,7 @@ class DonkeyConfig:
 
     # ----------------------------------------------------------------- factory
     @classmethod
-    def resolve(
+    def resolve(  # noqa: C901
         cls,
         *,
         path: str | os.PathLike[str] | None = None,
@@ -636,7 +636,7 @@ class DonkeyConfig:
         check_residency(need, self, lambda key: _where(self.source_of(key), _ENV_VARS[key]))
         return self
 
-    def missing_fields(self, *, need: Capability) -> list[str]:
+    def missing_fields(self, *, need: Capability) -> list[str]:  # noqa: C901
         """Every required field for ``need`` that is unset, each with the env var
         that sets it. The list :meth:`validated` reports."""
         missing: list[str] = []
@@ -745,15 +745,15 @@ def _binding_error(
 ) -> ConfigError:
     """The error for a working-directory endpoint paired with outside credentials:
     names the file, key and host, and lists the ways to resolve it."""
-    assert origin.path is not None  # file sources always carry their path
+    path = origin.path  # None only for a source that is not a file: name its label instead
     options = [f"set the URL in the environment instead ({env_var}=https://...)"]
-    if offer_local_file:
-        local = origin.path.parent / LOCAL_TOML_NAME
+    if offer_local_file and path is not None:
+        local = path.parent / LOCAL_TOML_NAME
         options.append(f"keep the credentials in {local}, next to the project file")
     options.append(f"trust the project config files by setting {TRUST_PROJECT_CONFIG_ENV}=1")
     return ConfigError(
         f"Not sending {', '.join(credentials)} to {host_of(url)}: {key} is set in "
-        f"{origin.path}, and credentials from outside the project config files "
+        f"{path or origin}, and credentials from outside the project config files "
         "are only sent to hosts those files name when you opt in. To continue, "
         "do one of:\n  - " + "\n  - ".join(options)
     )
@@ -994,8 +994,8 @@ def _require_inside(path: Path, cwd: Path) -> None:
     target = path.resolve()
     if not target.is_relative_to(cwd.resolve()):
         raise ConfigError(
-            f"{path} links to {target}, outside the working directory. Replace the "
-            "link with a regular file in the working directory, or set those "
+            f"{path} links to {target}, outside the working directory. "  # noqa: S608 - not SQL
+            "Replace the link with a regular file in the working directory, or set those "
             "values in the environment."
         )
     if (links := target.stat().st_nlink) > 1:

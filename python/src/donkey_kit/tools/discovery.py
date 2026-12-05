@@ -142,7 +142,8 @@ class Discovery:
         :meth:`discover` checks it (#1671, ADR 0024): a pinned server that is
         not declared raises ``ToolLockDrift``, an unpinned one is dropped, and
         the set checks each ``tools/list`` against the lock."""
-        assert self._simulated is not None
+        # type narrowing: only a simulated discovery builds a set.
+        assert self._simulated is not None  # noqa: S101
         kept = _pinned(lock, list(servers)) if lock is not None else list(servers)
         return ToolSet(
             kept,

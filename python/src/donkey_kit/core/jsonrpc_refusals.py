@@ -200,7 +200,7 @@ def rpc_shape(
     )
 
 
-def jsonrpc_refusal(
+def jsonrpc_refusal(  # noqa: C901
     error: object,
     *,
     status: int | None = None,
@@ -360,7 +360,8 @@ def _match_http(s: _Shape) -> DonkeyError:
         limited = (
             _match_request_rate_limit(s) or _match_wallet_exhausted(s) or _match_token_budget(s)
         )
-        assert limited is not None
+        # type narrowing: a 429 always matches one of the three.
+        assert limited is not None  # noqa: S101
         return limited
     if _wire.WWW_AUTHENTICATE_HEADER in s.response.headers:
         return AuthError(f"Authentication/authorization failed ({s.status}).", **s.kw)

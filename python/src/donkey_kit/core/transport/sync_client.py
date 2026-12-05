@@ -253,7 +253,8 @@ class DonkeyClient(_GovernedPipeline, httpx.Client):
             if isinstance(decision, Finish):
                 return self._finish(request, response, gspan, streaming=stream)
             response.close()
-            assert isinstance(decision, Retry)  # can_refresh=False: never a Refresh
+            # type narrowing: can_refresh=False: never a Refresh.
+            assert isinstance(decision, Retry)  # noqa: S101
             time.sleep(decision.delay)
             attempt += 1
 

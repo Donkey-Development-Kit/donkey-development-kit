@@ -551,7 +551,8 @@ class ConformanceHarness:
         is armed too, and both share one probe so the wire-send count spans
         async and sync."""
         donkey = self._donkey
-        assert donkey is not None  # set by run_scenario before any check runs
+        # type narrowing: set by run_scenario before any check runs.
+        assert donkey is not None  # noqa: S101
         self._probe = _ProbeTransport(responder)
         for client in http_clients(donkey):
             swap_transport(client, self._probe)

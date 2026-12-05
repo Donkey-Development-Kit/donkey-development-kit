@@ -167,7 +167,7 @@ def condition_key(reg: PolicyRegistration) -> tuple[object, ...]:
 # --- register() validation --------------------------------------------------
 
 
-def validated(match: object, raises: object) -> PolicyRegistration:
+def validated(match: object, raises: object) -> PolicyRegistration:  # noqa: C901
     """The :class:`PolicyRegistration` ``match`` and ``raises`` describe, after
     every check that needs no registry state (duplicates and slug reuse are the
     registry's to check)."""

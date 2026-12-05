@@ -71,7 +71,7 @@ def _status(exc: BaseException) -> int | None:
     return _status(cause) if cause is not None and cause is not exc else None
 
 
-async def _read_error(response: Any) -> None:  # noqa: ANN401
+async def _read_error(response: Any) -> None:  # noqa: ANN401, C901
     """Buffer only complete, identity-encoded errors within the byte/time bounds."""
     if response.status_code < 400:
         return

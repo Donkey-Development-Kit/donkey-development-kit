@@ -131,7 +131,7 @@ def translate(exc: BaseException, translators: Iterable[Translator] = ()) -> Don
     return _translate_one(exc, hooks)
 
 
-def _translate_one(exc: BaseException, hooks: tuple[Translator, ...]) -> DonkeyError | None:
+def _translate_one(exc: BaseException, hooks: tuple[Translator, ...]) -> DonkeyError | None:  # noqa: C901
     """:func:`translate` for one exception that is not a group: the chain walk."""
     link: BaseException | None = exc
     seen: set[int] = set()

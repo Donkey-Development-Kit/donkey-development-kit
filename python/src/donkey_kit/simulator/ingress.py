@@ -186,7 +186,8 @@ class _Ingress:
         if text is not None:
             policy = self._decide(text)
             if policy is not None:
-                assert isinstance(payload, dict)  # call_text only accepts JSON-RPC call objects.
+                # type narrowing: call_text only accepts JSON-RPC call objects.
+                assert isinstance(payload, dict)  # noqa: S101
                 suffix = _METHODS[self._protocol_version][payload["method"]]
                 await _send_fixture(
                     send, load(f"a2a-{_PREFIX[self._protocol_version]}-{policy}-{suffix}")

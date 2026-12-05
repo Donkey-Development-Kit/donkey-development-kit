@@ -184,7 +184,7 @@ def write_lock(lock: Lockfile, path: Path) -> None:
         raise
 
 
-def read_lock(path: Path) -> Lockfile:
+def read_lock(path: Path) -> Lockfile:  # noqa: C901
     """Read the lockfile at ``path``.
 
     Raises:

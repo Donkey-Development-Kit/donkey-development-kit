@@ -120,3 +120,32 @@ def test_the_upload_generates_attestations(workflow: str) -> None:
     action = "pypa/gh-action-pypi-publish@"
     (publish,) = [s for s in steps if str(s.get("uses", "")).startswith(action)]
     assert publish["with"]["attestations"] is True
+
+
+def test_the_build_makes_a_validated_sbom_before_it_uploads_the_dist(workflow: str) -> None:
+    # #2092: the SBOM is generated from the built wheel and validated before the dists
+    # are uploaded for the publish job, so a bad SBOM stops a release that cannot be
+    # undone; it travels as its own artifact because PyPI would reject a .json upload.
+    steps = _jobs(workflow)["build"]["steps"]
+    (sbom,) = [i for i, s in enumerate(steps) if "cyclonedx-py environment" in s.get("run", "")]
+    run = steps[sbom]["run"]
+    assert "-c constraints/release-py3.11.txt cyclonedx-bom" in run
+    assert "-c constraints/test-py3.11.txt" in run
+    assert "scripts/finalize_sbom.py" in run
+    uploads = {
+        s["with"]["name"]: i
+        for i, s in enumerate(steps)
+        if str(s.get("uses", "")).startswith("actions/upload-artifact@")
+    }
+    assert uploads["sbom"] > sbom
+    assert uploads["dist"] > sbom
+
+
+def test_the_release_gets_the_sbom_after_the_upload() -> None:
+    jobs = _jobs("publish-pypi.yml")
+    attach = jobs["attach-sbom"]
+    assert "publish-pypi" in _needs(attach)
+    assert attach["permissions"] == {"contents": "write"}
+    assert "attach-sbom" in _after(jobs, "publish-pypi")
+    (upload,) = [s for s in attach["steps"] if "gh release upload" in s.get("run", "")]
+    assert upload["env"]["TAG"] == "${{ github.event.release.tag_name }}"

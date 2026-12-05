@@ -172,7 +172,7 @@ def _failure(exc: Exception, run: InboundRun | None) -> tuple[str, dict[str, Any
     return text, {"error": error}
 
 
-def build_app(
+def build_app(  # noqa: C901
     handler: Callable[..., Any],
     *,
     url: str = "http://127.0.0.1:8000/",

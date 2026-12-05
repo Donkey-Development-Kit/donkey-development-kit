@@ -45,5 +45,7 @@ def test(
         argv += ["--donkey-agent", agent]
     argv += list(ctx.args)
 
-    completed = subprocess.run(argv, check=False)
+    # The command is this interpreter running pytest; the extra arguments are the user's
+    # own, typed on their own command line, and no shell is involved.
+    completed = subprocess.run(argv, check=False)  # noqa: S603
     raise typer.Exit(completed.returncode)

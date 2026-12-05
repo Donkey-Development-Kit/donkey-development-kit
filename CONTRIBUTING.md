@@ -980,7 +980,10 @@ build plan has the rationale behind each rule:
   interpolation, never inline values. gitleaks scans every commit (pre-commit
   hook and the `secret-scan` CI job), and GitHub push protection is on. To
   silence a false positive, allowlist the exact synthetic value in
-  `.gitleaks.toml`, never a path.
+  `.gitleaks.toml`, never a path alone. The one path-scoped allowlist (hyphenated
+  sentinels such as `csecret-logging-test-9b1e` under a `tests/` directory) also
+  requires the value's shape, and covers only the org's own
+  `ddk-credential-assignment` rule (#2096), never the upstream rules.
 - **No dead parameters or stale suppressions.** An argument a function never
   reads is removed (ruff `ARG`); when an override, protocol or blocked stub fixes
   the signature, it stays with a `# noqa: ARG00x` naming that API, or with a
@@ -1032,11 +1035,14 @@ rule, add its row; a rule that nothing can check is a review note, not a rule.
 | No classification in an adapter (#724) | `tests/unit/test_refusal_bridge.py` (no adapter module calls `classify(`; every adapter exposes the shared bridge) | `pytest` |
 | Citation habit | Review-only: no tool can tell whether a comment should cite a spec section | review |
 | Trademark-descriptive language | Review-only | review |
-| Never commit secrets | `.gitignore` entries; the committed-file secret warning in `tests/unit/test_config_endpoint_trust.py`; gitleaks (`.gitleaks.toml`); GitHub push protection | `pytest`, `secret-scan`, pre-commit hook, `git push` |
+| Never commit secrets | `.gitignore` entries; the committed-file secret warning in `tests/unit/test_config_endpoint_trust.py`; gitleaks (`.gitleaks.toml`, with the seeded-credential check in `tests/unit/test_gitleaks_config.py` and the `secret-scan` job, #2096); GitHub push protection | `pytest`, `secret-scan`, pre-commit hook, `git push` |
 | Hardened Actions supply chain (#757) | `tests/unit/test_workflow_supply_chain.py` (every `uses:` on a full SHA with a `# vX.Y.Z` comment, no checkout keeps the token, OIDC and Pages writes on the publish and deploy jobs only, Dependabot, CODEOWNERS and binary-image rules present); actionlint and zizmor over `.github/`, zizmor over `action/`; `pip-audit` on a fresh base and `.[all]` resolve; `dependency-review` (PRs) | `pytest`; `workflow-lint`, `pip-audit`, `dependency-review` |
 | No tenant identifiers in tracked files or built dists (#821) | `scripts/scrub_fixtures.py --check` (UUIDs outside `ALLOWED_UUIDS`, platform hosts, provider account headers, API instance IDs) | `typecheck-and-lint`, `base-only` (wheel), publish workflows (wheel + sdist) |
 | No dead parameters or stale suppressions | ruff `ARG`, `RUF100`, `TRY203` | `ruff check .` |
+| Function complexity ceiling (#2091) | ruff `C901`, `max-complexity = 10`; functions over it before the rule carry a `# noqa: C901` baseline on their `def` line (delete it when you split one; never add one to new code); `tests/unit/test_complexity_gate.py` proves a new over-ceiling function fails. `tests/` and `scripts/` are exempt | `ruff check .`, `pytest` |
+| Security lint and no assert guards (#2090) | ruff `S` (flake8-bandit) on `src/`; each ignore in `per-file-ignores` or inline states its reason; a guard on a value that may be `None` is a typed raise (`ConfigError`, `RegistryError`), never an `assert`, which `python -O` strips (`tests/unit/test_typed_guards.py`); an `assert` kept for type narrowing carries `# noqa: S101` and a comment saying why | `ruff check .`, `pytest` |
 | Logging convention (#717) | ruff `BLE`, `LOG`, `G`; `tests/unit/test_logging.py` (DEBUG records for retry and 401 refresh; no header value in any record) | `ruff check .`, `pytest` |
+| No credential in logs, exceptions, spans or `donkey doctor` output (#2095) | `tests/unit/test_credential_redaction.py` (sentinel secrets sent through the real async and blocking transports; every log record, exception chain, span and the doctor text and JSON output checked, after proving the secrets reached the wire) | `pytest` |
 | Public API surface (#719) | ruff `RUF022`, `SLF001`; `tests/unit/test_public_api_surface.py`; `tests/unit/test_public_api_snapshot.py` (the stable surface, #1425); `tests/unit/test_architecture.py` (no cross-package private import, #729) | `ruff check .`, `pytest` |
 | Docstrings on public symbols (#722) | ruff `D101`-`D103` on `src/`; `tests/unit/test_public_docstrings.py` (summary + docs link on the headline entry points) | `ruff check .`, `pytest` |
 | Error contract (#715) | `tests/unit/test_error_taxonomy.py` (every `DonkeyError` exported from `donkey_kit` or `donkey_kit.experimental`, own non-empty overridable remediation; `classify` exported); "never a builtin exception" is review-only | `pytest` |
