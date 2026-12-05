@@ -2,6 +2,8 @@ import React from 'react'
 import Link from 'next/link'
 import NextImage from 'next/image'
 import videos from '../data/videos.json'
+import manifest from '../public/videos.json'
+import { mediaOf } from '../lib/videos.mjs'
 
 /* Presentation components for the docs pages.
  *
@@ -232,11 +234,12 @@ type VideoEntry = {
   module: string
   tag: 'Intro' | 'Feature' | 'Tutorial'
   page: string
-  duration: number | null
-  url: string | null
   issue: number
 }
 const VIDEOS = videos as Record<string, VideoEntry>
+// What publishing decided (url, poster, duration): public/videos.json, written
+// by the video-making skill's gallery/publish.sh. No entry means "coming".
+const PUBLISHED = (manifest as { videos: Record<string, { base: string; dur: number }> }).videos
 
 function duration(seconds: number | null): string {
   if (seconds === null) return 'Coming soon'
@@ -248,7 +251,8 @@ export function Watch({ id }: { id: string }) {
   if (!video) {
     throw new Error(`<Watch id="${id}"/>: no entry in website/data/videos.json`)
   }
-  if (!video.url) {
+  const media = mediaOf(id, PUBLISHED)
+  if (!media) {
     return (
       <p className="af-video-coming">
         <Badge tone="roadmap">Video coming soon</Badge> {video.title}
@@ -257,7 +261,7 @@ export function Watch({ id }: { id: string }) {
   }
   return (
     <figure className="af-video">
-      <video controls preload="none" src={video.url} aria-label={video.title} />
+      <video controls preload="none" poster={media.poster} src={media.url} aria-label={video.title} />
       <figcaption>{video.title}</figcaption>
     </figure>
   )
@@ -282,7 +286,7 @@ export function VideoGallery() {
                   badge={v.tag}
                   badgeTone={v.tag === 'Tutorial' ? 'accent' : 'neutral'}
                 >
-                  {duration(v.duration)} · Related docs →
+                  {duration(mediaOf(id, PUBLISHED)?.duration ?? null)} · Related docs →
                 </Card>
               ))}
           </CardGrid>

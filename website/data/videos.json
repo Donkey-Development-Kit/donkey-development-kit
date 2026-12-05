@@ -4,8 +4,6 @@
     "module": "Get started",
     "tag": "Feature",
     "page": "/quickstart",
-    "duration": null,
-    "url": null,
     "issue": 2029
   },
   "ddk-tutorial-support-triage": {
@@ -13,8 +11,6 @@
     "module": "Tutorials",
     "tag": "Tutorial",
     "page": "/scenarios/support-triage",
-    "duration": null,
-    "url": null,
     "issue": 2036
   }
 }

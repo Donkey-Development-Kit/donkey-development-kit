@@ -5,11 +5,12 @@ import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { TAGS, validateVideoMap, watchIds } from './videos.mjs'
+import { TAGS, mediaOf, validateManifest, validateVideoMap, watchIds } from './videos.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CONTENT = join(ROOT, 'content')
 const MAP = JSON.parse(await readFile(join(ROOT, 'data', 'videos.json'), 'utf8'))
+const MANIFEST = JSON.parse(await readFile(join(ROOT, 'public', 'videos.json'), 'utf8')).videos
 
 // A docs route resolves to content/<route>.mdx or content/<route>/index.mdx.
 function pageExists(route) {
@@ -32,16 +33,33 @@ test('the video map is well formed and every page exists', () => {
 })
 
 test('the validator rejects a bad entry', () => {
-  const bad = {
-    'Not Kebab': { title: 'x', module: 'm', tag: 'Movie', page: 'nope', duration: -1, url: 'http://x', issue: 1 },
-  }
+  const bad = { 'Not Kebab': { title: 'x', module: 'm', tag: 'Movie', page: 'nope', issue: 1 } }
   const problems = validateVideoMap(bad, () => false)
   assert.ok(problems.some(p => /kebab-case/.test(p)))
   assert.ok(problems.some(p => /tag must be one of/.test(p)))
   assert.ok(problems.some(p => /root-relative/.test(p)))
-  assert.ok(problems.some(p => /duration must be/.test(p)))
-  assert.ok(problems.some(p => /url must be/.test(p)))
-  assert.ok(TAGS.length === 3)
+  assert.equal(TAGS.length, 3)
+})
+
+test('every published video is in the map, with a usable base URL', () => {
+  assert.deepEqual(validateManifest(MANIFEST, MAP), [])
+})
+
+test('the manifest validator rejects an unknown id, a bad base and a bad duration', () => {
+  const problems = validateManifest({ ghost: { base: 'http://x/v', dur: 0 } }, MAP)
+  assert.ok(problems.some(p => /not in data\/videos\.json/.test(p)))
+  assert.ok(problems.some(p => /base must be an https URL/.test(p)))
+  assert.ok(problems.some(p => /dur must be/.test(p)))
+})
+
+test('mediaOf joins a published video and leaves an unpublished one coming', () => {
+  const manifest = { 'ddk-quickstart': { base: 'https://h.example/v/', dur: 12.4 } }
+  assert.deepEqual(mediaOf('ddk-quickstart', manifest), {
+    url: 'https://h.example/v/ddk-quickstart.mp4',
+    poster: 'https://h.example/v/ddk-quickstart.png',
+    duration: 12,
+  })
+  assert.equal(mediaOf('ddk-tutorial-support-triage', manifest), null)
 })
 
 test('every <Watch id> in the docs is in the video map', async () => {
