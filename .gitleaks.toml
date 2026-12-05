@@ -8,6 +8,41 @@
 [extend]
 useDefault = true
 
+# #2096: the upstream generic rules miss the shapes this org's env files use:
+# DONKEY_LLM_PROXY_CLIENT_SECRET=<hex or base64>, DONKEY_LLM_PROXY_KEY=...,
+# ANYPOINT_PASSWORD=...$$..., and the provisioning `Anypoint Password: ...` lines.
+# One rule covers a credential-named variable assigned a long literal, in both the
+# `KEY=value` (acceptance, SDK) and `Key: value` (provisioning) forms. The value
+# class excludes `<`, `{`, `}` and `[`, so `<placeholder>`, `${VAR}` and
+# `os.environ[...]` never match; the entropy floor drops `xxxxxxxx` style fillers.
+[[rules]]
+id = "ddk-credential-assignment"
+description = "A credential-named variable assigned a long literal value"
+regex = '''(?i)(?:client[_ -]?secret|password|passwd|(?:api|proxy|access|private|signing)[_-]?key|token|secret)[\w-]*["']?[ \t]*[:=][ \t]*["']?([A-Za-z0-9+_$=][A-Za-z0-9+/_$.=-]{15,})'''
+secretGroup = 1
+entropy = 3.3
+keywords = ["secret", "password", "passwd", "key", "token"]
+
+  [[rules.allowlists]]
+  description = "Obvious placeholders"
+  regexTarget = "secret"
+  regexes = [
+    '''(?i)your|change|example|placeholder|dummy|sample|fake|redacted|replace|todo''',
+    # No digit at all: an identifier, a constant, a header or a kebab-case label
+    # (`cfg.client_secret`, `proxy-client-secret`), not a generated credential.
+    '''^[A-Za-z_./-]+$''',
+  ]
+
+  [[rules.allowlists]]
+  description = "Hyphenated sentinel values in test code (`csecret-logging-test-9b1e`)"
+  # Both must hold. The path alone would hide a real secret pasted into a test; the
+  # shape alone would hide a hyphenated real one. Scoped to this rule: the upstream
+  # rules still scan tests/ in full.
+  condition = "AND"
+  paths = ['''(^|/)tests?/''']
+  regexTarget = "secret"
+  regexes = ['''^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+$''']
+
 [[allowlists]]
 description = "Synthetic test values that match generic rules"
 regexTarget = "match"
