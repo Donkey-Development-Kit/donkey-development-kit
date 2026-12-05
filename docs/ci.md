@@ -733,7 +733,8 @@ at that commit, and its `build` job checks that every built dist carries the
 declared version (and, on `publish-pypi.yml`, that a final Release's tagged
 commit is on `main`, checked before the build (#1442), that the tag equals
 `v<version>` and a final Release carries a final `X.Y.Z`), then installs the
-built wheel into a clean virtualenv and imports it. The upload generates PEP
+built wheel into a clean virtualenv and imports it. The build also writes a
+validated CycloneDX SBOM of that wheel (#2092). The upload generates PEP
 740 attestations. The acceptance run against the TestPyPI build is a listed
 gate in [`releasing.md`](releasing.md#release-gates): after the TestPyPI
 upload, `publish-testpypi.yml`'s `acceptance` job runs its offline groups
