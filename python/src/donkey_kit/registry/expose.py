@@ -185,7 +185,11 @@ class _Run:
         dry_run: bool,
         source: PageSource | None,
     ) -> None:
-        assert plan.asset is not None and plan.label is not None
+        if plan.asset is None or plan.label is None:
+            raise RegistryError(
+                "The expose plan has no asset or label to expose.",
+                remediation="Fix the issues `donkey expose --dry-run` reports, then re-run.",
+            )
         self.plan, self.asset, self.label = plan, plan.asset, plan.label
         self.result, self.http, self.cfg = result, http, cfg
         self.dry_run, self.source = dry_run, source
@@ -221,7 +225,8 @@ class _Run:
         if gateway is None:
             self.skip(*([] if self.env_id else ["gateway"]), *later)
             return
-        assert isinstance(gateway, _Gateway)
+        # type narrowing: a gateway step that did not fail returns one.
+        assert isinstance(gateway, _Gateway)  # noqa: S101
         if gateway.public_url:
             # The gateway routes an instance's path only with a trailing slash (#1297).
             self.url = f"{gateway.public_url.rstrip('/')}/{self.label}/"
@@ -282,7 +287,8 @@ class _Run:
 
     async def gateway(self) -> _Gateway | None:
         target = self.plan.target
-        assert target is not None
+        # type narrowing: the plan has a target once its issues are clear.
+        assert target is not None  # noqa: S101
         gateways = (
             f"/gatewaymanager/api/v1/organizations/{self.cfg.org_id}"
             f"/environments/{self.env_id}/gateways"
@@ -333,10 +339,18 @@ class _Run:
 
     async def registry(self) -> bool:
         asset = self.asset
-        assert asset.group_id is not None and asset.version is not None
+        if asset.group_id is None or asset.version is None:
+            raise RegistryError(
+                f"{asset.asset_id} has no group id or version to publish to Exchange.",
+                remediation="Declare group_id and version on the asset, then re-run.",
+            )
         gav = f"{asset.group_id}:{asset.asset_id}:{asset.version}"
         org_id = self.cfg.org_id
-        assert org_id is not None
+        if org_id is None:
+            raise RegistryError(
+                "Exposing an asset needs an Anypoint org id, and none is set.",
+                remediation="Set ANYPOINT_ORG_ID (or org_id=) and re-run.",
+            )
         if self.dry_run:
             latest = await latest_version(
                 self.http, asset.group_id, asset.asset_id, base_url=self.base
@@ -546,7 +560,8 @@ class _Run:
             return self.add(name, "present", f"{ref.asset_id} {have}")
         if self.dry_run or instance == "planned":
             return self.add(name, "planned", f"would apply {kind} {ref.asset_id} {ref.version}")
-        assert isinstance(instance, _Instance)
+        # type narrowing: only a dry run yields the 'planned' marker.
+        assert isinstance(instance, _Instance)  # noqa: S101
         if policy.outbound:
             upstreams = await self.read(
                 f"{self.apim}/apis/{instance.id}/upstreams",
@@ -587,7 +602,8 @@ class _Run:
     async def deploy(self, instance: _Instance | Literal["planned"], gateway: _Gateway) -> bool:
         if instance == "planned":
             return self.add("deployment", "planned", f"would deploy to {gateway.name}")
-        assert isinstance(instance, _Instance)
+        # type narrowing: only a dry run yields the 'planned' marker.
+        assert isinstance(instance, _Instance)  # noqa: S101
         deployment = instance.data.get("deployment") or {}
         proxies = (
             f"/proxies/xapi/v1/organizations/{self.cfg.org_id}"

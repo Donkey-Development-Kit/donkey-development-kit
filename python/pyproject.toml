@@ -466,6 +466,7 @@ select = [
     "E", "F", "I", "UP", "B", "BLE", "LOG", "G", "SLF001", "RUF022",
     "D101", "D102", "D103",
     "I002", "FA", "RUF100", "TRY203", "ARG", "ANN401",
+    "S",
 ]
 
 [tool.ruff.lint.pydocstyle]
@@ -511,16 +512,40 @@ ignore-variadic-names = true
 "src/donkey_kit/core/logship.py" = ["ANN401"]
 "src/donkey_kit/core/inbound.py" = ["ANN401"]
 "src/donkey_kit/registry/introspect.py" = ["ANN401"]
+# S (flake8-bandit, #2090). Header names, an endpoint path and display labels are
+# not secrets, so S105 fires on their names ("TOKEN", "SECRET") by mistake. Each
+# file below holds only such names, and the real credentials never appear as a
+# literal in src/, which gitleaks also checks.
+"src/donkey_kit/core/_wire.py" = ["S105"]  # wire header-name constants
+"src/donkey_kit/core/_verify.py" = ["S105"]  # OAUTH_TOKEN_PATH: an endpoint path
+"src/donkey_kit/core/identity.py" = ["S105"]  # USER_TOKEN_LABEL: wording in an error message
+"src/donkey_kit/core/lastcall.py" = ["S105"]  # parses a "true"/"false" header token
 # White-box tests inspect and swap private state by design (#719); docstring
 # rules apply to the shipped package only (#722). Tests also request fixtures for
 # their side effects and write doubles that mirror third-party signatures, so
 # unused and `Any`-typed arguments are expected there.
-"tests/**" = ["SLF001", "D101", "D102", "D103", "ARG", "ANN401"]
+# S in tests (#2090): an assert is how a test fails (S101); fixtures use fake
+# credentials (S105-S107); some tests bind 0.0.0.0, write to /tmp, eval or pickle
+# their own fixtures, or spawn git and python (S102, S104, S108, S301, S307, S311,
+# S603, S607). None of it ships.
+"tests/**" = [
+    "SLF001", "D101", "D102", "D103", "ARG", "ANN401",
+    "S101", "S102", "S104", "S105", "S106", "S107", "S108", "S301", "S307", "S311",
+    "S603", "S607",
+]
 # The surface snapshot holds one signature per string so a change reads as a
 # one-line diff, and some signatures are longer than a line (#1425).
 "tests/unit/test_public_api_snapshot.py" = ["E501"]
-"examples/**" = ["D101", "D102", "D103"]
-"scripts/**" = ["D101", "D102", "D103"]
+# S101 in examples (#2090): runnable demos, not the library. Their asserts only narrow
+# a type for mypy (a `str` host, a found module spec); nothing a user depends on.
+"examples/**" = ["D101", "D102", "D103", "S101"]
+# S in scripts (#2090): CI and release tooling that never ships. They assert their
+# own invariants (S101), call git, gh, npm and pip by name with a list argv and no
+# shell (S603, S607), fetch fixed https URLs (S310), and the S105 hits are prose or
+# test fixtures, not credentials. check_doc_snippets.py evaluates the repository's
+# own annotation strings (S307).
+"scripts/**" = ["D101", "D102", "D103", "S101", "S105", "S310", "S603", "S607"]
+"scripts/check_doc_snippets.py" = ["S307"]
 # The §10 capture reads framework objects the way a user would, private ADK
 # method included, and its reference function is a schema, not logic (#1024).
 "scripts/capture_descriptor_fixtures.py" = ["ANN401", "ARG001", "SLF001"]

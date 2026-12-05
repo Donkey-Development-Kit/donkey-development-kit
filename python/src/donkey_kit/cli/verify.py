@@ -33,7 +33,7 @@ from pathlib import Path
 import typer
 
 from ..core.config import TOKEN_AUTH_MODES, TOML_NAME, DonkeyConfig
-from ..core.errors import ConfigError, DonkeyError
+from ..core.errors import ConfigError, DonkeyError, RegistryError
 from ..donkey import Donkey
 from ..registry.publication import Publication, PublicationAssetType
 from ..registry.publish_plan import PlannedAsset, PublishPlan, plan_publication
@@ -141,17 +141,23 @@ async def _verify_one(donkey: Donkey, asset: PlannedAsset) -> VerifyOutcome:
         asset_type, live = PublicationAssetType.MCP_SERVER, "the live tools match"
     else:
         asset_type, live = PublicationAssetType.AGENT, "the live card matches"
-    # plan.issues is empty, so the coordinates are declared.
-    assert asset.group_id is not None and asset.version is not None
-    publication = Publication(
-        asset_type=asset_type,
-        group_id=asset.group_id,
-        asset_id=asset.asset_id,
-        version=asset.version,
-        name=asset.name,
-        description=asset.description or "",
-    )
     try:
+        # plan.issues is empty, so the coordinates are declared; the guard is the
+        # typed form of that fact, reported as this asset's error (never an assert,
+        # which python -O strips).
+        if asset.group_id is None or asset.version is None:
+            raise RegistryError(
+                f"{asset.asset_id} has no group id or version to verify.",
+                remediation="Declare group_id and version on the asset, then re-run donkey verify.",
+            )
+        publication = Publication(
+            asset_type=asset_type,
+            group_id=asset.group_id,
+            asset_id=asset.asset_id,
+            version=asset.version,
+            name=asset.name,
+            description=asset.description or "",
+        )
         differences = await publication.verify(donkey)
     except DonkeyError as exc:
         return VerifyOutcome(asset, "error", f"{exc} {exc.remediation}".strip())
