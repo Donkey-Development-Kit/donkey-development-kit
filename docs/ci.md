@@ -59,6 +59,7 @@ should be split.
 | Did a dependency-bot PR stay open too long? | `stale-bot-prs.yml` (one `stale-bot-pr` tracking issue, listing each stuck PR and its likely cause, #1951) | Mondays 08:00 UTC; manual |
 | Is a team issue still waiting for its standards rating? | `unrated-standards.yml` (lists each open `standards/needs-rating` issue older than two days in the job summary, read-only, #2078) | Daily 09:00 UTC; manual |
 | Did a `CI` job fail only because no runner came for it? | `rerun-unstarted-jobs.yml` (reruns that run, at most three times, #1966) | After every failed `CI` run |
+| How does the public repo score on OpenSSF Scorecard (branch protection, token permissions, pinning, dependency updates)? | `scorecard.yml` (SARIF to the Security tab, category `scorecard`; a signal, not in `ci-ok`; failure opens a `scorecard-failure` issue, #2093) | Tuesdays 04:43 UTC; pushes to `develop`; manual |
 | Did a secret get committed? | `secret-scan.yml` (gitleaks over the full history) | Every PR; pushes to `main` and `develop` |
 | Is the published site current? | `docs.yml` (build and deploy to GitHub Pages) | Pushes to `main` under `website/**`; every 6 hours; manual |
 | Is the artifact fit to publish? | `publish-testpypi.yml`, `publish-pypi.yml` | Manual dispatch on `develop` / a published GitHub Release |
@@ -593,7 +594,7 @@ nightly, with the `lock-refresh-failure` label (#763), and
 `framework-release-watch.yml` with the `framework-release-watch-failure` label
 (#1066). `stale-bot-prs.yml` reports through its own `stale-bot-prs-failure`
 label (#1951), and `unrated-standards.yml` through `unrated-standards-failure`
-(#2078). `docs.yml`'s cron still needs the same step.
+(#2078), and `scorecard.yml` through `scorecard-failure` (#2093). `docs.yml`'s cron still needs the same step.
 
 ### 5. One task runner mirrors CI. **In place** (#765)
 
