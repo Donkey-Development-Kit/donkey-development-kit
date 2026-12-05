@@ -201,6 +201,7 @@ The locked toolchain that builds and checks the published distributions.
 | `build` | builds the sdist and wheel in publish-pypi.yml, publish-testpypi.yml and ci.yml's base-only job, with --no-isolation against the locked hatchling (#763). |
 | `twine` | `twine check` on the built dists before upload in both publish workflows (#763). |
 | `hatchling` | the build backend ([build-system]); listed in the release group so the publish builds use the locked version (#763). |
+| `cyclonedx-bom` | `cyclonedx-py environment` writes the CycloneDX SBOM of the built wheel in both publish workflows, and its cyclonedx-python-lib validates the document against the schema in scripts/finalize_sbom.py (#2092). |
 
 ### `lock`
 
