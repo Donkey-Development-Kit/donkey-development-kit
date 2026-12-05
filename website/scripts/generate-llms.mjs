@@ -22,11 +22,17 @@ import { dirname, join, resolve, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { statusOf } from '../lib/status.mjs'
+import { galleryMarkdown, watchMarkdown } from '../lib/videos.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const WEBSITE = resolve(HERE, '..')
 const CONTENT = join(WEBSITE, 'content')
 const PUBLIC = join(WEBSITE, 'public')
+// The video map and the publish manifest (#2026, #2027): <Watch> and
+// <VideoGallery> are rendered as markdown from them, not dropped like other
+// components, so a reader of the .md knows the video exists.
+const VIDEO_MAP = JSON.parse(await readFile(join(WEBSITE, 'data', 'videos.json'), 'utf8'))
+const VIDEO_MANIFEST = JSON.parse(await readFile(join(PUBLIC, 'videos.json'), 'utf8')).videos
 // Per-page .md files this script wrote last time. Tracked in git so a moved or
 // removed page's stale .md shows up as a deletion in the PR that moves it.
 const MANIFEST = join(HERE, 'llms-manifest.json')
@@ -178,6 +184,10 @@ function cleanProse(text, { partials, pageSet }) {
   for (const [name, content] of Object.entries(partials)) {
     out = out.replace(new RegExp(`<${name}\\s*/>`, 'g'), `\n${content}\n`)
   }
+  // Videos: the embed and the gallery become markdown (lib/videos.mjs).
+  out = out
+    .replace(/<Watch\s+id="([^"]+)"\s*\/>/g, (_, id) => watchMarkdown(id, VIDEO_MAP, VIDEO_MANIFEST))
+    .replace(/<VideoGallery\s*\/>/g, () => galleryMarkdown(VIDEO_MAP, VIDEO_MANIFEST))
   // Drop remaining JSX component tags (uppercase), keeping their children.
   // `[^>]` matches newlines, so multi-line prop lists collapse too.
   out = out

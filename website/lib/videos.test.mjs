@@ -5,7 +5,17 @@ import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { TAGS, mediaOf, validateManifest, validateVideoMap, watchIds } from './videos.mjs'
+import {
+  TAGS,
+  formatDuration,
+  galleryMarkdown,
+  mediaOf,
+  validateManifest,
+  validateVideoMap,
+  watchIds,
+  watchMarkdown,
+} from './videos.mjs'
+import { pageStatus } from './video-status.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CONTENT = join(ROOT, 'content')
@@ -74,4 +84,51 @@ test('every <Watch id> in the docs is in the video map', async () => {
 
 test('watchIds finds embeds with the id attribute', () => {
   assert.deepEqual(watchIds('<Watch id="a-b"/> text <Watch id="c"/>'), ['a-b', 'c'])
+})
+
+test('every video relates to a page with a valid status', () => {
+  for (const [id, v] of Object.entries(MAP)) {
+    const { label, tone } = pageStatus(v.page)
+    assert.ok(['Live', 'Offline-verified', 'Roadmap'].includes(label), `${id}: ${label}`)
+    assert.ok(['live', 'neutral', 'roadmap'].includes(tone), `${id}: ${tone}`)
+  }
+})
+
+test('pageStatus reads the page frontmatter', () => {
+  assert.equal(pageStatus('/quickstart').label, 'Live')
+  assert.equal(pageStatus('/scenarios/support-triage').label, 'Offline-verified')
+  assert.throws(() => pageStatus('/no-such-page'), /has no content file/)
+})
+
+test('every page that embeds a Watch is a page the map names', async () => {
+  const pages = new Set(Object.values(MAP).map(v => v.page))
+  for (const file of await mdxFiles()) {
+    const src = await readFile(file, 'utf8')
+    if (watchIds(src).length === 0) continue
+    const route = '/' + file.slice(CONTENT.length + 1).replace(/(\/index)?\.mdx$/, '')
+    if (route === '/video-gallery') continue
+    assert.ok(pages.has(route), `${route} embeds a video but no map entry points at it`)
+  }
+})
+
+test('formatDuration writes m:ss, or Coming soon when unpublished', () => {
+  assert.equal(formatDuration(65), '1:05')
+  assert.equal(formatDuration(600), '10:00')
+  assert.equal(formatDuration(null), 'Coming soon')
+})
+
+test('the markdown export names each video, linked once published', () => {
+  const map = {
+    a: { title: 'A', module: 'M1', tag: 'Feature', page: '/a', issue: 1 },
+    b: { title: 'B', module: 'M2', tag: 'Tutorial', page: '/b', issue: 2 },
+  }
+  const manifest = { a: { base: 'https://x.github.io/r/v/', dur: 125.4 } }
+  assert.equal(watchMarkdown('a', map, manifest), 'Video: [A](https://x.github.io/r/v/a.mp4) (2:05)')
+  assert.equal(watchMarkdown('b', map, manifest), 'Video (coming soon): B')
+  assert.throws(() => watchMarkdown('nope', map, manifest), /no entry/)
+  assert.equal(
+    galleryMarkdown(map, manifest),
+    '## M1\n\n- [A](https://x.github.io/r/v/a.mp4): Feature, 2:05. Related docs: [/a](/a)\n\n' +
+      '## M2\n\n- B: Tutorial, Coming soon. Related docs: [/b](/b)',
+  )
 })
