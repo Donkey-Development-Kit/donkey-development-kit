@@ -71,3 +71,34 @@ export function mediaOf(id, manifest) {
   if (!m) return null
   return { url: `${m.base}${id}.mp4`, poster: `${m.base}${id}.png`, duration: Math.round(m.dur) }
 }
+
+/** "m:ss" for a duration in seconds, or "Coming soon" for an unpublished video. */
+export function formatDuration(seconds) {
+  if (seconds === null) return 'Coming soon'
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+// The markdown twins of <Watch> and <VideoGallery>, for the llms/.md export
+// (scripts/generate-llms.mjs). Links to docs pages stay root-relative; the
+// generator rewrites them to the page's .md like any other link.
+
+/** One line naming the video, linked to its mp4 once published. */
+export function watchMarkdown(id, map, manifest) {
+  const v = map[id]
+  if (!v) throw new Error(`<Watch id="${id}"/>: no entry in website/data/videos.json`)
+  const media = mediaOf(id, manifest)
+  if (!media) return `Video (coming soon): ${v.title}`
+  return `Video: [${v.title}](${media.url}) (${formatDuration(media.duration)})`
+}
+
+/** The gallery as a list per module: title, tag, duration and related page. */
+export function galleryMarkdown(map, manifest) {
+  const modules = new Map()
+  for (const [id, v] of Object.entries(map)) {
+    const media = mediaOf(id, manifest)
+    const title = media ? `[${v.title}](${media.url})` : v.title
+    const line = `- ${title}: ${v.tag}, ${formatDuration(media ? media.duration : null)}. Related docs: [${v.page}](${v.page})`
+    modules.set(v.module, [...(modules.get(v.module) ?? []), line])
+  }
+  return [...modules].map(([module, lines]) => `## ${module}\n\n${lines.join('\n')}`).join('\n\n')
+}

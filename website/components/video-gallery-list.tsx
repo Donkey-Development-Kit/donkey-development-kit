@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react'
 import Link from 'next/link'
+import { formatDuration } from '../lib/videos.mjs'
 
 /* The filterable video gallery (#2026). The server (components/index.tsx,
  * VideoGallery) passes each video's map entry, its published duration and its
@@ -22,11 +23,6 @@ export type VideoEntry = {
 }
 
 const TAGS: ('All' | Tag)[] = ['All', 'Intro', 'Feature', 'Tutorial']
-
-function duration(seconds: number | null): string {
-  if (seconds === null) return 'Coming soon'
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
 
 export function VideoGalleryList({ entries }: { entries: VideoEntry[] }) {
   const [query, setQuery] = useState('')
@@ -83,7 +79,7 @@ export function VideoGalleryList({ entries }: { entries: VideoEntry[] }) {
                     <span className="af-card-title">{e.title}</span>
                   </span>
                   <span className="af-card-body">
-                    {duration(e.duration)} · Related docs →
+                    {formatDuration(e.duration)} · Related docs →
                   </span>
                   <span className="af-card-badges">
                     <span className={`af-badge af-badge-${e.tag === 'Tutorial' ? 'accent' : 'neutral'}`}>{e.tag}</span>{' '}

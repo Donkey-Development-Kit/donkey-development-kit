@@ -12,6 +12,8 @@ This is the shipped Phase-1 acceptance demo (`BG §1.8`): `pip install` to a
 drafted reply against the [local simulator](https://docs.donkey-kit.dev/simulator.md) only — no Anypoint
 credentials, no real gateway — exercising four governance pieces at once.
 
+Video (coming soon): Support triage with LangGraph
+
 ## What it demonstrates
 
 - **Runs with no gateway.** The demo boots the [local simulator](https://docs.donkey-kit.dev/simulator.md)

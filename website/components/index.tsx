@@ -243,11 +243,6 @@ const VIDEOS = videos as Record<string, VideoEntry>
 // by the video-making skill's gallery/publish.sh. No entry means "coming".
 const PUBLISHED = (manifest as { videos: Record<string, { base: string; dur: number }> }).videos
 
-function duration(seconds: number | null): string {
-  if (seconds === null) return 'Coming soon'
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
-
 export function Watch({ id }: { id: string }) {
   const video = VIDEOS[id]
   if (!video) {

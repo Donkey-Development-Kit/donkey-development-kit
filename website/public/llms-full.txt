@@ -289,6 +289,8 @@ minutes, on your laptop. You start against DDK's **local gateway simulator**,
 so you need no Anypoint account and no credentials. Switching to your real
 Omni Gateway later is an environment change, not a code change.
 
+Video (coming soon): DDK Quickstart
+
 ## What you can use
 
 | Capability | Status | Learn more |
@@ -11913,6 +11915,8 @@ This is the shipped Phase-1 acceptance demo (`BG §1.8`): `pip install` to a
 drafted reply against the [local simulator](https://docs.donkey-kit.dev/simulator.md) only — no Anypoint
 credentials, no real gateway — exercising four governance pieces at once.
 
+Video (coming soon): Support triage with LangGraph
+
 ## What it demonstrates
 
 - **Runs with no gateway.** The demo boots the [local simulator](https://docs.donkey-kit.dev/simulator.md)
@@ -16814,6 +16818,14 @@ Feature videos (3–5 minutes) show one DDK capability each. Tutorial videos
 (8–15 minutes) build a governed agent from an empty file: every line is typed,
 every command is run, the tests pass and the deploy dry run is green. Each video
 sits next to the docs page it relates to.
+
+## Get started
+
+- DDK Quickstart: Feature, Coming soon. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
+
+## Tutorials
+
+- Support triage with LangGraph: Tutorial, Coming soon. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
 
 ---
 
