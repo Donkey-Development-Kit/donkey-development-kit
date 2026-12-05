@@ -20,10 +20,10 @@ import hashlib
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
-import tomllib
 
 _REPO = Path(__file__).resolve().parents[3]
 _CONFIG = _REPO / ".gitleaks.toml"
@@ -65,9 +65,14 @@ _BENIGN = {
 
 
 def _config() -> dict[str, object]:
+    # tomllib is 3.11+; the SDK's CI also runs 3.10, and adding tomli would be a new
+    # dependency. The scan tests below run on every interpreter.
+    import tomllib
+
     return tomllib.loads(_CONFIG.read_text(encoding="utf-8"))
 
 
+@pytest.mark.skipif(sys.version_info < (3, 11), reason="tomllib needs Python 3.11+")
 def test_the_org_rule_extends_the_upstream_defaults() -> None:
     config = _config()
     assert config["extend"] == {"useDefault": True}, "the upstream rules must stay on"
