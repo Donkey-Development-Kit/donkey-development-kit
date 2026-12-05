@@ -4,6 +4,8 @@ import NextImage from 'next/image'
 import videos from '../data/videos.json'
 import manifest from '../public/videos.json'
 import { mediaOf } from '../lib/videos.mjs'
+import { pageStatus } from '../lib/video-status.mjs'
+import { VideoGalleryList } from './video-gallery-list'
 
 /* Presentation components for the docs pages.
  *
@@ -267,31 +269,21 @@ export function Watch({ id }: { id: string }) {
   )
 }
 
-// The gallery grid: one card per video, grouped by module in map order.
+// The gallery: search, tag filters, one card per video grouped by module. The
+// server reads each video's page status and publish data here; the list itself
+// is a client component (components/video-gallery-list.tsx) that filters them.
 export function VideoGallery() {
-  const modules = [...new Set(Object.values(VIDEOS).map(v => v.module))]
-  return (
-    <>
-      {modules.map(module => (
-        <section key={module}>
-          <h2>{module}</h2>
-          <CardGrid>
-            {Object.entries(VIDEOS)
-              .filter(([, v]) => v.module === module)
-              .map(([id, v]) => (
-                <Card
-                  key={id}
-                  title={v.title}
-                  href={v.page}
-                  badge={v.tag}
-                  badgeTone={v.tag === 'Tutorial' ? 'accent' : 'neutral'}
-                >
-                  {duration(mediaOf(id, PUBLISHED)?.duration ?? null)} · Related docs →
-                </Card>
-              ))}
-          </CardGrid>
-        </section>
-      ))}
-    </>
-  )
+  const entries = Object.entries(VIDEOS).map(([id, v]) => {
+    const media = mediaOf(id, PUBLISHED)
+    return {
+      id,
+      title: v.title,
+      module: v.module,
+      tag: v.tag,
+      page: v.page,
+      duration: media ? media.duration : null,
+      status: pageStatus(v.page),
+    }
+  })
+  return <VideoGalleryList entries={entries} />
 }

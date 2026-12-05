@@ -846,3 +846,88 @@ footer a[href^='https://www.mulesoft.com'] {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* ------------------------------------------------------- video gallery (#2026) */
+
+.af-video-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 1.5rem 0 0.5rem;
+}
+
+.af-video-search {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-sm);
+  background: var(--af-surface);
+  color: var(--af-fg);
+  font: inherit;
+}
+
+.af-video-search:focus-visible {
+  outline: 2px solid var(--af-accent);
+  outline-offset: 2px;
+}
+
+.af-video-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.af-video-chip {
+  padding: 5px 12px;
+  border: 1px solid var(--af-border);
+  border-radius: 999px;
+  background: var(--af-surface-raised);
+  color: var(--af-fg-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.af-video-chip[aria-pressed='true'] {
+  border-color: var(--af-accent-border);
+  background: var(--af-accent-soft);
+  color: var(--af-accent-strong);
+}
+
+.af-video-chip:focus-visible {
+  outline: 2px solid var(--af-accent);
+  outline-offset: 2px;
+}
+
+.af-video-count {
+  color: var(--af-fg-subtle);
+  font-size: 0.875rem;
+}
+
+.af-video-coming {
+  margin: 1rem 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--af-border-strong);
+  border-radius: var(--af-radius);
+  background: var(--af-surface-sunken);
+  color: var(--af-fg-muted);
+}
+
+.af-video {
+  margin: 1.5rem 0;
+}
+
+.af-video video {
+  width: 100%;
+  border-radius: var(--af-radius);
+  border: 1px solid var(--af-border);
+  background: #000;
+}
+
+.af-video figcaption {
+  margin-top: 6px;
+  color: var(--af-fg-subtle);
+  font-size: 0.875rem;
+}

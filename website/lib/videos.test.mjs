@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { TAGS, mediaOf, validateManifest, validateVideoMap, watchIds } from './videos.mjs'
+import { pageStatus } from './video-status.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CONTENT = join(ROOT, 'content')
@@ -74,4 +75,29 @@ test('every <Watch id> in the docs is in the video map', async () => {
 
 test('watchIds finds embeds with the id attribute', () => {
   assert.deepEqual(watchIds('<Watch id="a-b"/> text <Watch id="c"/>'), ['a-b', 'c'])
+})
+
+test('every video relates to a page with a valid status', () => {
+  for (const [id, v] of Object.entries(MAP)) {
+    const { label, tone } = pageStatus(v.page)
+    assert.ok(['Live', 'Offline-verified', 'Roadmap'].includes(label), `${id}: ${label}`)
+    assert.ok(['live', 'neutral', 'roadmap'].includes(tone), `${id}: ${tone}`)
+  }
+})
+
+test('pageStatus reads the page frontmatter', () => {
+  assert.equal(pageStatus('/quickstart').label, 'Live')
+  assert.equal(pageStatus('/scenarios/support-triage').label, 'Offline-verified')
+  assert.throws(() => pageStatus('/no-such-page'), /has no content file/)
+})
+
+test('every page that embeds a Watch is a page the map names', async () => {
+  const pages = new Set(Object.values(MAP).map(v => v.page))
+  for (const file of await mdxFiles()) {
+    const src = await readFile(file, 'utf8')
+    if (watchIds(src).length === 0) continue
+    const route = '/' + file.slice(CONTENT.length + 1).replace(/(\/index)?\.mdx$/, '')
+    if (route === '/video-gallery') continue
+    assert.ok(pages.has(route), `${route} embeds a video but no map entry points at it`)
+  }
 })
