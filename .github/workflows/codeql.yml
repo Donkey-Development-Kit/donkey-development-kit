@@ -1,0 +1,63 @@
+name: CodeQL
+
+# #2089 (epic #2088, phase 1): static analysis of the SDK's Python and the
+# website's JavaScript/TypeScript. Alerts land in the Security tab (code
+# scanning), and on a PR as a check named after the language.
+#
+# Advisory for now, so it is NOT in ci.yml's `ci-ok`: the first run sets the
+# baseline, and a new alert class should not block unrelated PRs while it is
+# triaged. Once a run on `develop` is clean (or every open alert is dismissed
+# with a reason), add this workflow's analysis to the required checks. The
+# decision is recorded on #2089.
+#
+# Public repositories get CodeQL for free. The private repositories would need
+# GitHub Advanced Security, which is not available to them and not needed (#2097).
+#
+# SDK TypeScript is Phase 5. `javascript-typescript` here covers website/ only.
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  schedule:
+    # Weekly, Monday 05:17 UTC: new CodeQL queries reach existing code even when
+    # nobody pushes. An off-the-hour minute avoids the top-of-the-hour queue.
+    - cron: "17 5 * * 1"
+
+# Least privilege: no workflow-wide token; the one job grants itself what it needs.
+permissions: {}
+
+# A new push to a PR supersedes its previous run; pushes to a branch and the
+# weekly schedule always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Upload the SARIF results. A PR from a fork gets a read-only token, so its
+      # analysis runs but does not upload; the push to develop after merge does.
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # Both languages are interpreted, so no build step: `build-mode: none`.
+        language: [python, javascript-typescript]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - name: analyze
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:${{ matrix.language }}"
