@@ -60,6 +60,7 @@ should be split.
 | Is a team issue still waiting for its standards rating? | `unrated-standards.yml` (lists each open `standards/needs-rating` issue older than two days in the job summary, read-only, #2078) | Daily 09:00 UTC; manual |
 | Did a `CI` job fail only because no runner came for it? | `rerun-unstarted-jobs.yml` (reruns that run, at most three times, #1966) | After every failed `CI` run |
 | Did a secret get committed? | `secret-scan.yml` (gitleaks over the full history) | Every PR; pushes to `main` and `develop` |
+| Does the SDK's Python or the website's JS/TS carry a code-scanning finding? | `codeql.yml` (CodeQL, `python` and `javascript-typescript`; alerts in the Security tab; advisory, not in `ci-ok` until a clean baseline, #2089) | Every PR; pushes to `main` and `develop`; Mondays 05:17 UTC |
 | Is the published site current? | `docs.yml` (build and deploy to GitHub Pages) | Pushes to `main` under `website/**`; every 6 hours; manual |
 | Is the artifact fit to publish? | `publish-testpypi.yml`, `publish-pypi.yml` | Manual dispatch on `develop` / a published GitHub Release |
 | Does the PR carry its issue's labels? | `pr-labels.yml` | PR events (`pull_request_target`) |
@@ -593,7 +594,9 @@ nightly, with the `lock-refresh-failure` label (#763), and
 `framework-release-watch.yml` with the `framework-release-watch-failure` label
 (#1066). `stale-bot-prs.yml` reports through its own `stale-bot-prs-failure`
 label (#1951), and `unrated-standards.yml` through `unrated-standards-failure`
-(#2078). `docs.yml`'s cron still needs the same step.
+(#2078). `docs.yml`'s cron still needs the same step, and so does
+`codeql.yml`'s weekly run (#2089): its findings reach the Security tab, but a
+run that fails to start or finish is not reported anywhere yet.
 
 ### 5. One task runner mirrors CI. **In place** (#765)
 
