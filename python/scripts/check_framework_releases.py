@@ -74,7 +74,7 @@ COOLDOWN_DAYS = 7
 #: compile_constraints.AUTO_MINOR_DAYS by a unit test.
 AUTO_MINOR_DAYS = 14
 _LOCK = re.compile(rf"^adapter-contract-(?P<extra>.+)-py{re.escape(_LOCK_PYTHON)}\.txt$")
-_PIN = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<version>\S+?)\s*(?:#.*)?$")
+_PIN = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<version>\S+?)\s*(?:\\\s*)?(?:#.*)?$")
 # PEP 440's public version grammar, case-insensitive, with its optional separators.
 _VERSION = re.compile(
     r"""^v?(?:(?P<epoch>\d+)!)?(?P<release>\d+(?:\.\d+)*)

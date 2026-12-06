@@ -65,7 +65,7 @@ DERIVED_DIRS = ("docs/", "website/content/", "website/public/")
 #: ``CNAME``, a script) is never something the refresh rewrites.
 DERIVED_SUFFIXES = (".md", ".mdx", ".txt")
 
-_PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+)$")
+_PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+?)(?:\s+\\)?$")
 _RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 _CALENDAR_MAJOR = 1000
 #: A version number as the derived pages print it (``1.2.24``, ``0.9.0``, ``2.0.0rc1``).
@@ -106,8 +106,8 @@ def parse_pins(text: str, path: str) -> dict[str, str]:
     pins: dict[str, str] = {}
     for number, raw in enumerate(text.splitlines(), start=1):
         line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
+        if not line or line.startswith("#") or line.startswith("--hash="):
+            continue  # a hashed lock (#2113) puts each pin's hashes on continuation lines
         match = _PIN.match(line)
         if not match:
             raise UnparseableLock(f"{path}:{number}: not a `name==version` pin: {line!r}")

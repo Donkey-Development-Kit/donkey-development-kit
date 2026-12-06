@@ -423,3 +423,18 @@ def test_the_verdict_text_names_the_lane_s_rule() -> None:
     with_minor = clr.render(_minors("a==1.0.0", "a==1.1.0"), allow_minor=True)
     assert "a patch bump" in patch_only
     assert "a patch or a minor bump" in with_minor
+
+
+HASHED_LOCK = (
+    "# GENERATED FILE\n"
+    "arrow==1.4.0 \\\n"
+    "    --hash=sha256:" + "a" * 64 + " \\\n"
+    "    --hash=sha256:" + "b" * 64 + "\n"
+    "attrs==26.1.0 \\\n"
+    "    --hash=sha256:" + "c" * 64 + "\n"
+)
+
+
+def test_a_hashed_lock_parses_to_the_same_pins_as_a_plain_one() -> None:
+    """Hash continuation lines and the trailing backslash do not hide a pin (#2113)."""
+    assert clr.parse_pins(HASHED_LOCK, "release.txt") == {"arrow": "1.4.0", "attrs": "26.1.0"}

@@ -558,7 +558,9 @@ The lock also covers tools (#763). The `release` dependency group (`build`,
 `twine`, `hatchling`) and the `lock` group (`uv`) compile to
 `constraints/release-py3.11.txt` and `constraints/lock-py3.11.txt`. Every
 `python -m build` step installs from the release file and builds with
-`--no-isolation`, so a published dist is built by the locked `hatchling`.
+`--no-isolation`, so a published dist is built by the locked `hatchling`. The
+release file is the one lock with hashes (#2113, ADR 0007's amendment): it is
+installed with `pip install --require-hashes -r`, not `-c`.
 `lock-refresh.yml` opens the PR that moves the lock after each green nightly
 ([ADR 0011](adr/0011-nightly-lock-refresh-pr.md); Dependabot would raise the
 floors and bump pins one at a time). `mypy` never follows an optional extra
@@ -704,8 +706,13 @@ into a `run:` body. In place:
 - `tests/unit/test_workflow_supply_chain.py` fails on an unpinned `uses:`, a
   checkout that keeps the token, an OIDC or Pages grant outside the publish
   and deploy jobs, or a missing Dependabot, CODEOWNERS or binary-image rule.
-- The publish workflows install `build`, `twine` and `hatchling` from
-  `constraints/release-py3.11.txt` and build with `--no-isolation` (#763).
+- The publish workflows install the release toolchain (`build`, `twine`,
+  `hatchling`, `cyclonedx-bom`) with
+  `pip install --require-hashes -r constraints/release-py3.11.txt` and build
+  with `--no-isolation` (#763, #2113). The lock carries each file's sha256, so
+  pip rejects an artifact that is not in it. The `test` jobs' editable project
+  install (`pip install -e ... -c constraints/test-py3.11.txt`) stays unhashed:
+  `--require-hashes` cannot hash an editable install.
 - `docs.yml` always builds `main`, so a manual run from another branch can't
   publish unreleased docs (#771).
 - The model call in `framework-release-watch.yml`'s `ai-review` job reads its

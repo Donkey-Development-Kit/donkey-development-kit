@@ -137,3 +137,25 @@ reruns `python scripts/compile_constraints.py` after every green nightly on
 ([ADR 0011](0011-nightly-lock-refresh-pr.md)). A maintainer can still refresh
 by hand. The lock now also covers the release toolchain (`build`, `twine`,
 `hatchling`) and `uv`, as tool-only combos.
+
+## Amendment (2026-12-06, #2113)
+
+Rule 3 says a job installs `-c python/constraints/<combo>-py3.NN.txt`. The
+`release` lock is the exception. It is the one lock whose installs run in a job
+that publishes to PyPI, and `-c` pins versions without checking the bytes: a
+re-uploaded file, or a mirror that serves another artifact under the same
+version, would install without a warning. So the `release` combo compiles with
+`uv pip compile --generate-hashes` (`Combo.hashes`), which writes every
+artifact's sha256 under each pin, and `publish-pypi.yml` and
+`publish-testpypi.yml` install it with
+`pip install --require-hashes -r constraints/release-py3.11.txt`. pip then
+refuses any file that is not in the lock, and any package the lock does not
+hold. The lock holds the whole release toolchain, `cyclonedx-bom` included, so
+the build step is the only install of it.
+
+Every other lock stays a plain `-c` file, because the PR-gating jobs install
+the project editable (`pip install -e ".[...]"`), and `--require-hashes` cannot
+hash an editable install. The hashes do not change the refresh. The nightly
+`lock-refresh.yml` recompiles the `release` lock like any other, the auto lane
+never moves it (ADR 0029), and the lock parsers read a pin with or without its
+trailing ` \` and `--hash=` lines.
