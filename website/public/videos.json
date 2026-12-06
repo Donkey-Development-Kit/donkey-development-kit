@@ -1,3 +1,9 @@
 {
-  "videos": {}
+ "videos": {
+  "ddk-quickstart": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 128.7,
+   "mb": 3.0
+  }
+ }
 }

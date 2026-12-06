@@ -8,7 +8,7 @@ minutes, on your laptop. You start against DDK's **local gateway simulator**,
 so you need no Anypoint account and no credentials. Switching to your real
 Omni Gateway later is an environment change, not a code change.
 
-Video (coming soon): DDK Quickstart
+Video: [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4) (2:09)
 
 ## What you can use
 

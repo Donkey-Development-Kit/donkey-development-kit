@@ -7,7 +7,7 @@ sits next to the docs page it relates to.
 
 ## Get started
 
-- DDK Quickstart: Feature, Coming soon. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
+- [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4): Feature, 2:09. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
 
 ## Tutorials
 
