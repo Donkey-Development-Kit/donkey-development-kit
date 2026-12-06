@@ -129,7 +129,10 @@ def test_the_build_makes_a_validated_sbom_before_it_uploads_the_dist(workflow: s
     steps = _jobs(workflow)["build"]["steps"]
     (sbom,) = [i for i, s in enumerate(steps) if "cyclonedx-py environment" in s.get("run", "")]
     run = steps[sbom]["run"]
-    assert "-c constraints/release-py3.11.txt cyclonedx-bom" in run
+    # The tool comes from the hashed release lock the Build step installs (#2113).
+    assert "pip install" not in run.split("-c constraints/test-py3.11.txt")[0]
+    (build,) = [s for s in steps if "python -m build" in s.get("run", "")]
+    assert "pip install --require-hashes -r constraints/release-py3.11.txt" in build["run"]
     assert "-c constraints/test-py3.11.txt" in run
     assert "scripts/finalize_sbom.py" in run
     uploads = {

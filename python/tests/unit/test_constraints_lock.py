@@ -134,9 +134,56 @@ def test_constraints_files_pin_exact_versions_only() -> None:
     for path in paths:
         for line in path.read_text(encoding="utf-8").splitlines():
             stripped = line.strip()
-            if not stripped or stripped.startswith("#"):
-                continue
+            if not stripped or stripped.startswith("#") or stripped.startswith("--hash=sha256:"):
+                continue  # a hashed lock's hashes sit on continuation lines (#2113)
             assert _PIN_RE.match(stripped), f"{path.name}: not an exact pin: {stripped!r}"
+
+
+_HASH_RE = re.compile(r"^--hash=sha256:[0-9a-f]{64}( \\)?$")
+
+
+def _pin_blocks(text: str) -> dict[str, list[str]]:
+    """Each pin line of a lock mapped to the hash lines that follow it."""
+    blocks: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if stripped.startswith("--hash="):
+            assert current is not None, f"hash line before any pin: {stripped!r}"
+            current.append(stripped)
+        else:
+            current = blocks.setdefault(stripped, [])
+    return blocks
+
+
+def test_hashed_combos_carry_a_sha256_for_every_pin_and_others_carry_none() -> None:
+    """The `release` lock is installed with `--require-hashes` (#2113), so each pin needs hashes.
+
+    pip refuses a `--require-hashes` install when any requirement lacks one,
+    and an unhashed lock that picked up hashes would no longer be a plain `-c`
+    file for the jobs that read it that way. The combo flag decides which.
+    """
+    hashed_seen = 0
+    for combo in _COMBOS:
+        for version in combo.python_versions:
+            path = _CONSTRAINTS_DIR / combo.file_name(version)
+            blocks = _pin_blocks(path.read_text(encoding="utf-8"))
+            for pin, hashes in blocks.items():
+                if combo.hashes:
+                    hashed_seen += 1
+                    assert hashes, f"{path.name}: {pin} has no --hash=sha256 line"
+                    assert all(_HASH_RE.match(h) for h in hashes), f"{path.name}: {pin}: {hashes}"
+                    assert pin.endswith(" \\"), f"{path.name}: {pin} must continue onto its hashes"
+                else:
+                    assert not hashes, f"{path.name}: {pin} has hashes, its combo is not hashed"
+    assert hashed_seen, "no combo is hashed; the release lock should be (#2113)"
+
+
+def test_the_release_lock_is_hashed() -> None:
+    (release,) = [c for c in _COMBOS if c.name == "release"]
+    assert release.hashes
 
 
 def test_every_committed_file_belongs_to_a_combo() -> None:
@@ -242,10 +289,34 @@ def test_every_dist_build_uses_the_locked_release_toolchain() -> None:
                     "ignores the locked hatchling; add --no-isolation"
                 )
                 assert any(
-                    "pip install" in c and "-c constraints/release-py3.11.txt" in c
+                    "pip install --require-hashes -r constraints/release-py3.11.txt" in c
                     for c in commands
                 ), (
                     f"{workflow.name}: the step running `{build}` does not install "
-                    "its toolchain with -c constraints/release-py3.11.txt"
+                    "its toolchain with --require-hashes -r constraints/release-py3.11.txt (#2113)"
                 )
     assert seen >= 3, "expected the publish-pypi, publish-testpypi and base-only builds"
+
+
+def test_no_workflow_installs_a_hashed_lock_as_a_constraints_file() -> None:
+    """A hashed lock is read with `--require-hashes -r`, in every workflow that names it (#2113).
+
+    `-c` would pin versions but leave the install free to take any artifact and
+    to add packages the lock does not hold; `-r` under `--require-hashes`
+    rejects both.
+    """
+    hashed = {c.file_name(v) for c in _COMBOS if c.hashes for v in c.python_versions}
+    seen = 0
+    for workflow in sorted(_WORKFLOWS_DIR.glob("*.yml")):
+        for line in workflow.read_text(encoding="utf-8").splitlines():
+            if line.strip().startswith("#"):
+                continue
+            for name in hashed:
+                if f"constraints/{name}" not in line or "pip install" not in line:
+                    continue
+                seen += 1
+                assert f"--require-hashes -r constraints/{name}" in line, (
+                    f"{workflow.name}: `{line.strip()}` must install {name} with "
+                    "--require-hashes -r"
+                )
+    assert seen >= 2, "expected the publish-pypi and publish-testpypi installs"

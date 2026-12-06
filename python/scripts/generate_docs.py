@@ -1178,7 +1178,7 @@ _NIGHTLY = f"{REPO_URL}/actions/workflows/nightly-matrix.yml"
 _NIGHTLY_ISSUES = f"{REPO_URL}/issues?q=is%3Aissue%20is%3Aopen%20label%3Anightly-failure"
 _SECTION_81 = "#81-known-upstream-incompatibilities-floors-not-ceilings"
 _FLOOR = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?>=([^\s,;]+)$")
-_PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+)$")
+_PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+?)(?:\s+\\)?$")
 _PACKAGE_SPAN = re.compile(r"`([A-Za-z][A-Za-z0-9._-]*)")
 
 #: The ledger's §8.1 Status values, by prefix, and whether a row with that status

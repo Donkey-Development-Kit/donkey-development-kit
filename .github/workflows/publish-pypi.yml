@@ -66,10 +66,13 @@ jobs:
           python-version: "3.11"
       - name: Build
         # The release toolchain comes from the lock, and --no-isolation builds
-        # with that hatchling instead of the newest one on PyPI (#763). Refresh
-        # with scripts/compile_constraints.py (combo "release").
+        # with that hatchling instead of the newest one on PyPI (#763). The lock
+        # carries every artifact's sha256, and --require-hashes refuses anything
+        # that is not in it (#2113). It holds the whole toolchain, cyclonedx-bom
+        # included, so the SBOM step below installs nothing. Refresh with
+        # scripts/compile_constraints.py (combo "release").
         run: |
-          pip install -c constraints/release-py3.11.txt build twine hatchling
+          pip install --require-hashes -r constraints/release-py3.11.txt
           python -m build --no-isolation
       - name: twine check (PyPI long description renders cleanly)
         run: twine check dist/*
@@ -112,13 +115,13 @@ jobs:
       - name: SBOM, CycloneDX, of the wheel as it installs from the lock (#2092)
         # The wheel's own dependencies are floors (§8.4), so the SBOM describes the
         # resolution this repo tests: the wheel installed with the same extras and
-        # the same lock as ci.yml's `test` job. The tool comes from the release
-        # lock; finalize_sbom.py stamps the wheel's version on the root component
-        # (pyproject declares it dynamic) and fails unless the result validates
-        # against the CycloneDX schema. Generated before the upload so a bad SBOM
-        # stops the release; a PyPI upload cannot be undone.
+        # the same lock as ci.yml's `test` job. The tool comes from the hashed
+        # release lock, installed in the Build step; finalize_sbom.py stamps the
+        # wheel's version on the root component (pyproject declares it dynamic)
+        # and fails unless the result validates against the CycloneDX schema.
+        # Generated before the upload so a bad SBOM stops the release; a PyPI
+        # upload cannot be undone.
         run: |
-          pip install -c constraints/release-py3.11.txt cyclonedx-bom
           python -m venv "$RUNNER_TEMP/sbom-env"
           "$RUNNER_TEMP/sbom-env/bin/pip" install -c constraints/test-py3.11.txt \
             "donkey-kit[llm,cli,local,otel,a2a] @ file://$(realpath dist/*.whl)"

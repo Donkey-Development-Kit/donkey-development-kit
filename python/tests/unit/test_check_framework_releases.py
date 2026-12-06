@@ -150,6 +150,11 @@ def test_read_pins_canonicalizes_names_and_skips_comments() -> None:
     assert cfr.read_pins(text) == {"google-adk": "2.11.0", "litellm": "1.104.0"}
 
 
+def test_read_pins_reads_a_hashed_lock() -> None:
+    text = "arrow==1.4.0 \\\n    --hash=sha256:" + "a" * 64 + "\nattrs==26.1.0\n"
+    assert cfr.read_pins(text) == {"arrow": "1.4.0", "attrs": "26.1.0"}
+
+
 def test_rewrite_pin_moves_only_that_package() -> None:
     text = _LOCK_HEADER + "anyio==4.0\nlangchain-core==1.6.7\nlangchain-openai==1.6.7\n"
     rewritten = cfr.rewrite_pin(text, "langchain_core", "1.6.9")

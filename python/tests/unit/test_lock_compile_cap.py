@@ -43,3 +43,11 @@ def test_pyproject_carries_no_httpx_ceiling() -> None:
     pyproject = (_PYTHON_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert "httpx<" not in pyproject
     assert "httpx<=" not in pyproject
+
+
+def test_pins_read_a_hashed_lock_and_a_downgrade_in_it_is_seen() -> None:
+    """The hashed `release` lock (#2113) keeps `--check` and the downgrade guard working."""
+    hashed = "arrow==1.4.0 \\\n    --hash=sha256:" + "a" * 64 + "\n"
+    older = "arrow==1.3.0 \\\n    --hash=sha256:" + "b" * 64 + "\n"
+    assert cc._pins(hashed) == {"arrow": "1.4.0"}
+    assert cc.find_downgrades(hashed, older) == [("arrow", "1.4.0", "1.3.0")]
