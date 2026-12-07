@@ -292,8 +292,8 @@ name either, so a broken published Release is fixed forward with a new tag.
 
 To read the SBOM, download `donkey-kit-<tag>.cdx.json` from the Release's assets
 (`gh release download v<VERSION> -p '*.cdx.json'`) and open it in
-[CycloneDX Sunshine](https://cyclonedx.github.io/Sunshine/), a browser viewer
-that reads the file locally. For a quick list, use
+[CycloneDX Sunshine](https://cyclonedx.github.io/Sunshine/), a browser-based
+viewer. For a quick list, use
 `jq -r '.components[] | "\(.name) \(.version)"' donkey-kit-<tag>.cdx.json`.
 
 ## Release gates
