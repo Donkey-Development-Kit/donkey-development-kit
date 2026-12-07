@@ -307,7 +307,7 @@ _COMBOS: tuple[Combo, ...] = (
         (),
         False,
         ("3.11",),
-        "publish-pypi.yml + publish-testpypi.yml build, base-only wheel build",
+        "publish-pypi.yml + publish-testpypi.yml + release-draft.yml build, base-only wheel build",
         groups=("release",),
         project=False,
         hashes=True,
