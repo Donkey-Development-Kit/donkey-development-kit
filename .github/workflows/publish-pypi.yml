@@ -4,7 +4,9 @@
 # registered once on PyPI's web UI (see docs/releasing.md). This file reaches
 # production ONLY — it has no workflow_dispatch trigger. A pre-release GitHub
 # Release publishes NOWHERE (the prerelease == false guard stays). This workflow
-# never creates tags/releases; ddk-release owns that and this reacts.
+# never creates tags/releases; ddk-release owns that and this reacts. The draft
+# Release that carries the SBOM is made by release-draft.yml on the tag push (#2122),
+# because a published Release is immutable and cannot take the asset afterwards.
 name: Publish to PyPI
 
 on:
@@ -166,34 +168,3 @@ jobs:
           # explicitly so a default change can't drop them silently.
           attestations: true
 
-  attach-sbom:
-    name: Attach the SBOM to the GitHub Release
-    # #2092: the Release carries the CycloneDX SBOM of the wheel it published. It runs
-    # after the upload, so it can never hold the upload back, and when the gates held
-    # and the upload succeeded, or was skipped because a pre-release publishes
-    # nowhere, so a pre-release Release still carries the SBOM of what was built.
-    needs: [test, build, publish-pypi]
-    if: >-
-      ${{ !cancelled() && needs.test.result == 'success' && needs.build.result == 'success'
-      && contains(fromJSON('["success", "skipped"]'), needs.publish-pypi.result) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write # upload one release asset; nothing else.
-    # No checkout here, so the workflow-wide `python` working directory does not exist.
-    defaults:
-      run:
-        working-directory: .
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: sbom
-          path: sbom/
-      - name: Upload the SBOM to the Release
-        # Event values go through env, never straight into the script.
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          cp sbom/donkey-kit.cdx.json "sbom/donkey-kit-$TAG.cdx.json"
-          gh release upload "$TAG" "sbom/donkey-kit-$TAG.cdx.json" --clobber --repo "$GITHUB_REPOSITORY"

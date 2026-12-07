@@ -180,7 +180,7 @@ reason = "release: builds the sdist and wheel in publish-pypi.yml, publish-testp
 reviewed = 2026-10-10
 
 [packages.twine]
-reason = "release: `twine check` on the built dists before upload in both publish workflows (#763)."
+reason = "release: `twine check` on the built dists before upload in both publish workflows and before release-draft.yml drafts the Release (#763)."
 reviewed = 2026-10-10
 
 [packages.hatchling]
@@ -188,7 +188,7 @@ reason = "release: the build backend ([build-system]); listed in the release gro
 reviewed = 2026-10-10
 
 [packages.cyclonedx-bom]
-reason = "release: `cyclonedx-py environment` writes the CycloneDX SBOM of the built wheel in both publish workflows, and its cyclonedx-python-lib validates the document against the schema in scripts/finalize_sbom.py (#2092)."
+reason = "release: `cyclonedx-py environment` writes the CycloneDX SBOM of the built wheel in both publish workflows and in release-draft.yml, and its cyclonedx-python-lib validates the document against the schema in scripts/finalize_sbom.py (#2092)."
 reviewed = 2026-12-05
 
 [packages.uv]

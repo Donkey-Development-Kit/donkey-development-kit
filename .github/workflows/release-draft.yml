@@ -1,0 +1,181 @@
+# Draft the GitHub Release for a pushed version tag, with its SBOM attached (#2122).
+#
+# A published GitHub Release is immutable (the repository setting), and GitHub
+# rejects asset uploads to one. So the SBOM is attached here, while the Release
+# is still a draft, and a maintainer publishes the draft afterwards. Publishing
+# it is the event publish-pypi.yml reacts to, so the PyPI upload keeps its own
+# gates and its `pypi` environment approval.
+#
+# This workflow never reaches PyPI: it has no upload job and no id-token
+# permission, and it reacts only to a pushed tag. It never publishes a Release.
+name: Draft the GitHub Release
+
+on:
+  push:
+    tags: ["v*"]
+
+# Least privilege by default; only the draft job opts into contents: write below.
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: python
+
+jobs:
+  test:
+    name: Test suite at the release commit
+    # Same gate as publish-pypi.yml's test job (#767): the suite runs on the exact
+    # commit the Release will carry, before anything is drafted.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: >-
+          python -m pip install --upgrade pip &&
+          pip install -e ".[llm,cli,local,otel,a2a]" --group dev -c constraints/test-py3.11.txt
+      - run: pytest -q
+
+  build:
+    name: Build sdist + wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      prerelease: ${{ steps.kind.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history, with origin/main, for the ancestry check below.
+          fetch-depth: 0
+      - id: kind
+        name: a final tag is v<X.Y.Z>; anything else is a pre-release
+        # A pre-release Release publishes nowhere, so it is drafted as one. A tag
+        # that is not a final version is never routed to PyPI either way.
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: a final Release's commit is on main (#1442)
+        # Checked before anything is built, as in publish-pypi.yml: a final tag
+        # that is not on main must not get a draft that could be published.
+        env:
+          PRERELEASE: ${{ steps.kind.outputs.prerelease }}
+        run: |
+          if [ "$PRERELEASE" = "false" ] && ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tag's commit $GITHUB_SHA is not on main; tag a commit of main."
+            exit 1
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Build
+        # The same locked toolchain and --no-isolation build as publish-pypi.yml (#763, #2113).
+        run: |
+          pip install --require-hashes -r constraints/release-py3.11.txt
+          python -m build --no-isolation
+      - name: twine check (PyPI long description renders cleanly)
+        run: twine check dist/*
+      - name: the tag is v<version> and every dist carries that version (#767)
+        env:
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ steps.kind.outputs.prerelease }}
+        run: |
+          if [ "$PRERELEASE" = "false" ]; then set -- --final; fi
+          python scripts/check_release_version.py --tag "$TAG" "$@" dist/*
+      - name: no tenant identifiers or live platform hosts in the built dists (#821)
+        run: python scripts/scrub_fixtures.py --check dist/*
+      - name: Floors, never ceilings (§8.4) — no upper pins in the built metadata
+        run: |
+          pins="$(unzip -p dist/*.whl '*/METADATA' \
+            | sed -n 's/^Requires-Dist: //p' \
+            | sed 's/;.*//' \
+            | grep -E '(<|~=|==|!=)' || true)"
+          if [ -n "$pins" ]; then
+            echo "::error::Upper version pins found in built metadata (floors-never-ceilings, §8.4):"
+            echo "$pins"
+            exit 1
+          fi
+          echo "Requires-Dist carries only >= floors."
+      - name: the built wheel has no install-time hooks (#233)
+        run: python scripts/check_wheel_install_hooks.py dist/*.whl --project .
+      - name: the built wheel installs and imports in a clean virtualenv (#767)
+        run: python scripts/smoke_test_wheel.py dist/*.whl
+      - name: SBOM, CycloneDX, of the wheel as it installs from the lock (#2092)
+        # The same SBOM as publish-pypi.yml's build job, from the same lock. This
+        # copy is the one the draft Release carries (#2122).
+        run: |
+          python -m venv "$RUNNER_TEMP/sbom-env"
+          "$RUNNER_TEMP/sbom-env/bin/pip" install -c constraints/test-py3.11.txt \
+            "donkey-kit[llm,cli,local,otel,a2a] @ file://$(realpath dist/*.whl)"
+          mkdir sbom
+          cyclonedx-py environment --pyproject pyproject.toml --mc-type library \
+            --sv 1.6 --of JSON --no-validate -o sbom/donkey-kit.cdx.json \
+            "$RUNNER_TEMP/sbom-env/bin/python"
+          python scripts/finalize_sbom.py sbom/donkey-kit.cdx.json --wheel dist/*.whl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: python/sbom/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: python/dist/
+
+  draft-release:
+    name: Draft the GitHub Release with the SBOM attached
+    # Runs only when every gate above passed, so a Release is drafted only for a
+    # tag whose suite, build, version and SBOM checks held.
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the draft Release and upload one asset; nothing else.
+    # No checkout here, so the workflow-wide `python` working directory does not exist.
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: sbom/
+      - name: Create the draft, or reuse it, and attach the SBOM
+        # Event values go through env, never straight into the script.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          # Drafts are listed by the releases API but not found by tag, so look the tag up there.
+          state="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            | jq -rs --arg tag "$TAG" \
+              '[.[][] | select(.tag_name == $tag)] | if length == 0 then "none" elif .[0].draft then "draft" else "published" end')"
+          case "$state" in
+            none)
+              flags=()
+              if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+                --title "$TAG" --generate-notes "${flags[@]}"
+              ;;
+            draft)
+              echo "Reusing the draft Release for $TAG."
+              ;;
+            *)
+              # An immutable Release takes no new assets. Cut a new tag instead.
+              echo "::error::$TAG is already published, and a published Release is immutable; it takes no assets. Cut a new tag."
+              exit 1
+              ;;
+          esac
+          cp sbom/donkey-kit.cdx.json "sbom/donkey-kit-$TAG.cdx.json"
+          gh release upload "$TAG" "sbom/donkey-kit-$TAG.cdx.json" --clobber --repo "$GITHUB_REPOSITORY"
