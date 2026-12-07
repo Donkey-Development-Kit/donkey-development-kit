@@ -3,7 +3,9 @@
 Maintainer-facing reference for how a release becomes an installable package:
 the **version & naming convention** it follows, and the **PyPI publish** wired as
 two workflows, `.github/workflows/publish-pypi.yml` and
-`.github/workflows/publish-testpypi.yml` (#206, #410, #674). The branch model and the
+`.github/workflows/publish-testpypi.yml` (#206, #410, #674), with a third,
+`.github/workflows/release-draft.yml`, that drafts the GitHub Release for a
+pushed tag (#2122). The branch model and the
 **promotion merge** that puts release content on `main` (squash to `develop`,
 no-fast-forward merge to `main`) live in
 [`CONTRIBUTING.md` §1](../CONTRIBUTING.md#1-branch-pr--release-workflow).
@@ -21,6 +23,7 @@ cut a release.
   - [Tags](#tags)
   - [The version string lives in one file](#the-version-string-lives-in-one-file)
 - [How a release reaches PyPI](#how-a-release-reaches-pypi)
+  - [Cutting the Release](#cutting-the-release)
 - [Release gates](#release-gates)
   - [The acceptance run](#the-acceptance-run)
 - [Hotfix releases](#hotfix-releases)
@@ -172,8 +175,10 @@ flowchart TD
 
   start -->|final X.Y.Z| finish["Bump X.Y.Z on develop<br/>milestone at 0 open issues"]
   finish --> promote["Promotion PR develop → main<br/>no-fast-forward merge"]
-  promote --> tag["Annotated vX.Y.Z tag on main's tip<br/>+ GitHub Release"]
-  tag --> pre{Release flagged<br/>pre-release?}
+  promote --> tag["Annotated vX.Y.Z tag on main's tip<br/>pushed to origin"]
+  tag --> draft["release-draft.yml<br/>gates, then a draft Release + SBOM"]
+  draft --> publish["Maintainer curates the notes<br/>and publishes the draft"]
+  publish --> pre{Release flagged<br/>pre-release?}
   pre -->|yes| nowhere["Publishes nowhere<br/>prerelease == false guard"]
   pre -->|no| pbuild["publish-pypi.yml<br/>test + build gates"]
   pbuild --> approve["pypi environment<br/>required-reviewer approval"]
@@ -182,7 +187,7 @@ flowchart TD
   classDef gate fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
   classDef publish fill:#fef3c7,stroke:#d97706,color:#78350f
   classDef dead fill:#f3f4f6,stroke:#9ca3af,color:#374151,stroke-dasharray: 4 3
-  class tbuild,pbuild,approve,accept gate
+  class tbuild,draft,pbuild,approve,accept gate
   class testpypi,pypi publish
   class skipped,nowhere dead
 ```
@@ -206,7 +211,10 @@ flowchart TD
   version's work on `develop`, promote `develop → main` (the no-fast-forward
   merge in
   [`CONTRIBUTING.md` §1](../CONTRIBUTING.md#1-branch-pr--release-workflow)),
-  then tag `main`'s tip and cut a **non-pre-release** GitHub Release.
+  then tag `main`'s tip and push the tag. `release-draft.yml` runs the release
+  gates on it and drafts a **non-pre-release** GitHub Release with the SBOM
+  attached; you curate its notes and publish it (see
+  [Cutting the Release](#cutting-the-release)).
   Publishing it fires the prod path. A pre-release GitHub Release, if one is
   ever cut, publishes **nowhere** — `publish-pypi.yml`'s `publish-pypi` job
   still gates on `prerelease == false`, and `publish-testpypi.yml` has no
@@ -221,6 +229,7 @@ sequenceDiagram
   actor M as Maintainer
   participant D as develop
   participant Main as main
+  participant Dr as release-draft.yml
   participant GH as GitHub Release
   participant W as publish-pypi.yml
   actor R as pypi reviewer
@@ -228,8 +237,11 @@ sequenceDiagram
 
   M->>D: PR bumping __version__ (scripts/bump-version.sh)
   M->>Main: Promotion PR, no-fast-forward merge (records the acceptance run)
-  M->>Main: Annotated tag vX.Y.Z on main's tip
-  M->>GH: Publish non-pre-release Release (notes incl. Breaking changes)
+  M->>Main: Annotated tag vX.Y.Z on main's tip, pushed
+  Main-->>Dr: push: tags v*
+  Dr->>Dr: test + build: the same gates as publish-pypi.yml, and the SBOM
+  Dr->>GH: Draft Release, generated notes, SBOM attached
+  M->>GH: Curate the notes (incl. Breaking changes), publish the draft
   GH-->>W: release: published
   W->>W: test: the suite at the tagged commit
   W->>W: build: sdist + wheel, twine check, tag = v<version>,<br/>scrub check, floors-never-ceilings, clean-install smoke test
@@ -247,11 +259,43 @@ never fire it; `publish-testpypi.yml` has no `release:` trigger, so a
 published Release can never fire it. Neither workflow creates tags or
 releases — they only react to them.
 
+`release-draft.yml` runs the same `test` and `build` jobs on a pushed `v*` tag,
+then drafts the Release. It has **no upload job** and no `id-token`
+permission, so it can reach neither index, and it never publishes the Release:
+publishing is your act, and it is what fires `publish-pypi.yml`.
+
+### Cutting the Release
+
+The repository's releases are **immutable**: once a Release is published, its
+assets are locked and GitHub rejects new uploads (HTTP 422). The SBOM is
+therefore attached while the Release is still a draft (#2122). After the
+promotion merge:
+
+```bash
+git tag -a v<VERSION> -m "v<VERSION>" origin/main
+git push origin v<VERSION>
+# Wait for the "Draft the GitHub Release" run, then review the draft:
+gh release view v<VERSION>
+gh release edit v<VERSION> --notes-file notes.md   # Breaking changes, Performance
+gh release edit v<VERSION> --draft=false           # publish: fires publish-pypi.yml
+```
+
+What the notes must hold is set out under
+[The public API surface semver governs](#the-public-api-surface-semver-governs).
+A tag that is not a final `vX.Y.Z` is drafted as a pre-release, which
+publishes nowhere. If a gate fails, no draft is made: fix the cause and cut the
+next version, because a tag is a claim (see [Tags](#tags)). Re-running the
+workflow for a tag whose draft exists reuses that draft and replaces its SBOM.
+It refuses a tag whose Release is already published, because that Release can
+take no asset. Deleting a published immutable Release does not free its tag
+name either, so a broken published Release is fixed forward with a new tag.
+
 ## Release gates
 
 A PyPI upload cannot be undone (a release can only be yanked), so every check
 that can run before the upload does. The automated ones run in both publish
-workflows; the last two are human.
+workflows, and in `release-draft.yml` before it drafts the Release; the last
+two are human.
 
 | Gate | Where | Fails when |
 | --- | --- | --- |
@@ -260,7 +304,7 @@ workflows; the last two are human.
 | One version, matching tag | `build` job, `scripts/check_release_version.py` | A built dist's metadata carries a version other than `__version__`, or the version isn't a normalised ladder version. On `publish-pypi.yml`, also when the tag isn't exactly `v<version>`, or a non-pre-release Release carries a pre-release version. |
 | `twine check`, no tenant identifiers, floors never ceilings | `build` job | The long description doesn't render, a dist carries a tenant identifier or live platform host, or the built metadata has an upper pin. |
 | Clean-install smoke test | `build` job, `scripts/smoke_test_wheel.py` | The built wheel doesn't install into a fresh virtualenv, or `import donkey_kit` there fails, imports from anywhere but that virtualenv, or reports a `__version__` other than the installed version. |
-| SBOM | `build` job, `scripts/finalize_sbom.py` | The CycloneDX SBOM of the wheel (installed with the `test` job's extras and lock, generated by `cyclonedx-py` from `constraints/release-py3.11.txt`) can't be generated, names a project or version other than the wheel's, lists no dependencies, or doesn't validate against the CycloneDX 1.6 JSON schema. It is uploaded as the `sbom` workflow artifact on both workflows, and `publish-pypi.yml`'s `attach-sbom` job attaches it to the GitHub Release as `donkey-kit-<tag>.cdx.json` once the upload has run (#2092). A TestPyPI run has no Release, so there it is the artifact only. |
+| SBOM | `build` job, `scripts/finalize_sbom.py` | The CycloneDX SBOM of the wheel (installed with the `test` job's extras and lock, generated by `cyclonedx-py` from `constraints/release-py3.11.txt`) can't be generated, names a project or version other than the wheel's, lists no dependencies, or doesn't validate against the CycloneDX 1.6 JSON schema. It is uploaded as the `sbom` workflow artifact on every workflow (#2092). `release-draft.yml`'s `draft-release` job attaches its copy to the draft GitHub Release as `donkey-kit-<tag>.cdx.json`, because a published Release is immutable and takes no assets (#2122); `publish-pypi.yml` builds and validates its own copy as a gate but never touches the Release. A TestPyPI run has no Release, so there it is the artifact only. |
 | Attestations | publish job | Not a check: the upload carries [PEP 740](https://peps.python.org/pep-0740/) attestations signed with the workflow's OIDC identity (`attestations: true`). |
 | Required reviewer | `pypi` environment | A maintainer doesn't approve the production deployment. This is a repository setting (see [One-time human setup](#one-time-human-setup-register-the-trusted-publisher)); the workflow can't enforce it. |
 | Acceptance run | `publish-testpypi.yml`'s `acceptance` job for the offline groups; by hand for the live groups, before the promotion PR | The `acceptance (published)` status on the published commit isn't green, or the live run fails. See below. |
@@ -339,8 +383,9 @@ version is the milestone's, so the milestones move to make room:
   [milestone table](#versioning--naming) to match in the same change.
 - The hotfix PR bumps `__version__` to `X.Y.(Z+1)`, so `main` already reads
   the version its tag will carry.
-- After the rebase-merge, tag `main`'s tip `vX.Y.(Z+1)` and cut a GitHub
-  Release as usual. A hotfix on a final release is itself final, so it is a
+- After the rebase-merge, tag `main`'s tip `vX.Y.(Z+1)`, push the tag and
+  publish the drafted Release as usual (see
+  [Cutting the Release](#cutting-the-release)). A hotfix on a final release is itself final, so it is a
   non-pre-release Release and `publish-pypi.yml` publishes it to PyPI. A
   hotfix on a pre-release (`main` at `X.Y.Za1`, say) keeps climbing the
   ladder (`X.Y.Za2`) instead, takes no milestone version and shifts nothing.
@@ -371,7 +416,7 @@ flowchart TD
   milestones --> pkgPr["PR → main"]
   pkgPr --> pkgCi["ci.yml + secret-scan.yml"]
   pkgCi -->|ci-ok green| pkgMerge["Rebase-merge into main"]
-  pkgMerge --> tag["Tag main's tip vX.Y.Z+1<br/>non-pre-release GitHub Release"]
+  pkgMerge --> tag["Tag main's tip vX.Y.Z+1<br/>publish the drafted Release"]
   tag --> publish["publish-pypi.yml<br/>pypi environment approval"]
   publish --> pypi[("PyPI")]
 
@@ -453,7 +498,8 @@ Paste the table under `## Performance`. A release is never held for the numbers
 alone: the job already failed the build if any figure passed its fixed budget, so
 the table reports a pass. The budgets are in `python/tests/benchmark/`.
 
-`gh release create --generate-notes` groups the raw PR list by label, using
+The draft's generated notes (`release-draft.yml` runs `gh release create
+--generate-notes`) group the raw PR list by label, using
 `.github/release.yml` (Breaking changes, Features, Fixes, Docs, Maintenance,
 Other). GitHub groups by **PR** labels, and in this repo the labels live on
 issues, so `.github/workflows/pr-labels.yml` copies the type labels

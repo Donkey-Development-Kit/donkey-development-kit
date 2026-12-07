@@ -1,6 +1,6 @@
 # GENERATED FILE — do not edit by hand.
 # Refresh with: python scripts/compile_constraints.py  (combo='release', python 3.11)
-# Covers workflow job(s): publish-pypi.yml + publish-testpypi.yml build, base-only wheel build
+# Covers workflow job(s): publish-pypi.yml + publish-testpypi.yml + release-draft.yml build, base-only wheel build
 # Hashed (#2113): install with `pip install --require-hashes -r`, not `-c`.
 # See scripts/compile_constraints.py and docs/adr/0007-dependency-policy.md rule 3.
 #

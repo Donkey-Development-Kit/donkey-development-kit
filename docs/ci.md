@@ -64,6 +64,7 @@ should be split.
 | Does the SDK's Python or the website's JS/TS carry a code-scanning finding? | `codeql.yml` (CodeQL, `python` and `javascript-typescript`; alerts in the Security tab; advisory, not in `ci-ok` until a clean baseline, #2089) | Every PR; pushes to `main` and `develop`; Mondays 05:17 UTC |
 | Is the published site current? | `docs.yml` (build and deploy to GitHub Pages) | Pushes to `main` under `website/**`; every 6 hours; manual |
 | Is the artifact fit to publish? | `publish-testpypi.yml`, `publish-pypi.yml` | Manual dispatch on `develop` / a published GitHub Release |
+| Does a version tag get a draft GitHub Release with its SBOM attached, before anyone publishes it? | `release-draft.yml` (the release gates, then a draft Release carrying the CycloneDX SBOM; never uploads to an index and never publishes, #2122) | A pushed `v*` tag |
 | Does the PR carry its issue's labels? | `pr-labels.yml` | PR events (`pull_request_target`) |
 | Did the PR answer "ADR needed?" where it must? | `adr-reminder.yml` (advisory: a warning, never a failure, not in `ci-ok`) | PRs that change `ARCHITECTURE.md`, the dependency-policy files or `python/pyproject.toml` |
 
@@ -443,15 +444,16 @@ flowchart TD
   promo --> mainPush["Push to main"]
   mainPush --> mainCi["ci.yml + secret-scan.yml"]
   mainPush -->|website/** or docs.yml changed| docs["docs.yml<br/>build + deploy Pages"]
-  mainPush --> tag["Tag main + GitHub Release<br/>see releasing.md"]
-  tag -->|final, non-prerelease| pypi["publish-pypi.yml"]
+  mainPush --> tag["Tag main, push the tag<br/>see releasing.md"]
+  tag --> draft["release-draft.yml<br/>gates, then a draft Release + SBOM"]
+  draft -->|maintainer publishes it: final, non-prerelease| pypi["publish-pypi.yml"]
   developPush -.->|manual workflow_dispatch| testpypi["publish-testpypi.yml<br/>.devN dry-run"]
 
   classDef gate fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
   classDef hygiene fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
   classDef deploy fill:#dcfce7,stroke:#16a34a,color:#14532d
   classDef publish fill:#fef3c7,stroke:#d97706,color:#78350f
-  class prci,developCi,mainCi gate
+  class prci,developCi,mainCi,draft gate
   class labels hygiene
   class docs deploy
   class pypi,testpypi publish
@@ -666,7 +668,9 @@ Every workflow declares `permissions:` at the top, and elevated permissions go
 only on the job that needs them. The publish workflows grant `id-token: write`
 to the publish job alone, and `docs.yml` grants `pages: write` and
 `id-token: write` to its deploy job alone; its build job, which runs
-third-party npm code, has `contents: read` only (#757). Values from `${{ }}`
+third-party npm code, has `contents: read` only (#757). `release-draft.yml`
+grants `contents: write` to its `draft-release` job alone, which runs no
+checkout and only drafts the Release and uploads the SBOM (#2122). Values from `${{ }}`
 are bound to `env:` and used as quoted shell variables, never interpolated
 into a `run:` body. In place:
 
@@ -706,7 +710,7 @@ into a `run:` body. In place:
 - `tests/unit/test_workflow_supply_chain.py` fails on an unpinned `uses:`, a
   checkout that keeps the token, an OIDC or Pages grant outside the publish
   and deploy jobs, or a missing Dependabot, CODEOWNERS or binary-image rule.
-- The publish workflows install the release toolchain (`build`, `twine`,
+- The publish workflows and `release-draft.yml` install the release toolchain (`build`, `twine`,
   `hatchling`, `cyclonedx-bom`) with
   `pip install --require-hashes -r constraints/release-py3.11.txt` and build
   with `--no-isolation` (#763, #2113). The lock carries each file's sha256, so
@@ -746,7 +750,11 @@ declared version (and, on `publish-pypi.yml`, that a final Release's tagged
 commit is on `main`, checked before the build (#1442), that the tag equals
 `v<version>` and a final Release carries a final `X.Y.Z`), then installs the
 built wheel into a clean virtualenv and imports it. The build also writes a
-validated CycloneDX SBOM of that wheel (#2092). The upload generates PEP
+validated CycloneDX SBOM of that wheel (#2092). A published GitHub Release is
+immutable and takes no new assets, so the SBOM is attached while the Release is
+still a draft: `release-draft.yml` runs the same gates on a pushed tag and drafts
+the Release with the SBOM on it, and the maintainer's publish of that draft is
+what fires `publish-pypi.yml` (#2122). The upload generates PEP
 740 attestations. The acceptance run against the TestPyPI build is a listed
 gate in [`releasing.md`](releasing.md#release-gates): after the TestPyPI
 upload, `publish-testpypi.yml`'s `acceptance` job runs its offline groups
