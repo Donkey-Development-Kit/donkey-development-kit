@@ -1,6 +1,11 @@
 import React from 'react'
 import Link from 'next/link'
 import NextImage from 'next/image'
+import videos from '../data/videos.json'
+import manifest from '../public/videos.json'
+import { mediaOf } from '../lib/videos.mjs'
+import { pageStatus } from '../lib/video-status.mjs'
+import { VideoGalleryList } from './video-gallery-list'
 
 /* Presentation components for the docs pages.
  *
@@ -219,4 +224,61 @@ export function TeamMember({
       </span>
     </a>
   )
+}
+
+/* ----------------------------------------------------------------- videos */
+
+// The video map (data/videos.json, lib/videos.mjs). A `<Watch id="…"/>` embed
+// on a docs page plays the video, or says it is coming when the map has no url
+// yet. An unknown id throws at build time, so a typo cannot ship.
+type VideoEntry = {
+  title: string
+  module: string
+  tag: 'Intro' | 'Feature' | 'Tutorial'
+  page: string
+  issue: number
+}
+const VIDEOS = videos as Record<string, VideoEntry>
+// What publishing decided (url, poster, duration): public/videos.json, written
+// by the video-making skill's gallery/publish.sh. No entry means "coming".
+const PUBLISHED = (manifest as { videos: Record<string, { base: string; dur: number }> }).videos
+
+export function Watch({ id }: { id: string }) {
+  const video = VIDEOS[id]
+  if (!video) {
+    throw new Error(`<Watch id="${id}"/>: no entry in website/data/videos.json`)
+  }
+  const media = mediaOf(id, PUBLISHED)
+  if (!media) {
+    return (
+      <p className="af-video-coming">
+        <Badge tone="roadmap">Video coming soon</Badge> {video.title}
+      </p>
+    )
+  }
+  return (
+    <figure className="af-video">
+      <video controls preload="none" poster={media.poster} src={media.url} aria-label={video.title} />
+      <figcaption>{video.title}</figcaption>
+    </figure>
+  )
+}
+
+// The gallery: search, tag filters, one card per video grouped by module. The
+// server reads each video's page status and publish data here; the list itself
+// is a client component (components/video-gallery-list.tsx) that filters them.
+export function VideoGallery() {
+  const entries = Object.entries(VIDEOS).map(([id, v]) => {
+    const media = mediaOf(id, PUBLISHED)
+    return {
+      id,
+      title: v.title,
+      module: v.module,
+      tag: v.tag,
+      page: v.page,
+      duration: media ? media.duration : null,
+      status: pageStatus(v.page),
+    }
+  })
+  return <VideoGalleryList entries={entries} />
 }

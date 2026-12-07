@@ -298,7 +298,7 @@ class _Simulator:
         # Unknown route: an honest, honesty-stamped 404.
         return self._response(load("models-notfound"))
 
-    async def _model_call(
+    async def _model_call(  # noqa: C901
         self,
         request: Any,
         route: _Route,

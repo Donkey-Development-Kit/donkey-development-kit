@@ -127,22 +127,27 @@ def _matches(left: Any, right: Any) -> bool:  # noqa: ANN401
             "!dd", right.real, right.imag
         )
     if type(left) in (dict, set, frozenset):
-        if len(left) != len(right):
-            return False
-        remaining = list(right.items() if type(right) is dict else right)
-        for item in left.items() if type(left) is dict else left:
-            for index, other in enumerate(remaining):
-                if _matches(item, other):
-                    remaining.pop(index)
-                    break
-            else:
-                return False
-        return True
+        return _matches_unordered(left, right)
     if type(left) in (list, tuple):
         return len(left) == len(right) and all(
             _matches(a, b) for a, b in zip(left, right, strict=True)
         )
     return bool(left == right)
+
+
+def _matches_unordered(left: Any, right: Any) -> bool:  # noqa: ANN401
+    """Match two same-typed dicts or sets entry by entry, in any order."""
+    if len(left) != len(right):
+        return False
+    remaining = list(right.items() if type(right) is dict else right)
+    for item in left.items() if type(left) is dict else left:
+        for index, other in enumerate(remaining):
+            if _matches(item, other):
+                remaining.pop(index)
+                break
+        else:
+            return False
+    return True
 
 
 def _bound_snapshots(

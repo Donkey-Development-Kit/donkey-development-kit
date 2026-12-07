@@ -162,8 +162,10 @@ def ensure_local_overlay_ignored(project_file: Path) -> str | None:
     """
     directory = project_file.parent
     try:
-        checked = subprocess.run(
-            ["git", "-C", str(directory), "check-ignore", "-q", "--", LOCAL_TOML_NAME],
+        # git is found on PATH on purpose (a user's own install), and the argv is a list
+        # with no shell; the only variable part is the project file's directory.
+        checked = subprocess.run(  # noqa: S603
+            ["git", "-C", str(directory), "check-ignore", "-q", "--", LOCAL_TOML_NAME],  # noqa: S607
             capture_output=True,
             timeout=10,
             check=False,

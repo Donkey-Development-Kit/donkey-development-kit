@@ -57,8 +57,11 @@ should be split.
 | Which new framework release breaks which adapter? | `framework-release-watch.yml` (one `framework-release` issue per release ahead of the lock) | Daily 05:30 UTC; manual, optionally for one package or a replay of one past release; a dry run on PRs that change it |
 | Did the live gateway's contract drift? | `live-contract-check.yml` (the `openai-model-routing` proxy only) | Mondays 07:00 UTC |
 | Did a dependency-bot PR stay open too long? | `stale-bot-prs.yml` (one `stale-bot-pr` tracking issue, listing each stuck PR and its likely cause, #1951) | Mondays 08:00 UTC; manual |
+| Is a team issue still waiting for its standards rating? | `unrated-standards.yml` (lists each open `standards/needs-rating` issue older than two days in the job summary, read-only, #2078) | Daily 09:00 UTC; manual |
 | Did a `CI` job fail only because no runner came for it? | `rerun-unstarted-jobs.yml` (reruns that run, at most three times, #1966) | After every failed `CI` run |
+| How does the public repo score on OpenSSF Scorecard (branch protection, token permissions, pinning, dependency updates)? | `scorecard.yml` (SARIF to the Security tab, category `scorecard`; a signal, not in `ci-ok`; failure opens a `scorecard-failure` issue, #2093) | Tuesdays 04:43 UTC; pushes to `develop`; manual |
 | Did a secret get committed? | `secret-scan.yml` (gitleaks over the full history) | Every PR; pushes to `main` and `develop` |
+| Does the SDK's Python or the website's JS/TS carry a code-scanning finding? | `codeql.yml` (CodeQL, `python` and `javascript-typescript`; alerts in the Security tab; advisory, not in `ci-ok` until a clean baseline, #2089) | Every PR; pushes to `main` and `develop`; Mondays 05:17 UTC |
 | Is the published site current? | `docs.yml` (build and deploy to GitHub Pages) | Pushes to `main` under `website/**`; every 6 hours; manual |
 | Is the artifact fit to publish? | `publish-testpypi.yml`, `publish-pypi.yml` | Manual dispatch on `develop` / a published GitHub Release |
 | Does the PR carry its issue's labels? | `pr-labels.yml` | PR events (`pull_request_target`) |
@@ -125,7 +128,7 @@ advisory published between PRs still reaches a human (#757). A live proxy
 round-trip is available only through
 `workflow_dispatch` with `live: true`. A red nightly is an upstream signal: fix
 it by adapting the code or by moving the lock, never by adding a ceiling
-(`§8.4`). Any failed run, scheduled or manual, opens one issue labelled
+(`§8.4`; the one compile-only exception is ADR 0039). Any failed run, scheduled or manual, opens one issue labelled
 `nightly-failure`, or comments on it if it is already open (#755). Close that
 issue once the nightly is green again.
 
@@ -147,7 +150,7 @@ body of the one already open. It does this in two lanes, one matrix leg each
 `bot/lock-refresh-auto` (the auto lane). Merge the manual PR once its CI is
 green. The auto PR merges itself when auto-merge is armed (below). A red bump PR is an upstream
 change the lock can't take yet: fix the code, or leave the PR open until the
-next refresh replaces it. Never add a ceiling (`§8.4`). The branch belongs to
+next refresh replaces it. Never add a ceiling (`§8.4`), except the compile-only cap ADR 0039 allows. The branch belongs to
 the workflow, so don't push to it by hand. A failed run opens or updates one
 issue labelled `lock-refresh-failure`.
 
@@ -555,7 +558,9 @@ The lock also covers tools (#763). The `release` dependency group (`build`,
 `twine`, `hatchling`) and the `lock` group (`uv`) compile to
 `constraints/release-py3.11.txt` and `constraints/lock-py3.11.txt`. Every
 `python -m build` step installs from the release file and builds with
-`--no-isolation`, so a published dist is built by the locked `hatchling`.
+`--no-isolation`, so a published dist is built by the locked `hatchling`. The
+release file is the one lock with hashes (#2113, ADR 0007's amendment): it is
+installed with `pip install --require-hashes -r`, not `-c`.
 `lock-refresh.yml` opens the PR that moves the lock after each green nightly
 ([ADR 0011](adr/0011-nightly-lock-refresh-pr.md); Dependabot would raise the
 floors and bump pins one at a time). `mypy` never follows an optional extra
@@ -591,7 +596,11 @@ updates one labelled tracking issue (never one issue per run), using
 nightly, with the `lock-refresh-failure` label (#763), and
 `framework-release-watch.yml` with the `framework-release-watch-failure` label
 (#1066). `stale-bot-prs.yml` reports through its own `stale-bot-prs-failure`
-label (#1951). `docs.yml`'s cron still needs the same step.
+label (#1951), and `unrated-standards.yml` through `unrated-standards-failure`
+(#2078), and `scorecard.yml` through `scorecard-failure` (#2093). `docs.yml`'s cron
+still needs the same step, and so does `codeql.yml`'s weekly run (#2089): its findings
+reach the Security tab, but a run that fails to start or finish is not reported
+anywhere yet.
 
 ### 5. One task runner mirrors CI. **In place** (#765)
 
@@ -677,6 +686,13 @@ into a `run:` body. In place:
 - `ci.yml`'s `renovate-config` job runs Renovate's own validator on
   `.github/renovate.json5` (#1903). It runs when the config, its validator, the
   noxfile or `ci.yml` changes, and `ci-ok` requires it.
+- `.github/workflows/dependabot-security-merge.yml` arms squash auto-merge into
+  `develop` on a Dependabot security PR that `python/scripts/classify_dependabot_pr.py`
+  approves: a website npm lock bump that is a patch or stable minor, with no other
+  file changed (#2083, [ADR 0040](adr/0040-bot-merges-npm-security-lock-bumps.md)).
+  It runs under `pull_request_target`, so it checks out `develop` only, never the
+  PR head, and it reads the PR's lock files as text. Its zizmor waiver matches
+  `pr-labels.yml`. `tests/unit/test_dependabot_security_merge_workflow.py` pins its shape.
 - `.github/CODEOWNERS` covers `.github/`, `python/pyproject.toml`,
   `python/scripts/`, `python/src/donkey_kit/core/` and `python/tests/fixtures/`.
   GitHub requests the owners' review, but nothing requires it: the `develop`
@@ -690,8 +706,13 @@ into a `run:` body. In place:
 - `tests/unit/test_workflow_supply_chain.py` fails on an unpinned `uses:`, a
   checkout that keeps the token, an OIDC or Pages grant outside the publish
   and deploy jobs, or a missing Dependabot, CODEOWNERS or binary-image rule.
-- The publish workflows install `build`, `twine` and `hatchling` from
-  `constraints/release-py3.11.txt` and build with `--no-isolation` (#763).
+- The publish workflows install the release toolchain (`build`, `twine`,
+  `hatchling`, `cyclonedx-bom`) with
+  `pip install --require-hashes -r constraints/release-py3.11.txt` and build
+  with `--no-isolation` (#763, #2113). The lock carries each file's sha256, so
+  pip rejects an artifact that is not in it. The `test` jobs' editable project
+  install (`pip install -e ... -c constraints/test-py3.11.txt`) stays unhashed:
+  `--require-hashes` cannot hash an editable install.
 - `docs.yml` always builds `main`, so a manual run from another branch can't
   publish unreleased docs (#771).
 - The model call in `framework-release-watch.yml`'s `ai-review` job reads its
@@ -724,7 +745,8 @@ at that commit, and its `build` job checks that every built dist carries the
 declared version (and, on `publish-pypi.yml`, that a final Release's tagged
 commit is on `main`, checked before the build (#1442), that the tag equals
 `v<version>` and a final Release carries a final `X.Y.Z`), then installs the
-built wheel into a clean virtualenv and imports it. The upload generates PEP
+built wheel into a clean virtualenv and imports it. The build also writes a
+validated CycloneDX SBOM of that wheel (#2092). The upload generates PEP
 740 attestations. The acceptance run against the TestPyPI build is a listed
 gate in [`releasing.md`](releasing.md#release-gates): after the TestPyPI
 upload, `publish-testpypi.yml`'s `acceptance` job runs its offline groups

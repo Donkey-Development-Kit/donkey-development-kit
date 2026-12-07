@@ -88,7 +88,7 @@ class ExchangeRegistry:
         self._http = http_client
         self._index_cache: TTLCache[object] = TTLCache(ttl_s=cfg.registry_cache_ttl_s)
 
-    async def search(
+    async def search(  # noqa: C901
         self,
         *,
         query: str | None = None,

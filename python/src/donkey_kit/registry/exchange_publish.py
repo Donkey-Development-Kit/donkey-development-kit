@@ -240,7 +240,7 @@ async def publish_plan(
     return tuple(outcomes)
 
 
-async def _publish_one(
+async def _publish_one(  # noqa: C901
     asset: PlannedAsset,
     result: ScanResult,
     exchange: _Exchange,
@@ -869,7 +869,11 @@ def _endpoints(data: dict[str, Any]) -> tuple[str, ...]:
 
 def _gav(asset: PlannedAsset) -> tuple[str, str, str]:
     # A plan without issues has both; plan_publication reports either missing.
-    assert asset.group_id is not None and asset.version is not None
+    if asset.group_id is None or asset.version is None:
+        raise RegistryError(
+            f"{asset.asset_id} has no group id or version to publish.",
+            remediation="Declare group_id and version on the asset, then re-run.",
+        )
     return asset.group_id, asset.asset_id, asset.version
 
 

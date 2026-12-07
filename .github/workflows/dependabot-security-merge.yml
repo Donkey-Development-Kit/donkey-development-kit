@@ -1,0 +1,88 @@
+name: Dependabot security merge
+
+# Arms squash auto-merge on a Dependabot security PR that is a safe lock bump
+# into develop (#2083, ADR 0040). The merge still waits for ci-ok. This job
+# never merges, and it disarms a PR that no longer qualifies (a new commit can
+# change the verdict). Anything the classifier refuses stays for a maintainer.
+#
+# pull_request_target so the PR gets a write token. Safe because the job checks
+# out the base branch only, so the classifier and its imports come from develop.
+# The PR head is never checked out: its lock file is read as text through the
+# API and parsed as JSON. That is also why zizmor's dangerous-triggers audit is
+# waived on the trigger below, the same as pr-labels.yml (#757).
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    branches: [develop]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-security-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  classify:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: check out develop (the base, never the PR head)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: fetch the PR, its files and its lock files as data
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/dependabot-security"
+          mkdir -p "$work"
+          gh api "repos/$REPO/pulls/$PR" > "$work/pull.json"
+          gh api "repos/$REPO/pulls/$PR/files" --paginate \
+            --jq '.[] | "\(.status)\t\(.filename)"' > "$work/files.tsv"
+          # The lock at the merge base, so a develop that moved on since
+          # Dependabot branched does not show up as part of the bump.
+          merge_base=$(gh api "repos/$REPO/compare/$BASE_SHA...$HEAD_SHA" \
+            --jq .merge_base_commit.sha)
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$REPO/contents/website/package-lock.json?ref=$merge_base" \
+            > "$work/base-lock.json"
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$REPO/contents/website/package-lock.json?ref=$HEAD_SHA" \
+            > "$work/head-lock.json"
+      - name: classify, then arm or disarm auto-merge
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/dependabot-security"
+          # Exit 0 eligible, 1 not eligible (a normal outcome), 2 unreadable input.
+          set +e
+          verdict=$(python3 scripts/classify_dependabot_pr.py \
+            --pull "$work/pull.json" --files "$work/files.tsv" \
+            --base-lock "$work/base-lock.json" --head-lock "$work/head-lock.json")
+          status=$?
+          set -e
+          printf '%s\n' "$verdict"
+          printf '%s\n' "$verdict" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -gt 1 ]; then
+            echo "::error::classify_dependabot_pr.py could not read its inputs (exit $status)"
+            exit "$status"
+          fi
+          if [ "$status" -eq 0 ]; then
+            # Pinned to the head that was classified, so a later push cannot
+            # inherit this approval.
+            gh pr merge "$PR" --repo "$REPO" --auto --squash --match-head-commit "$HEAD_SHA"
+            echo "::notice::Auto-merge armed on #${PR} for ${HEAD_SHA}: a safe patch or stable minor lock bump (ADR 0040)."
+          else
+            # Nothing armed is a normal state, so a failed disarm is not an error.
+            gh pr merge "$PR" --repo "$REPO" --disable-auto 2>/dev/null || true
+            echo "::notice::#${PR} does not auto-merge; a maintainer merges it."
+          fi

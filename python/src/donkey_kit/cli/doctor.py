@@ -303,7 +303,7 @@ def _route_not_served(err: DonkeyError | None) -> httpx.Response | None:
     return response if response is not None and _proxy_headers_present(response) else None
 
 
-def _probe_checks(result: ProbeResult) -> list[DoctorCheck]:
+def _probe_checks(result: ProbeResult) -> list[DoctorCheck]:  # noqa: C901
     """Turn one probe outcome into the gateway / credentials / model lines. A
     downstream diagnosis that can't be reached (credentials when the gateway is
     unreachable) is reported ``[--]`` not-checked rather than guessed."""

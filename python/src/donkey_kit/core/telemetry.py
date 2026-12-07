@@ -420,7 +420,7 @@ def configure_otlp_export(config: DonkeyConfig) -> None:
 # --- GenAI chat span (#192, BG §1.6) ----------------------------------------
 
 
-def build_genai_attributes(
+def build_genai_attributes(  # noqa: C901
     *,
     system: str | None = None,
     request_model: str | None = None,

@@ -187,6 +187,10 @@ reviewed = 2026-10-10
 reason = "release: the build backend ([build-system]); listed in the release group so the publish builds use the locked version (#763)."
 reviewed = 2026-10-10
 
+[packages.cyclonedx-bom]
+reason = "release: `cyclonedx-py environment` writes the CycloneDX SBOM of the built wheel in both publish workflows, and its cyclonedx-python-lib validates the document against the schema in scripts/finalize_sbom.py (#2092)."
+reviewed = 2026-12-05
+
 [packages.uv]
 reason = "lock: `uv pip compile` behind scripts/compile_constraints.py, which lock-refresh.yml runs nightly to refresh constraints/ (#763)."
 reviewed = 2026-10-10

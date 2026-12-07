@@ -326,8 +326,10 @@ def _render_team(result: Result) -> str:
         f"{MARKER}\n## DDK standards check\n\n"
         "Automated and keyword-based: it finds candidates, a person decides. Rate each category "
         "with ✅ (conforms), ⚠️ (differs: needs a maintainer's go in this issue before any edit), "
-        "❌ (breaks a standard: propose a conforming alternative) or n/a, with one line of why. "
-        "Once any cell is rated, this comment stops updating itself.\n\n"
+        "❌ (breaks a standard: propose a conforming alternative) or n/a, with one line of why, "
+        "in a new comment that starts with `<!-- ddk-standards-rating -->`. This table is "
+        "written by a bot and keeps refreshing when the issue is edited, so its rating "
+        "cells stay empty.\n\n"
         "| Category | Detected automatically | Rating | Reference |\n|---|---|---|---|\n"
         f"{table}\n"
     )

@@ -133,6 +133,9 @@ class Combo:
     # then covers just the groups, not donkey-kit's own dependencies, because
     # the job installs only those tools (`pip install -c <file> build twine`).
     project: bool = True
+    # True when a job installs the file with `pip install --require-hashes -r`
+    # (#2113): the compile then records every artifact's sha256 under each pin.
+    hashes: bool = False
 
     def file_name(self, python_version: str) -> str:
         return f"{self.name}-py{python_version}.txt"
@@ -203,12 +206,16 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.11",),
         "strands-demo",
     ),
+    # Compile-only cap (#2080, ADR 0039): agent-framework-declarative>=1.4.1
+    # (latest 1.5.1) requires httpx<0.29 (#1858), so an uncapped resolve takes
+    # httpx 0.29.0 and backtracks agent-framework to 1.19.0. Remove when #1858 closes.
     Combo(
         "agent-framework-middleware",
         ("llm", "agent_framework"),
         True,
         ("3.12",),
         "agent-framework-middleware",
+        requirements=("httpx<0.29",),
     ),
     Combo(
         "llamaindex-transport",
@@ -259,6 +266,8 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.12",),
         "adapter-contract(agent_framework)",
         groups=("contract-agent_framework",),
+        # Compile-only cap, same as agent-framework-middleware above (#2080).
+        requirements=("httpx<0.29",),
     ),
     Combo(
         "adapter-contract-openai-agents",
@@ -301,6 +310,7 @@ _COMBOS: tuple[Combo, ...] = (
         "publish-pypi.yml + publish-testpypi.yml build, base-only wheel build",
         groups=("release",),
         project=False,
+        hashes=True,
     ),
     Combo(
         "lock",
@@ -321,6 +331,9 @@ def _rfc3339(moment: datetime) -> str:
 def cooldown_cutoff(now: datetime, days: int = COOLDOWN_DAYS) -> datetime:
     """The newest upload time a refresh run at ``now`` may take."""
     return (now - timedelta(days=days)).replace(microsecond=0)
+
+
+_HASHED_NOTE = "# Hashed (#2113): install with `pip install --require-hashes -r`, not `-c`.\n"
 
 
 def _compile_one(
@@ -359,6 +372,8 @@ def _compile_one(
         extra_in = out_file.with_suffix(".in")
         extra_in.write_text("\n".join(combo.requirements) + "\n", encoding="utf-8")
         cmd.insert(4 if combo.project else 3, str(extra_in))
+    if combo.hashes:
+        cmd.append("--generate-hashes")
     for group in combo.groups:
         # Without a SRC_FILE, uv reads the group from ./pyproject.toml (cwd below).
         cmd.extend(["--group", group])
@@ -381,6 +396,7 @@ def _compile_one(
         # Tool-only locks serve jobs outside ci.yml too (publish-*.yml, lock-refresh.yml).
         f"# Covers {'ci.yml' if combo.project else 'workflow'} job(s): "
         f"{combo.covers}\n"
+        f"{_HASHED_NOTE if combo.hashes else ''}"
         "# See scripts/compile_constraints.py and docs/adr/0007-dependency-policy.md rule 3.\n"
         "#\n"
     )
@@ -388,7 +404,7 @@ def _compile_one(
 
 
 # `name==version` lines of a lock; comments and blanks are skipped.
-_LOCK_PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+)\s*$")
+_LOCK_PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+?)(?:\s+\\)?\s*$")
 # The PEP 440 shapes the locks hold. The refresh job installs only `uv`
 # (combo "lock"), so `packaging` is not importable there; this stays stdlib.
 _VERSION = re.compile(
@@ -710,7 +726,7 @@ def main(argv: list[str], *, now: datetime | None = None, fetch: Fetch | None = 
             pins = sum(
                 1
                 for line in content.splitlines()
-                if line.strip() and not line.strip().startswith("#")
+                if line.strip() and not line.strip().startswith(("#", "--hash="))
             )
             print(f"wrote {target.relative_to(_PYTHON_ROOT)} ({pins} pins)")
 

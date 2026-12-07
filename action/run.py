@@ -77,7 +77,9 @@ def main() -> int:
         *(["--dry-run"] if dry_run else []),
         *([] if if_changed else ["--always"]),
     ]
-    done = subprocess.run(command, env=child_env(env), capture_output=True, text=True)
+    # S603: an argv list, no shell. INPUT_PATH is one path argument; the binary is the
+    # one this action installed.
+    done = subprocess.run(command, env=child_env(env), capture_output=True, text=True)  # noqa: S603
     # stdout, not stderr: the runner reads the two pipes separately, and the
     # resume line must reach it before the annotations printed below.
     print(echo(done.stderr, secrets.token_hex(16)), end="", flush=True)
