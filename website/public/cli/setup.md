@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [Init and doctor](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-init-doctor.mp4) (2:07)
+
 ## `donkey init`
 
 Resolves your current configuration (env vars → config files → defaults; see
