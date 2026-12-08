@@ -1587,6 +1587,37 @@ evidence, verification statuses, and CrewAI's `connection_kwargs()` support
 depth remain unchanged. No adapter or public behavior changed, so the mapped
 CrewAI, configuration and unsupported-boundary website pages need no update.
 
+#### CrewAI promotion evaluation (2026-12-08, #2138)
+
+CrewAI was evaluated for promotion to conformance-tested, and not promoted. The
+latest PyPI release is `crewai==1.15.50`; the lock stays at 1.15.45 in
+`python/constraints/adapter-contract-crewai-py3.12.txt`, and this check did not
+bump it. A probe in a scratch venv (`crewai==1.15.50`, `openai==2.54.0`)
+built `crewai.LLM(model="openai/…", base_url=…)` on a local stub server, and
+counted the requests the stub received and those our httpx transports saw:
+
+- `client_params={"http_client": <httpx.Client>}`: construction raises
+  `ImportError: Error importing native provider: Invalid http_client argument`.
+  The same dict feeds the sync `OpenAI` and the `AsyncOpenAI`; the async one
+  rejects a sync client.
+- `client_params={"http_client": <httpx.AsyncClient>}`: the mirror image; the
+  sync `OpenAI` rejects it.
+- `interceptor=<BaseInterceptor>`: construction and a sync call succeed. The
+  stub received the request; our transports saw none. CrewAI replaces
+  `http_client` with a client whose transport calls `on_outbound`, sends
+  through `httpx.HTTPTransport`'s own handler, then calls `on_inbound`.
+
+The openai SDK also accepts `httpx2` clients (`is_httpx2_sync_client` and
+`is_httpx2_async_client` in `openai/_base_client.py`), so the httpx2 bridge does
+not change the result: one value still has to pass the sync check and the async
+check. This is read from the SDK source, not separately probed with httpx2.
+
+No supported path at 1.15.50 carries our transport for CrewAI's native OpenAI
+sends, so the structural cause in the notes above still holds. CrewAI stays at
+`connection_kwargs()` and is not conformance-tested; no exemption changes. The
+evidence is offline only: the adapter-contract suite was not re-run at 1.15.50,
+and no live run was made.
+
 behavior changed, so the mapped MS Agent Framework, configuration and
 
 behavior changed, so the mapped OpenAI Agents, configuration and
