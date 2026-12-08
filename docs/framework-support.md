@@ -38,8 +38,8 @@ install takes each framework's newest release.
 | Strands | **Conformance-tested** | `[strands]` | `strands-agents` | 1.57.1 | 1.68.0 | None known |
 | MS Agent Framework | **Conformance-tested** | `[agent_framework]` | `agent-framework` | 1.13 | 1.26.0 | None known |
 | OpenAI Agents SDK | **Conformance-tested** | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.2 | None known |
-|  |  |  | `openai` | 2.45 | 3.59.0 |  |
-| Anthropic SDK | **Conformance-tested** | `[anthropic]` | `anthropic` | 0.116 | 2.14.0 | None known |
+|  |  |  | `openai` | 2.45 | 3.61.0 |  |
+| Anthropic SDK | **Conformance-tested** | `[anthropic]` | `anthropic` | 0.116 | 2.16.0 | None known |
 | CrewAI | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.47 | None known; not conformance-tested (`connection_kwargs()` only) |
 | LlamaIndex | **Conformance-tested** | `[llamaindex]` | `llama-index-llms-openai-like` | 0.8 | 0.9.0 | None known |
 

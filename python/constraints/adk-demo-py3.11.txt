@@ -19,7 +19,7 @@ certifi==2026.11.20
 cffi==2.1.1
 charset-normalizer==3.5.3
 click==8.5.1
-coverage==7.17.5
+coverage==7.18.0
 cryptography==50.0.2
 distro==1.9.0
 fastapi==0.165.0
@@ -38,10 +38,10 @@ h2==4.4.1
 hf-xet==1.8.0
 hpack==4.2.0
 httpcore==1.0.9
-httpcore2==2.16.2
-httpx==0.28.1
-httpx2==2.16.2
-huggingface-hub==2.4.0
+httpcore2==2.17.0
+httpx==0.29.0
+httpx2==2.17.0
+huggingface-hub==2.5.0
 hyperframe==6.1.0
 idna==3.20
 import-linter==2.17
@@ -63,7 +63,7 @@ mdurl==0.1.2
 multidict==7.2.1
 mypy==2.4.1
 mypy-extensions==1.2.0
-openai==3.59.0
+openai==3.61.0
 opentelemetry-api==1.45.2
 opentelemetry-exporter-http-transport==0.66b2
 opentelemetry-exporter-otlp-common==0.66b2
@@ -95,7 +95,7 @@ python-dotenv==1.2.4
 python-multipart==0.0.34
 pyyaml==6.0.4
 referencing==0.37.0
-regex==2026.11.24
+regex==2026.11.30
 requests==2.34.2
 respx==0.23.1
 rich==15.0.0
@@ -116,7 +116,7 @@ typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
-uvicorn==0.54.0
+uvicorn==0.55.0
 vulture==2.16
 watchdog==7.1.1
 websockets==15.0.1
