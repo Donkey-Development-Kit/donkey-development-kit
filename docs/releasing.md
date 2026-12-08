@@ -54,7 +54,10 @@ of the **milestone being shipped**. The milestone titles are the ground truth
 | `Phase 2.3 — CLI onboarding and scaffolding (0.2.3)` | `0.2.3` |
 | `Phase 3 — Platform capabilities (0.3.0)` | `0.3.0` |
 | `Phase 4 — Enterprise readiness (0.4.0)` | `0.4.0` |
-| `Phase 5 — Complete rollout (1.0.0)` | `1.0.0` |
+| `Phase 4.2 — Consolidate Phase 4 (0.4.2)` | `0.4.2` |
+| `Phase 5 — Ecosystem rollout (0.5.0)` | `0.5.0` |
+| `Phase 6 — TypeScript port (0.6.0)` | `0.6.0` |
+| `Release 1.0.0` | `1.0.0` |
 
 Patch milestones (`Phase N.M`) are added as they're created, so keep this
 table in step with them: add a row for each new milestone, and rename the rows
