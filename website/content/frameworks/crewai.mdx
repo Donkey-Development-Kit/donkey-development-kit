@@ -20,9 +20,12 @@ model-string and kwarg conventions for you.
   than returning an `LLM` instance itself. The proxy auth and attribution
   headers are set.
 - The `openai/` model prefix and CrewAI's kwarg names handled automatically.
-- Supported at `connection_kwargs()`. CrewAI's native provider builds its own
-  HTTP client rather than using the SDK's, so there is no run correlation ID
-  and `donkey.last_call` is not populated (see [Notes](#notes)).
+- Supported at `connection_kwargs()`, and not conformance-tested. This is a
+  known limitation, not a partial promotion: CrewAI's native provider builds
+  its own HTTP client rather than using the SDK's, so there is no run
+  correlation ID and `donkey.last_call` is not populated. CrewAI was
+  re-evaluated against `crewai` 1.15.50 on 2026-12-08 and still cannot carry
+  the SDK's transport (see [Notes](#notes)).
 
 ## Install
 
