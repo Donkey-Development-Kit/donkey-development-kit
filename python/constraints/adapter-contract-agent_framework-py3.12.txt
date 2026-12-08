@@ -58,12 +58,12 @@ azure-core-tracing-opentelemetry==1.0.0b13
 azure-cosmos==4.17.1
 azure-functions==1.26.0
 azure-functions-durable==1.7.0
-azure-identity==1.27.0
+azure-identity==1.27.1
 azure-monitor-opentelemetry-exporter==1.0.0b59
 azure-search-documents==12.1.0
 azure-storage-blob==12.31.1
-boto3==1.44.11
-botocore==1.44.11
+boto3==1.44.17
+botocore==1.44.17
 certifi==2026.11.20
 cffi==2.0.0
 charset-normalizer==3.5.3
@@ -112,7 +112,7 @@ isodate==0.7.2
 jinja2==3.1.6
 jiter==0.19.0
 jmespath==1.1.0
-json-rpc==1.15.0
+json-rpc==1.15.2
 jsonpath-ng==1.16.0
 jsonpath-python==1.1.6
 jsonschema==4.26.0
@@ -139,11 +139,11 @@ mypy==2.4.1
 mypy-extensions==1.2.0
 numpy==2.5.5
 oauthlib==4.0.1
-ollama==0.6.3
+ollama==0.6.4
 onnxruntime==1.32.0
 onnxruntime-genai-core==0.20.0
 openai==3.59.0
-openai-agents==0.26.0
+openai-agents==0.26.2
 openai-chatkit==1.6.5
 opentelemetry-api==1.45.2
 opentelemetry-exporter-http-transport==0.66b2
@@ -225,7 +225,7 @@ sse-starlette==3.7.1
 starlette==1.10.0
 tenacity==9.1.4
 truststore==0.10.5
-typer==0.29.2
+typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
