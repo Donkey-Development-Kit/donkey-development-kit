@@ -40,7 +40,7 @@ install takes each framework's newest release.
 | OpenAI Agents SDK | **Conformance-tested** | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.0 | None known |
 |  |  |  | `openai` | 2.45 | 3.59.0 |  |
 | Anthropic SDK | **Conformance-tested** | `[anthropic]` | `anthropic` | 0.116 | 2.14.0 | None known |
-| CrewAI | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.45 | None known |
+| CrewAI | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.45 | None known; not conformance-tested (`connection_kwargs()` only) |
 | LlamaIndex | **Conformance-tested** | `[llamaindex]` | `llama-index-llms-openai-like` | 0.8 | 0.9.0 | None known |
 
 ## Where each column comes from

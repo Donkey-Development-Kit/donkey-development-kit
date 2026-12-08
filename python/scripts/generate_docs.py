@@ -1331,7 +1331,13 @@ def framework_versions_table(*, mdx: bool) -> str:
             tier = _badge("conformance-tested") if mdx else "**Conformance-tested**"
         else:
             tier = "`connection_kwargs()`"
-        known = "; ".join(ledger_text(row.breaks_at) for row in fw.incompatible) or "None known"
+        # The ledger records version breaks only. An adapter that is not conformance-tested
+        # has a support-depth limitation the ledger cannot carry, so say it here.
+        known = "; ".join(ledger_text(row.breaks_at) for row in fw.incompatible)
+        if not known and fw.conformance_tested:
+            known = "None known"
+        elif not known:
+            known = "None known; not conformance-tested (`connection_kwargs()` only)"
         for index, package in enumerate(fw.packages):
             first = index == 0
             rows.append(
