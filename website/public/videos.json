@@ -1,5 +1,10 @@
 {
  "videos": {
+  "ddk-init-doctor": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 127.2,
+   "mb": 2.2
+  },
   "ddk-quickstart": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 128.7,

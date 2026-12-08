@@ -1,4 +1,11 @@
 {
+  "ddk-init-doctor": {
+    "title": "Init and doctor",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/cli/setup",
+    "issue": 2029
+  },
   "ddk-quickstart": {
     "title": "Quickstart",
     "module": "Get started",
