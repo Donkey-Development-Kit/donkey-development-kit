@@ -55,8 +55,17 @@ def _load_example_build() -> Any:
     return module.build
 
 
+def _llamaindex_installed() -> bool:
+    # find_spec on a dotted name imports the parent first, so it raises rather
+    # than returning None when no `llama_index` package is installed at all.
+    try:
+        return importlib.util.find_spec("llama_index.llms.openai_like") is not None
+    except ModuleNotFoundError:
+        return False
+
+
 async def test_llamaindex_example_passes_conformance() -> None:
-    if importlib.util.find_spec("llama_index.llms.openai_like") is None:
+    if not _llamaindex_installed():
         if os.environ.get("DONKEY_CONTRACT_EXTRA") == "llamaindex":
             pytest.fail(
                 "llama-index-llms-openai-like is not installed but DONKEY_CONTRACT_EXTRA=llamaindex"
