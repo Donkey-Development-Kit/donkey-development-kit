@@ -65,8 +65,8 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from donkey_kit import Donkey, DonkeyConfig, PIIDetected
-from donkey_kit.core.errors import ConfigError, classify
+from donkey_kit import Donkey, DonkeyConfig, PIIDetected, typed_refusals
+from donkey_kit.core.errors import ConfigError
 from donkey_kit.core.telemetry import current_correlation_id
 from donkey_kit.integrations.adk import model
 
@@ -99,22 +99,15 @@ def _typed_refusal(
 ) -> None:
     """ADK's ``on_model_error_callback``: raise a proxy refusal as the typed error.
 
-    LiteLLM reports the gateway's rejection as its own error. The gateway's HTTP
-    response sits on that error or on its cause chain, and ``classify()`` turns it
-    into ``PIIDetected``, ``TokenBudgetExceeded`` and the rest. The callback runs
-    where the model call failed, before ADK's ``Runner`` re-raises the error and
-    drops that chain. An error with no gateway response behind it passes through."""
-    seen: set[int] = set()
-    current: BaseException | None = error
-    response = None
-    while current is not None and id(current) not in seen:
-        seen.add(id(current))
-        candidate = getattr(current, "response", None)
-        if getattr(candidate, "status_code", 0) >= 400:
-            response = candidate
-        current = current.__cause__ or current.__context__
-    if response is not None:
-        raise classify(response) from error
+    The callback runs where the model call failed, before ADK's ``Runner`` re-raises
+    the error and drops its cause chain. ``donkey.adk.model()`` tags the error LiteLLM
+    raised with the refusal the transport recorded, and ``typed_refusals()`` reads that
+    tag, so the typed error does not depend on how a LiteLLM release builds its
+    exception (newer ones carry a bodyless synthetic response). An error that is not a
+    gateway refusal passes through."""
+    typed = typed_refusals().resolve(error)
+    if typed is not None:
+        raise typed from error
 
 
 class RunnerAgent:
