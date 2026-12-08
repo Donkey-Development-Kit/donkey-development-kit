@@ -154,6 +154,8 @@ is the framework's own runtime.
   same job on the fourth.
 - [Support triage with the Anthropic SDK](https://docs.donkey-kit.dev/scenarios/support-triage-anthropic.md) —
   the same job on the sixth deep adapter, through `messages.create`.
+- [Support triage with LlamaIndex](https://docs.donkey-kit.dev/scenarios/support-triage-llamaindex.md)
+  — the same job on the seventh deep adapter, through `OpenAILike.acomplete`.
 - [Microsoft Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) —
   `chat_client()`, `policy_middleware()`, which API to call and the manual
   equivalent.

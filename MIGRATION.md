@@ -49,6 +49,7 @@ when they may change, is in [API stability](docs/api-stability.md).
   - [Strands Agents is a conformance-tested adapter (not breaking)](#strands-agents-is-a-conformance-tested-adapter-not-breaking)
   - [MS Agent Framework is a conformance-tested adapter (not breaking)](#ms-agent-framework-is-a-conformance-tested-adapter-not-breaking)
   - [Anthropic SDK is a conformance-tested adapter (not breaking)](#anthropic-sdk-is-a-conformance-tested-adapter-not-breaking)
+  - [LlamaIndex is a conformance-tested adapter (not breaking)](#llamaindex-is-a-conformance-tested-adapter-not-breaking)
   - [New public names (not breaking)](#new-public-names-not-breaking)
   - [If you used a 0.2.0 pre-release](#if-you-used-a-020-pre-release)
 - [0.1.3: no breaking changes](#013-no-breaking-changes)
@@ -881,6 +882,21 @@ newest `anthropic`. No asserted exemption is added for Anthropic.
 A proxy refusal reaches an `AsyncAnthropic` caller as the SDK's `APIStatusError`.
 To get the typed error (`PIIDetected`, `TokenBudgetExceeded`), map it with
 `classify(exc.response)`, as the example's agent does.
+
+### LlamaIndex is a conformance-tested adapter (not breaking)
+
+`donkey.llamaindex` moves to the conformance-tested tier next to LangGraph, the
+OpenAI Agents SDK, Google ADK, Strands, Agent Framework and the Anthropic SDK
+(#2137). Nothing about `llm()` or `connection_kwargs()` changes, and `llm()` still
+returns the native `OpenAILike`. CI now runs the LlamaIndex example's `build()`
+through the customer conformance kit on every pull request (the `llamaindex-demo`
+job), and the nightly matrix re-runs it against the newest
+`llama-index-llms-openai-like`. No asserted exemption is added for LlamaIndex.
+
+A proxy refusal reaches an `OpenAILike` caller as the openai SDK's
+`APIStatusError`. To get the typed error (`PIIDetected`, `TokenBudgetExceeded`),
+wrap the call in `with donkey.llamaindex.typed_refusals():`, as the example's
+agent does.
 
 ### New public names (not breaking)
 

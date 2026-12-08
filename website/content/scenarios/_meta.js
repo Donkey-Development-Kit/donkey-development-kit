@@ -6,6 +6,7 @@ export default {
   'support-triage-strands': 'Support triage (Strands Agents)',
   'support-triage-agent-framework': 'Support triage (Microsoft Agent Framework)',
   'support-triage-anthropic': 'Support triage (Anthropic SDK)',
+  'support-triage-llamaindex': 'Support triage (LlamaIndex)',
   'nightly-batch': 'Nightly batch',
   'internal-copilot': 'Internal copilot',
 }

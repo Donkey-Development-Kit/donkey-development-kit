@@ -174,6 +174,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,anthropic,local,otel]" --group dev '
         "-c constraints/anthropic-demo-py3.11.txt"
     ),
+    "llamaindex-demo": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,llamaindex,local,otel]" --group dev '
+        "-c constraints/llamaindex-demo-py3.11.txt"
+    ),
     "docs-llms-drift": None,
     "docs-site": None,
     "renovate-config": None,
@@ -699,6 +704,26 @@ def anthropic_demo(session: nox.Session) -> None:
             "-q",
             "--donkey-conformance",
             "--donkey-agent=examples.anthropic.main:build",
+            f"--donkey-mode={mode}",
+        )
+
+
+@nox.session(name="llamaindex-demo", python="3.11")
+def llamaindex_demo(session: nox.Session) -> None:
+    """The seventh deep adapter's Scenario A, then through conformance in both modes
+    (#2137, BG §1.8)."""
+    _install(session, "llamaindex-demo")
+    # No mypy step: the llamaindex example is typed against the SDK, and
+    # typecheck-and-lint already covers examples.llamaindex (unlike langgraph-demo, #721).
+    _bounded(session, 120, "-m", "examples.llamaindex.main")
+    for mode in ("in-process", "server"):
+        session.run(
+            "python",
+            "-m",
+            "pytest",
+            "-q",
+            "--donkey-conformance",
+            "--donkey-agent=examples.llamaindex.main:build",
             f"--donkey-mode={mode}",
         )
 

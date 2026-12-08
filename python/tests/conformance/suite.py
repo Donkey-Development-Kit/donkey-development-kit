@@ -3,11 +3,11 @@
 ONE suite, defined once. Its blocking scope is the conformance-tested roster
 (BG §1.8, #197): LangGraph, the OpenAI Agents SDK (promoted by Phase 1 demand,
 #223), Google ADK (#1959), Strands Agents (#1960), Microsoft Agent Framework
-(#2135), the Anthropic SDK (#2136) and the raw client. A framework is "supported"
-only when it passes all of it, or records a documented, asserted exemption in
-``KNOWN_LIMITATIONS`` (the conformance kit) — never a silent skip. The other two
-frameworks (CrewAI, LlamaIndex) are supported at ``connection_kwargs()`` only and
-are not run here, except for the five
+(#2135), the Anthropic SDK (#2136), LlamaIndex (#2137) and the raw client. A
+framework is "supported" only when it passes all of it, or records a documented,
+asserted exemption in ``KNOWN_LIMITATIONS`` (the conformance kit) — never a silent
+skip. The other framework (CrewAI) is supported at ``connection_kwargs()`` only and
+is not run here, except for the five
 tool-binding scenarios, which run every ``ToolSet`` binding
 (``test_tool_binding.py``). A demoted framework rejoins with its own
 conformance run when demand promotes it (#223/#244). The

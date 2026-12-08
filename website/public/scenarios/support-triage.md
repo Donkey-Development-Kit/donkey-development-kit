@@ -114,7 +114,9 @@ is the framework's own runtime.
   same job on the fourth deep adapter, through `Agent.invoke_async`.
 - [Support triage with Microsoft Agent Framework](https://docs.donkey-kit.dev/scenarios/support-triage-agent-framework.md)
 - [Support triage with the Anthropic SDK](https://docs.donkey-kit.dev/scenarios/support-triage-anthropic.md)
-  — the same job on the fifth deep adapter, through `Agent.run`.
+  — the same job on the sixth deep adapter, through `messages.create`.
+- [Support triage with LlamaIndex](https://docs.donkey-kit.dev/scenarios/support-triage-llamaindex.md)
+  — the same job on the seventh deep adapter, through `OpenAILike.acomplete`.
 - [Nightly batch](https://docs.donkey-kit.dev/scenarios/nightly-batch.md) — the same governance, applied to an
   unattended overnight job that paces itself against a budget window.
 - [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands

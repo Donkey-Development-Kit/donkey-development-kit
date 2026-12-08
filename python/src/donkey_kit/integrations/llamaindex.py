@@ -1,6 +1,9 @@
 """LlamaIndex adapter (BG §1.8).
 
-Supported at connection_kwargs() — not conformance-tested (BG §1.8).
+A deep, conformance-tested adapter (BG §1.8, #2137): ``build()`` in the shipped
+example runs the public conformance kit in CI, and ``llm()`` is the native entry
+point. ``connection_kwargs()`` returns the same governed settings for building the
+``OpenAILike`` yourself.
 
 GOTCHA (BG §1.8): ``OpenAILike`` defaults ``is_chat_model=False``, which silently
 routes to the completions endpoint and fails against a chat-only proxy. We
@@ -43,8 +46,9 @@ class LlamaIndexAdapter(Adapter):
     ``OpenAILike``. ``connection_kwargs()`` returns the same settings for building
     it yourself.
 
-    Supported at ``connection_kwargs()`` only (`BG §1.8`): that accessor is the
-    supported surface, and the factories are conveniences over it.
+    A deep, conformance-tested adapter (`BG §1.8`, #2137): the shipped example's
+    ``build(donkey)`` runs the public conformance kit in CI. ``connection_kwargs()``
+    returns the same governed settings for building the ``OpenAILike`` yourself.
 
     Sync and async calls send through the SDK's shared clients, so they carry the
     run's correlation id and populate ``donkey.last_call`` (#740).
