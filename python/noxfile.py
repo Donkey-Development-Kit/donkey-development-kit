@@ -164,6 +164,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,strands,local,otel]" --group dev '
         "-c constraints/strands-demo-py3.11.txt"
     ),
+    "agent-framework-demo": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,agent_framework,local,otel]" --group dev '
+        "-c constraints/agent-framework-demo-py3.11.txt"
+    ),
     "docs-llms-drift": None,
     "docs-site": None,
     "renovate-config": None,
@@ -648,6 +653,26 @@ def strands_demo(session: nox.Session) -> None:
             "-q",
             "--donkey-conformance",
             "--donkey-agent=examples.strands.main:build",
+            f"--donkey-mode={mode}",
+        )
+
+
+@nox.session(name="agent-framework-demo", python="3.11")
+def agent_framework_demo(session: nox.Session) -> None:
+    """The fifth deep adapter's Scenario A, then through conformance in both modes
+    (#2135, BG §1.8)."""
+    _install(session, "agent-framework-demo")
+    # No mypy step: agent_framework.* is follow_imports = "skip", so typecheck-and-lint
+    # already covers examples.agent_framework (unlike langgraph-demo, #721).
+    _bounded(session, 120, "-m", "examples.agent_framework.main")
+    for mode in ("in-process", "server"):
+        session.run(
+            "python",
+            "-m",
+            "pytest",
+            "-q",
+            "--donkey-conformance",
+            "--donkey-agent=examples.agent_framework.main:build",
             f"--donkey-mode={mode}",
         )
 

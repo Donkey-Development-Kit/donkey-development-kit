@@ -67,10 +67,10 @@ from typing import Any
 # (framework key, factory import path, factory fn, expected native module.Class,
 #  the distribution the framework's extra installs — "installed" means it is present)
 # This stays the FULL eight-framework roster so the offline signature check can be
-# run on demand for any of them. Only LangGraph, the OpenAI Agents SDK, Google ADK
-# and Strands Agents are conformance-tested and carried in the nightly matrix
-# (BG §1.8, #197, #223, #1959, #1960); the other four are supported at
-# connection_kwargs() only.
+# run on demand for any of them. Only LangGraph, the OpenAI Agents SDK, Google ADK,
+# Strands Agents and Microsoft Agent Framework are conformance-tested and carried in
+# the nightly matrix (BG §1.8, #197, #223, #1959, #1960, #2135); the other three are
+# supported at connection_kwargs() only.
 # `--only <fw>` targets one framework.
 FRAMEWORKS: list[tuple[str, str, str, str, str]] = [
     (
