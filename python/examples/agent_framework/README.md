@@ -1,21 +1,51 @@
 # Microsoft Agent Framework example
 
-Supported at connection_kwargs(). The example's `build(donkey)` makes one governed
-call through `Agent.run` and runs through the public conformance kit
-(`tests/conformance/test_adapter_contract.py`).
+Conformance-tested, the fifth deep adapter (#2135). The example's `build(donkey)`
+drives one turn through `agent_framework.Agent.run`, and the public conformance kit
+runs against it (`tests/conformance/test_agent_framework_conformance.py`).
 
 **What this shows.** A one-line factory call builds a native Agent Framework
-chat client, `agent_framework.openai.OpenAIChatClient`, pointed at the
-governed Agent Fabric LLM proxy. That client calls the proxy's `/responses`
-route. docs/verified-apis.md §2 records the proxy contract (base URL,
+chat client, `agent_framework.openai.OpenAIChatCompletionClient`, pointed at the
+governed Agent Fabric LLM proxy. It calls the proxy's `/chat/completions` route
+(`api="responses"` opts in to `OpenAIChatClient` and `/responses`, for proxies that
+route to OpenAI). docs/verified-apis.md §2 records the proxy contract (base URL,
 `client_id`/`client_secret` header auth, the route) and §8 records the class
-path and its kwargs (`model`, not `model_id`). Agent Framework is a young
-package that has renamed classes before. If the import or the construction
-fails, the factory raises a `NotImplementedError` ("blocked on verification")
-rather than guessing further; this example catches that and prints it
-plainly. `main()` only constructs the object; `build(donkey)` hands the client to an
-`Agent` with the policy middleware and drives one turn with `Agent.run`,
-which is what the conformance kit runs.
+paths and their kwargs (`model`, not `model_id`). The client sends through the
+SDK's shared transport, so run id, spans and `last_call` all work. If the import
+or the construction fails, the factory raises a `NotImplementedError` ("blocked on
+verification") rather than guessing further. `build(donkey)` hands the client to
+an `Agent` with `policy_middleware()` and drives one turn with `Agent.run`, which
+is what the conformance kit runs.
+
+## Scenario A: the support-triage demo (no gateway, no credentials)
+
+`python -m examples.agent_framework.main` (from `python/`) runs the same
+five-ticket triage as the LangGraph, OpenAI Agents, Google ADK and Strands demos,
+against the **local simulator only**, through Agent Framework's own `Agent.run`:
+
+- **No gateway.** It boots the local gateway simulator (BG §1.4) in-process on
+  an ephemeral port and points the SDK at it. The simulator ignores auth, so the
+  credentials are throwaway placeholders.
+- **The PII masking branch.** The simulator runs the `pii_block:every=5`
+  scenario (#188): every 5th `POST /chat/completions` is served the
+  `pii-detected` 403. The fifth ticket carries an SSN and is blocked.
+  `policy_middleware()` ends the run with the typed `PIIDetected` instead of the
+  framework's generic `ChatClientException`. *The simulator triggers on the
+  **count**, not by scanning content, so it is a fixture replay and not a PII
+  detector. The gateway does the real detection.*
+- **Spans to a local OTLP collector.** `collector.py` is the same stdlib
+  OTLP/HTTP receiver the other demos bundle. Pointing `OTEL_EXPORTER_OTLP_ENDPOINT`
+  at it lights up the SDK's zero-config export (#194). Agent Framework emits its
+  own spans on the same provider, so the demo checks for at least one span per
+  governed call and does not claim an exact count.
+- **Correlation reaches the agent for free.** The agent logs
+  `current_correlation_id()` without it being passed through the run.
+- **Not streamed.** The demo makes one non-streamed call per ticket, so each
+  refusal is a single typed error at the end of the run.
+
+It needs the `agent_framework`, `local` and `otel` extras, finishes in a few
+seconds, and is timed in CI (the `agent-framework-demo` job), which then runs
+`build()` through the customer-facing conformance plugin in both modes.
 
 > 📖 **Prefer reading to running?** The canonical walkthrough — install,
 > configure, and the manual equivalent — is in the docs:
@@ -23,7 +53,10 @@ which is what the conformance kit runs.
 > This README duplicates the runnable essentials on purpose so you can run it in
 > place; if the two ever differ, the docs page is canonical.
 
-## Run
+## Run against a real proxy
+
+`python examples/agent_framework/main.py --live` constructs the native chat client
+from your environment and stops there. It makes no model call.
 
 ```bash
 pip install "donkey-kit[agent_framework]"
@@ -32,7 +65,7 @@ export DONKEY_LLM_PROXY_URL="https://<ingress-gw>/<instance>/"   # note: no /v1
 export DONKEY_LLM_PROXY_CLIENT_ID="<consumer client id>"
 export DONKEY_LLM_PROXY_CLIENT_SECRET="<consumer client secret>"
 
-python examples/agent_framework/main.py
+python examples/agent_framework/main.py --live
 ```
 
 The script reads its settings the way the SDK does (environment variables, then
@@ -50,9 +83,9 @@ governed connection values (BG §1.8). docs/verified-apis.md §8 records the
 agent-framework version these names were checked against:
 
 ```python
-from agent_framework.openai import OpenAIChatClient
+from agent_framework.openai import OpenAIChatCompletionClient
 
-client = OpenAIChatClient(
+client = OpenAIChatCompletionClient(
     model="gpt-4o",  # `model`, not `model_id`
     base_url=DONKEY_LLM_PROXY_URL,
     api_key="unused",  # the proxy enforces client_id/client_secret headers instead
@@ -60,18 +93,18 @@ client = OpenAIChatClient(
         "client_id": DONKEY_LLM_PROXY_CLIENT_ID,
         "client_secret": DONKEY_LLM_PROXY_CLIENT_SECRET,
     },
+    async_client=...,  # an AsyncOpenAI on the SDK's shared client
 )
 ```
 
-The factory (`donkey_kit.integrations.agent_framework.chat_client`) fills
-in `base_url`, `api_key`, and `default_headers` from one governed config
-source, and raises a clear "blocked on verification" error instead of
+The factory (`donkey_kit.integrations.agent_framework.chat_client`) fills in
+`base_url`, `api_key`, `default_headers` and `async_client` from one governed
+config source, and raises a clear "blocked on verification" error instead of
 silently guessing if the class import or construction fails.
 
-`OpenAIChatClient` calls the Responses API (`POST /responses`). A proxy route
-that does not serve it, such as Azure OpenAI (a 404), needs the Chat
-Completions client instead: `chat_client("…", api="chat_completions")` builds
-an `agent_framework.openai.OpenAIChatCompletionClient` with the same kwargs.
+`chat_client("…", api="responses")` builds an `agent_framework.openai.OpenAIChatClient`
+with the same kwargs; it calls `POST /responses`, which only an OpenAI upstream
+serves fully.
 
 ## Links
 

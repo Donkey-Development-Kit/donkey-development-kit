@@ -47,6 +47,7 @@ when they may change, is in [API stability](docs/api-stability.md).
   - [OpenAI Agents SDK is a conformance-tested adapter (not breaking)](#openai-agents-sdk-is-a-conformance-tested-adapter-not-breaking)
   - [Google ADK is a conformance-tested adapter (not breaking)](#google-adk-is-a-conformance-tested-adapter-not-breaking)
   - [Strands Agents is a conformance-tested adapter (not breaking)](#strands-agents-is-a-conformance-tested-adapter-not-breaking)
+  - [MS Agent Framework is a conformance-tested adapter (not breaking)](#ms-agent-framework-is-a-conformance-tested-adapter-not-breaking)
   - [New public names (not breaking)](#new-public-names-not-breaking)
   - [If you used a 0.2.0 pre-release](#if-you-used-a-020-pre-release)
 - [0.1.3: no breaking changes](#013-no-breaking-changes)
@@ -851,6 +852,20 @@ The governed `model()` still sends with `stream=False` (#830), so an `Agent`
 makes one non-streamed call per turn; pass `stream=True` on a route that sends
 chunk deltas. If you build the `OpenAIModel` from `connection_kwargs()`, create
 the `Agent` with `retry_strategy=None`, as before.
+
+### MS Agent Framework is a conformance-tested adapter (not breaking)
+
+`donkey.agent_framework` moves to the conformance-tested tier next to
+LangGraph, the OpenAI Agents SDK, Google ADK and Strands (#2135). Nothing about
+`chat_client()`, `policy_middleware()` or `connection_kwargs()` changes. CI now
+runs the Agent Framework example's `build()` through the customer conformance
+kit on every pull request, and the nightly matrix re-runs it against the newest
+`agent-framework`. The one asserted exemption on the MCP
+`ToolSet.agent_framework()` binding stays in the README's exemptions table.
+
+Pass `policy_middleware()` to the `Agent` (`middleware=[...]`) so a proxy
+refusal ends the run as the typed error (`PIIDetected`, `TokenBudgetExceeded`)
+instead of the framework's generic `ChatClientException`; the example does.
 
 ### New public names (not breaking)
 
