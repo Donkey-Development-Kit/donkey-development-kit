@@ -66,15 +66,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        verdict = classify(changed_paths(args.base, args.head, args.repo))
-    except (subprocess.CalledProcessError, OSError) as exc:
+        paths = changed_paths(args.base, args.head, args.repo)
+    except (subprocess.CalledProcessError, OSError, ValueError) as exc:
+        # ValueError covers UnicodeDecodeError from undecodable git output.
         detail = getattr(exc, "stderr", "") or str(exc)
         print(
             f"release_scope: could not diff {args.base}...{args.head}; "
             f"defaulting to full: {detail.strip()}",
             file=sys.stderr,
         )
+        paths = []
         verdict = FULL
+    else:
+        if not paths:
+            print(
+                f"release_scope: empty diff {args.base}...{args.head}; defaulting to full",
+                file=sys.stderr,
+            )
+        verdict = classify(paths)
 
     print(verdict)
     return 0

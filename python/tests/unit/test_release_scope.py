@@ -124,3 +124,24 @@ def test_main_prints_full_and_warns_on_an_unknown_ref(
     captured = capsys.readouterr()
     assert captured.out == "full\n"
     assert captured.err.strip()
+
+
+def test_main_warns_on_an_empty_diff(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repo = _repo_with_branches(tmp_path)  # develop has no commit beyond main
+    assert scope.main(["--base", "main", "--head", "develop", "--repo", str(repo)]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == "full\n"
+    assert "empty" in captured.err
+
+
+def test_main_prints_full_when_git_output_is_not_utf8(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def undecodable(base: str, head: str, repo: str) -> list[str]:
+        raise UnicodeDecodeError("utf-8", b"\xe9", 0, 1, "invalid continuation byte")
+
+    monkeypatch.setattr(scope, "changed_paths", undecodable)
+    assert scope.main(["--base", "main", "--head", "develop"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == "full\n"
+    assert captured.err.strip()

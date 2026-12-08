@@ -364,9 +364,12 @@ python python/scripts/release_scope.py --base origin/main --head origin/develop
 
 A docs-only promotion still needs `ci-ok` green on its PR and still merges
 with a no-fast-forward merge commit. It gets no tag, no GitHub Release and no
-PyPI upload, the same as a [docs hotfix](#docs-hotfix-no-version). A promotion
-with one code change anywhere in its diff is `full` and runs the whole gate,
-including the acceptance run.
+PyPI upload, like a [docs hotfix](#docs-hotfix-no-version). Only `website/**`,
+`docs/**` and root-level `.md` files count as docs here. A change to
+`.github/workflows/docs.yml`, which a docs hotfix may also touch, is code to the
+classifier, so a promotion carrying it is `full`. A promotion with one code
+change anywhere in its diff is `full` and runs the whole gate, including the
+acceptance run.
 
 ## Hotfix releases
 
