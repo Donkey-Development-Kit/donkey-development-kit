@@ -152,6 +152,8 @@ is the framework's own runtime.
   on the third.
 - [Support triage with Strands Agents](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md) — the
   same job on the fourth.
+- [Support triage with the Anthropic SDK](https://docs.donkey-kit.dev/scenarios/support-triage-anthropic.md) —
+  the same job on the sixth deep adapter, through `messages.create`.
 - [Microsoft Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) —
   `chat_client()`, `policy_middleware()`, which API to call and the manual
   equivalent.

@@ -10,7 +10,11 @@ straight into the client constructor.
 
 - A native `anthropic.AsyncAnthropic` client.
 - Full header **and** transport injection, on `anthropic` 0.x and 1.x.
-- Supported at `connection_kwargs()`.
+- Conformance-tested, the sixth deep adapter after LangGraph, the OpenAI Agents
+  SDK, Google ADK, Strands and Agent Framework (#2136). The four public
+  conformance scenarios pass against the support-triage demo's `build()`, run in
+  CI on every pull request. See the [support-triage walkthrough](https://docs.donkey-kit.dev/scenarios/support-triage-anthropic.md).
+- Async only: there is no governed sync `anthropic.Anthropic` (#736).
 
   **Requires a `Format=Anthropic` proxy.** The native Anthropic Messages route
   (`POST /<base-path>/v1/messages`) is only served by a proxy provisioned with
