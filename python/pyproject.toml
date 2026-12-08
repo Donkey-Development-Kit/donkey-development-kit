@@ -182,7 +182,10 @@ dev = [
     "pytest-randomly>=3.15",
     "respx>=0.21",
     "mypy>=1.10",
-    "ruff>=0.5",
+    # 0.7+: the first release that knows the `TRY203` selector in [tool.ruff.lint]
+    # (0.5.x-0.6.x reject the whole config), so the C901 gate test (#2091) can run
+    # ruff at the floor (#2151).
+    "ruff>=0.7",
     # 2.3+: the whole-package layers contract (#729) fails on 2.0-2.2 with
     # "Modules have shared descendants".
     "import-linter>=2.3",
