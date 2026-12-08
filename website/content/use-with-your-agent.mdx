@@ -4,8 +4,11 @@ status: live
 ---
 
 import { Callout, Tabs } from 'nextra/components'
+import { Watch } from '../components'
 
 # Use these docs with your agent
+
+<Watch id="ddk-coding-agent" />
 
 You probably ask your coding assistant before you open a docs site. These docs
 are published in the [llms.txt convention](https://llmstxt.org) so an assistant
@@ -23,13 +26,6 @@ build, so they never drift from what you see here:
 | `llms.txt` | A curated **index** — one link per page, grouped by section. Best when your tool ingests a doc index and fetches pages on demand. | [`/llms.txt`](https://docs.donkey-kit.dev/llms.txt) |
 | `llms-full.txt` | **Every page inlined** into one file. Best for pasting straight into an assistant — no fetching required. | [`/llms-full.txt`](https://docs.donkey-kit.dev/llms-full.txt) |
 | Per-page `.md` | The raw markdown for any page, served next to its HTML. Append `.md` to any page URL. | e.g. [`/quickstart.md`](https://docs.donkey-kit.dev/quickstart.md) |
-
-<Callout type="info">
-  The site is served under a project sub-path today
-  (`/donkey-development-kit`), so the files live at
-  `https://docs.donkey-kit.dev/llms.txt`
-  rather than a bare domain-root `/llms.txt`. Use the full URLs above.
-</Callout>
 
 ## Point your assistant at them
 
