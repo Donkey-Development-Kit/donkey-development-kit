@@ -1,4 +1,11 @@
 {
+  "ddk-coding-agent": {
+    "title": "Use DDK with your coding agent",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/use-with-your-agent",
+    "issue": 2029
+  },
   "ddk-init-doctor": {
     "title": "Init and doctor",
     "module": "Get started",

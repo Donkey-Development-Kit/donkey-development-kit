@@ -821,6 +821,8 @@ Source: https://docs.donkey-kit.dev/use-with-your-agent.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [Use DDK with your coding agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-coding-agent.mp4) (1:13)
+
 You probably ask your coding assistant before you open a docs site. These docs
 are published in the [llms.txt convention](https://llmstxt.org) so an assistant
 can read them directly and write **correct, governed** code — the base URL with
@@ -837,11 +839,6 @@ build, so they never drift from what you see here:
 | `llms.txt` | A curated **index** — one link per page, grouped by section. Best when your tool ingests a doc index and fetches pages on demand. | [`/llms.txt`](https://docs.donkey-kit.dev/llms.txt) |
 | `llms-full.txt` | **Every page inlined** into one file. Best for pasting straight into an assistant — no fetching required. | [`/llms-full.txt`](https://docs.donkey-kit.dev/llms-full.txt) |
 | Per-page `.md` | The raw markdown for any page, served next to its HTML. Append `.md` to any page URL. | e.g. [`/quickstart.md`](https://docs.donkey-kit.dev/quickstart.md) |
-
-  The site is served under a project sub-path today
-  (`/donkey-development-kit`), so the files live at
-  `https://docs.donkey-kit.dev/llms.txt`
-  rather than a bare domain-root `/llms.txt`. Use the full URLs above.
 
 ## Point your assistant at them
 
@@ -16823,6 +16820,7 @@ sits next to the docs page it relates to.
 
 ## Get started
 
+- [Use DDK with your coding agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-coding-agent.mp4): Feature, 1:13. Related docs: [/use-with-your-agent](https://docs.donkey-kit.dev/use-with-your-agent.md)
 - [Init and doctor](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-init-doctor.mp4): Feature, 2:07. Related docs: [/cli/setup](https://docs.donkey-kit.dev/cli/setup.md)
 - [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4): Feature, 2:09. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
 
