@@ -26,6 +26,7 @@ cut a release.
   - [Cutting the Release](#cutting-the-release)
 - [Release gates](#release-gates)
   - [The acceptance run](#the-acceptance-run)
+  - [Docs-only promotions](#docs-only-promotions)
 - [Hotfix releases](#hotfix-releases)
   - [Merge mechanics](#merge-mechanics)
   - [Docs hotfix: no version](#docs-hotfix-no-version)
@@ -342,6 +343,33 @@ Record the live result in the promotion PR body: the version tested, the
 index, and whether it passed. A promotion with no recorded acceptance run is a promotion
 nobody checked. If the run fails, don't promote until you know which side is
 wrong, and assume the package is at fault until you have shown otherwise.
+
+### Docs-only promotions
+
+A promotion whose whole diff is documentation or video skips the TestPyPI
+publish and the acceptance run described above. Nothing a consumer installs
+changes: the wheel is built from `python/src/donkey_kit` alone, and
+`website/**` and `docs/**` don't ship in it.
+
+`python/scripts/release_scope.py` makes the call. It diffs
+`origin/main...origin/develop` and prints `docs-only` when every changed path
+is under `website/` or `docs/`, or is a root-level `.md` file. It prints `full`
+for anything else. An empty diff, an unknown ref or any git error also prints
+`full`, with a warning on stderr, so the gate runs whenever the classifier is
+unsure. To see the verdict before you open a promotion:
+
+```bash
+python python/scripts/release_scope.py --base origin/main --head origin/develop
+```
+
+A docs-only promotion still needs `ci-ok` green on its PR and still merges
+with a no-fast-forward merge commit. It gets no tag, no GitHub Release and no
+PyPI upload, like a [docs hotfix](#docs-hotfix-no-version). Only `website/**`,
+`docs/**` and root-level `.md` files count as docs here. A change to
+`.github/workflows/docs.yml`, which a docs hotfix may also touch, is code to the
+classifier, so a promotion carrying it is `full`. A promotion with one code
+change anywhere in its diff is `full` and runs the whole gate, including the
+acceptance run.
 
 ## Hotfix releases
 
