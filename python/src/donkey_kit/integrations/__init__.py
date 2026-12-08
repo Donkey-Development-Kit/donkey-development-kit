@@ -117,12 +117,13 @@ class AdapterSpec:
     cls: str
     extra: str
     #: Whether this adapter is held to the conformance suite in CI (`BG §1.8`).
-    #: The roster is deliberately "five deep, three shallow": LangGraph, the
-    #: OpenAI Agents SDK, Google ADK, Strands Agents and Microsoft Agent Framework
-    #: are conformance-tested; the other three are supported at
-    #: ``connection_kwargs()`` only. A deep adapter is promoted from demand
-    #: evidence, one at a time (the Agents SDK by Phase 1 demand, #223; ADK, #1959;
-    #: Strands, #1960; Agent Framework, #2135; #244) — never guessed up front.
+    #: The roster is deliberately "six deep, two shallow": LangGraph, the
+    #: OpenAI Agents SDK, Google ADK, Strands Agents, Microsoft Agent Framework and
+    #: the Anthropic SDK are conformance-tested; the other two (CrewAI, LlamaIndex)
+    #: are supported at ``connection_kwargs()`` only. A deep adapter is promoted
+    #: from demand evidence, one at a time (the Agents SDK by Phase 1 demand, #223;
+    #: ADK, #1959; Strands, #1960; Agent Framework, #2135; Anthropic SDK, #2136;
+    #: #244) — never guessed up front.
     #: Replaces the retired Tier 1/Tier 2 split (#197).
     conformance_tested: bool
     #: The modules the adapter's factories need, probed with
@@ -192,10 +193,10 @@ def missing_framework_error(extra: str, missing: str | None = None) -> ImportErr
     )
 
 
-# Five deep, three shallow (`BG §1.8`, #197, #223, #1959, #1960, #2135): LangGraph,
-# the OpenAI Agents SDK, Google ADK, Strands Agents and Microsoft Agent Framework
-# are conformance-tested; the other three are supported at ``connection_kwargs()``
-# only. All eight keep their
+# Six deep, two shallow (`BG §1.8`, #197, #223, #1959, #1960, #2135, #2136): LangGraph,
+# the OpenAI Agents SDK, Google ADK, Strands Agents, Microsoft Agent Framework and
+# the Anthropic SDK are conformance-tested; the other two (CrewAI, LlamaIndex) are
+# supported at ``connection_kwargs()`` only. All eight keep their
 # adapter, extra, and module-level factory — this is a support-tier flag, not a
 # removal.
 ADAPTERS: dict[str, AdapterSpec] = {
@@ -247,7 +248,7 @@ ADAPTERS: dict[str, AdapterSpec] = {
         ".anthropic",
         "AnthropicAdapter",
         "anthropic",
-        conformance_tested=False,
+        conformance_tested=True,
         probe=("anthropic",),
     ),
     "crewai": AdapterSpec(

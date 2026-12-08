@@ -169,6 +169,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,agent_framework,local,otel]" --group dev '
         "-c constraints/agent-framework-demo-py3.11.txt"
     ),
+    "anthropic-demo": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,anthropic,local,otel]" --group dev '
+        "-c constraints/anthropic-demo-py3.11.txt"
+    ),
     "docs-llms-drift": None,
     "docs-site": None,
     "renovate-config": None,
@@ -673,6 +678,27 @@ def agent_framework_demo(session: nox.Session) -> None:
             "-q",
             "--donkey-conformance",
             "--donkey-agent=examples.agent_framework.main:build",
+            f"--donkey-mode={mode}",
+        )
+
+
+@nox.session(name="anthropic-demo", python="3.11")
+def anthropic_demo(session: nox.Session) -> None:
+    """The sixth deep adapter's Scenario A, then through conformance in both modes
+    (#2136, BG §1.8). The constraints lock pins one anthropic major (2.x, the current
+    one); the anthropic-stacks job covers both majors (#701)."""
+    _install(session, "anthropic-demo")
+    # No mypy step: the anthropic example is typed against the SDK, and
+    # typecheck-and-lint already covers examples.anthropic (unlike langgraph-demo, #721).
+    _bounded(session, 120, "-m", "examples.anthropic.main")
+    for mode in ("in-process", "server"):
+        session.run(
+            "python",
+            "-m",
+            "pytest",
+            "-q",
+            "--donkey-conformance",
+            "--donkey-agent=examples.anthropic.main:build",
             f"--donkey-mode={mode}",
         )
 

@@ -104,7 +104,7 @@ def test_module_level_factory_matches_method(monkeypatch: pytest.MonkeyPatch) ->
     assert model.temperature == 0.1  # kwargs pass through
 
 
-# --- connection_kwargs() works for all eight (five deep, three shallow; #197, #1959, #2135) ---
+# --- connection_kwargs() works for all eight (six deep, two shallow; #197, #1959, #2136) ---
 #
 # The roster cut (BG §1.8) leaves seven frameworks supported at connection_kwargs()
 # only, so that accessor is their entire governed surface — each gets a test here
@@ -244,21 +244,24 @@ def test_openai_agents_connection_kwargs_carry_governed_client() -> None:
     assert client.max_retries == 0  # we retry in transport (BG §1.1)
 
 
-def test_five_deep_adapters_are_conformance_tested() -> None:
-    """Five deep, three shallow (BG §1.8, #197): LangGraph, the OpenAI Agents SDK
+def test_six_deep_adapters_are_conformance_tested() -> None:
+    """Six deep, two shallow (BG §1.8, #197): LangGraph, the OpenAI Agents SDK
     (promoted by Phase 1 demand, #223), Google ADK (#1959), Strands Agents
-    (#1960) and Microsoft Agent Framework (#2135) are the conformance-tested
-    adapters; the other three are present in the registry but supported at
-    connection_kwargs() only — no code deletion."""
+    (#1960), Microsoft Agent Framework (#2135) and the Anthropic SDK (#2136) are
+    the conformance-tested adapters; the other two (CrewAI, LlamaIndex) are present
+    in the registry but supported at connection_kwargs() only — no code deletion."""
     from donkey_kit.integrations import ADAPTERS
 
     tested = {k for k, spec in ADAPTERS.items() if spec.conformance_tested}
-    assert tested == {"langgraph", "openai_agents", "adk", "strands", "agent_framework"}
-    assert set(ADAPTERS) - tested == {
+    assert tested == {
+        "langgraph",
+        "openai_agents",
+        "adk",
+        "strands",
+        "agent_framework",
         "anthropic",
-        "crewai",
-        "llamaindex",
     }
+    assert set(ADAPTERS) - tested == {"crewai", "llamaindex"}
 
 
 # --- Agent Framework behavior (BG §1.2) -------------------------------------

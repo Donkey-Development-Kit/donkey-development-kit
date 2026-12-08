@@ -206,6 +206,7 @@ def test_every_adapter_factory_has_a_ledger_status() -> None:
     assert by_call["donkey.adk.gemini()"].conformance_tested
     assert by_call["donkey.strands.model()"].conformance_tested
     assert by_call["donkey.agent_framework.chat_client()"].conformance_tested
+    assert by_call["donkey.anthropic.client()"].conformance_tested
 
 
 def test_ledger_status_labels_are_never_invented() -> None:
