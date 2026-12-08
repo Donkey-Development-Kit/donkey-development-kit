@@ -48,6 +48,7 @@ when they may change, is in [API stability](docs/api-stability.md).
   - [Google ADK is a conformance-tested adapter (not breaking)](#google-adk-is-a-conformance-tested-adapter-not-breaking)
   - [Strands Agents is a conformance-tested adapter (not breaking)](#strands-agents-is-a-conformance-tested-adapter-not-breaking)
   - [MS Agent Framework is a conformance-tested adapter (not breaking)](#ms-agent-framework-is-a-conformance-tested-adapter-not-breaking)
+  - [Anthropic SDK is a conformance-tested adapter (not breaking)](#anthropic-sdk-is-a-conformance-tested-adapter-not-breaking)
   - [New public names (not breaking)](#new-public-names-not-breaking)
   - [If you used a 0.2.0 pre-release](#if-you-used-a-020-pre-release)
 - [0.1.3: no breaking changes](#013-no-breaking-changes)
@@ -866,6 +867,20 @@ kit on every pull request, and the nightly matrix re-runs it against the newest
 Pass `policy_middleware()` to the `Agent` (`middleware=[...]`) so a proxy
 refusal ends the run as the typed error (`PIIDetected`, `TokenBudgetExceeded`)
 instead of the framework's generic `ChatClientException`; the example does.
+
+### Anthropic SDK is a conformance-tested adapter (not breaking)
+
+`donkey.anthropic` moves to the conformance-tested tier next to LangGraph, the
+OpenAI Agents SDK, Google ADK, Strands and Agent Framework (#2136). Nothing about
+`client()` or `connection_kwargs()` changes, and `client()` still returns the
+native async `AsyncAnthropic`; there is no sync factory (#736). CI now runs the
+Anthropic example's `build()` through the customer conformance kit on every pull
+request (the `anthropic-demo` job), and the nightly matrix re-runs it against the
+newest `anthropic`. No asserted exemption is added for Anthropic.
+
+A proxy refusal reaches an `AsyncAnthropic` caller as the SDK's `APIStatusError`.
+To get the typed error (`PIIDetected`, `TokenBudgetExceeded`), map it with
+`classify(exc.response)`, as the example's agent does.
 
 ### New public names (not breaking)
 

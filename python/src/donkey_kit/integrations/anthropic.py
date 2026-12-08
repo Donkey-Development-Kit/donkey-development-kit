@@ -1,6 +1,9 @@
 """Anthropic SDK adapter (``donkey.anthropic``) (BG §1.8).
 
-Supported at connection_kwargs() — not conformance-tested (BG §1.8).
+A deep, conformance-tested adapter (BG §1.8, #2136): ``build()`` in the shipped
+example runs the public conformance kit in CI, and ``client()`` is the native entry
+point. ``connection_kwargs()`` returns the same governed settings for building the
+native client yourself.
 
 Returns a native ``anthropic.AsyncAnthropic`` client bound to the proxy. Because
 we construct the client ourselves and hand it an http client that sends through
@@ -83,8 +86,9 @@ class AnthropicAdapter(Adapter):
     ``AsyncAnthropic``. ``connection_kwargs()`` returns the same settings for
     building it yourself.
 
-    Supported at ``connection_kwargs()`` only (`BG §1.8`): that accessor is the
-    supported surface, and the factories are conveniences over it.
+    A deep, conformance-tested adapter (`BG §1.8`, #2136): the shipped example's
+    ``build(donkey)`` runs the public conformance kit in CI. ``connection_kwargs()``
+    returns the same governed settings for building the native client yourself.
 
     Raises:
         ImportError: ``donkey.anthropic`` was read without the ``anthropic`` extra

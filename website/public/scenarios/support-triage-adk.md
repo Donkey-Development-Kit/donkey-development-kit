@@ -153,6 +153,8 @@ is the verified surface, and everything after is the framework's own runtime.
   same job on the fourth.
 - [Support triage with Microsoft Agent Framework](https://docs.donkey-kit.dev/scenarios/support-triage-agent-framework.md)
   — the same job on the fifth.
+- [Support triage with the Anthropic SDK](https://docs.donkey-kit.dev/scenarios/support-triage-anthropic.md)
+  — the same job on the sixth.
 - [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) — `model()`, `gemini()` and the manual
   equivalent.
 - [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands

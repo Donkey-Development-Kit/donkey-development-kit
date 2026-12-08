@@ -5,8 +5,8 @@ Status: Offline-verified. Shipped and verified offline; no live gateway round-tr
 No adapter returns a wrapper. `donkey.langgraph.chat_model(...)` hands back a
 real `langchain_openai.ChatOpenAI`, so everything your framework can do with a
 model still works and nothing new appears in your stack traces. LangGraph, the
-OpenAI Agents SDK, Google ADK, Strands Agents and Microsoft Agent Framework are the
-deep, conformance-gated adapters; the other three are supported at `connection_kwargs()` — the SDK gives you the base URL,
+OpenAI Agents SDK, Google ADK, Strands Agents, Microsoft Agent Framework and the Anthropic SDK are the
+deep, conformance-gated adapters; the other two (CrewAI and LlamaIndex) are supported at `connection_kwargs()` — the SDK gives you the base URL,
 headers and client configuration, and you pass them to the framework's own
 constructor. The
 companion example covers model handles: `resolve()` gives a local capability

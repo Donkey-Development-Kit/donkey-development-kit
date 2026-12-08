@@ -227,6 +227,17 @@ _COMBOS: tuple[Combo, ...] = (
         "agent-framework-middleware",
         requirements=("httpx<0.29",),
     ),
+    # One anthropic major, pinned here: 2.x, the current major an unpinned install
+    # resolves to today. anthropic-stacks covers both majors (1.x on the httpx2 bridge,
+    # #701, and the shared client on <1) in CI; this lock is the demo's own resolve (#2136).
+    Combo(
+        "anthropic-demo",
+        ("llm", "anthropic", "local", "otel"),
+        True,
+        ("3.11",),
+        "anthropic-demo",
+        requirements=("anthropic>=2,<3",),
+    ),
     Combo(
         "llamaindex-transport",
         ("llm", "llamaindex"),
