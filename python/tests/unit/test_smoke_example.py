@@ -50,7 +50,15 @@ def test_smoke_with_the_framework_missing_raises(
         asyncio.run(script.smoke(attr))
 
 
-_DEEP = {"langgraph", "openai_agents", "adk", "strands", "agent_framework", "anthropic"}
+_DEEP = {
+    "langgraph",
+    "openai_agents",
+    "adk",
+    "strands",
+    "agent_framework",
+    "anthropic",
+    "llamaindex",
+}
 
 
 @pytest.mark.parametrize("attr", sorted(set(_EXAMPLES) - _DEEP))
@@ -59,7 +67,7 @@ def test_example_with_the_framework_missing_still_exits_zero(
 ) -> None:
     # The deep adapters' simulator demos own a different missing-framework path
     # (their own smoke: the langgraph-demo, openai-agents-demo, adk-demo, strands-demo,
-    # agent-framework-demo and anthropic-demo jobs).
+    # agent-framework-demo, anthropic-demo and llamaindex-demo jobs).
     # ADK's `--live` mode keeps the print-guidance-and-return path, but a bare
     # `main()` now runs the simulator demo (#1959, #1960).
     _hide_framework(attr, monkeypatch)

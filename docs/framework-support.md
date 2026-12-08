@@ -41,7 +41,7 @@ install takes each framework's newest release.
 |  |  |  | `openai` | 2.45 | 3.59.0 |  |
 | Anthropic SDK | **Conformance-tested** | `[anthropic]` | `anthropic` | 0.116 | 2.14.0 | None known |
 | CrewAI | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.45 | None known |
-| LlamaIndex | `connection_kwargs()` | `[llamaindex]` | `llama-index-llms-openai-like` | 0.8 | 0.9.0 | None known |
+| LlamaIndex | **Conformance-tested** | `[llamaindex]` | `llama-index-llms-openai-like` | 0.8 | 0.9.0 | None known |
 
 ## Where each column comes from
 

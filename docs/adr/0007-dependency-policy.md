@@ -38,9 +38,9 @@ encoded as pins. What the repo does today:
   base gates, a `pip install --dry-run ".[all]"` on Python 3.10 to 3.12, and,
   for the conformance-tested adapters only (`BG §1.8`: LangGraph, the
   OpenAI Agents SDK since #223, Google ADK since #1959, Strands Agents
-  since #1960, Microsoft Agent Framework since #2135, and the Anthropic SDK since #2136), the signature check, the
-  example smoke and `pytest`, all against the newest releases. The other two framework extras (CrewAI and LlamaIndex)
-  aren't in it.
+  since #1960, Microsoft Agent Framework since #2135, the Anthropic SDK since #2136, and LlamaIndex since #2137), the signature check, the
+  example smoke and `pytest`, all against the newest releases. The other framework extra (CrewAI)
+  isn't in it.
 
 ## Decision
 

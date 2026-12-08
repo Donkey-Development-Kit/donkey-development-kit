@@ -162,6 +162,8 @@ the client and the transport, and everything after is Anthropic's own runtime.
   same job on the fourth.
 - [Support triage with Microsoft Agent Framework](https://docs.donkey-kit.dev/scenarios/support-triage-agent-framework.md)
   — the same job on the fifth.
+- [Support triage with LlamaIndex](https://docs.donkey-kit.dev/scenarios/support-triage-llamaindex.md)
+  — the same job on the seventh.
 - [Anthropic SDK](https://docs.donkey-kit.dev/frameworks/anthropic.md) — `client()`, `connection_kwargs()`,
   the native Anthropic route and the manual equivalent.
 - [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands

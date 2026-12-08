@@ -68,10 +68,9 @@ from typing import Any
 #  the distribution the framework's extra installs — "installed" means it is present)
 # This stays the FULL eight-framework roster so the offline signature check can be
 # run on demand for any of them. Only LangGraph, the OpenAI Agents SDK, Google ADK,
-# Strands Agents, Microsoft Agent Framework and the Anthropic SDK are
+# Strands Agents, Microsoft Agent Framework, the Anthropic SDK and LlamaIndex are
 # conformance-tested and carried in the nightly matrix (BG §1.8, #197, #223, #1959,
-# #1960, #2135, #2136); CrewAI and LlamaIndex are supported at connection_kwargs()
-# only.
+# #1960, #2135, #2136, #2137); CrewAI is supported at connection_kwargs() only.
 # `--only <fw>` targets one framework.
 FRAMEWORKS: list[tuple[str, str, str, str, str]] = [
     (
