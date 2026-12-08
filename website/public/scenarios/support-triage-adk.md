@@ -151,6 +151,8 @@ is the verified surface, and everything after is the framework's own runtime.
   — the same job on the second.
 - [Support triage with Strands Agents](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md) — the
   same job on the fourth.
+- [Support triage with Microsoft Agent Framework](https://docs.donkey-kit.dev/scenarios/support-triage-agent-framework.md)
+  — the same job on the fifth.
 - [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) — `model()`, `gemini()` and the manual
   equivalent.
 - [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands

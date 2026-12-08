@@ -112,6 +112,8 @@ is the framework's own runtime.
   on the third deep adapter, through `InMemoryRunner`.
 - [Support triage with Strands Agents](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md) — the
   same job on the fourth deep adapter, through `Agent.invoke_async`.
+- [Support triage with Microsoft Agent Framework](https://docs.donkey-kit.dev/scenarios/support-triage-agent-framework.md)
+  — the same job on the fifth deep adapter, through `Agent.run`.
 - [Nightly batch](https://docs.donkey-kit.dev/scenarios/nightly-batch.md) — the same governance, applied to an
   unattended overnight job that paces itself against a budget window.
 - [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands
