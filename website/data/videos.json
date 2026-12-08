@@ -26,5 +26,33 @@
     "tag": "Tutorial",
     "page": "/scenarios/support-triage",
     "issue": 2036
+  },
+  "ddk-why-gateway-aware": {
+    "title": "Why gateway-aware agents?",
+    "module": "Get started",
+    "tag": "Intro",
+    "page": "/",
+    "issue": 2028
+  },
+  "ddk-site-tour": {
+    "title": "A tour of this site",
+    "module": "Get started",
+    "tag": "Intro",
+    "page": "/feature-overview",
+    "issue": 2028
+  },
+  "ddk-native-objects": {
+    "title": "Native objects, never wrappers",
+    "module": "Connect",
+    "tag": "Feature",
+    "page": "/frameworks/langgraph",
+    "issue": 2030
+  },
+  "ddk-routing-fallback": {
+    "title": "Routing and fallback",
+    "module": "Connect",
+    "tag": "Feature",
+    "page": "/frameworks/routing",
+    "issue": 2030
   }
 }

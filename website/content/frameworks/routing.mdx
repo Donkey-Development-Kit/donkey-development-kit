@@ -3,7 +3,7 @@ description: How DDK reports the provider and model the gateway actually served,
 status: live
 ---
 
-import { Badge } from '../../components'
+import { Badge, Watch } from '../../components'
 
 # Routing & fallback
 
@@ -57,6 +57,8 @@ upstream provider's id), `api_instance_id` and `environment_id` (which gateway
 instance served it), and the token counts including cached and reasoning
 tokens. The [gateway identity example](/examples/general/gateway-identity) walks
 through every field.
+
+<Watch id="ddk-routing-fallback" />
 
 ## When `last_call` is unavailable
 

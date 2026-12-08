@@ -106,6 +106,8 @@ test('every page that embeds a Watch is a page the map names', async () => {
     const src = await readFile(file, 'utf8')
     if (watchIds(src).length === 0) continue
     const route = '/' + file.slice(CONTENT.length + 1).replace(/(\/index)?\.mdx$/, '')
+    // the home page is content/index.mdx: its route is '/', not '/index'
+    if (route === '/index') { assert.ok(pages.has('/'), '/ embeds a video but no map entry points at it'); continue }
     if (route === '/video-gallery') continue
     assert.ok(pages.has(route), `${route} embeds a video but no map entry points at it`)
   }
