@@ -163,6 +163,8 @@ after is the framework's own runtime.
   — the same job on the second.
 - [Support triage with Google ADK](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md) — the same job
   on the third.
+- [Support triage with Microsoft Agent Framework](https://docs.donkey-kit.dev/scenarios/support-triage-agent-framework.md)
+  — the same job on the fifth.
 - [Strands Agents](https://docs.donkey-kit.dev/frameworks/strands.md) — `model()`, the hooks, streaming and
   the manual equivalent.
 - [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands

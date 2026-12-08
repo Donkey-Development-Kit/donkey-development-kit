@@ -1,6 +1,8 @@
 """Microsoft Agent Framework adapter (BG §1.8).
 
-Supported at connection_kwargs() — not conformance-tested (BG §1.8).
+A deep, conformance-tested adapter (BG §1.8, #2135): ``build()`` in the shipped
+example runs the public conformance kit in CI, and ``chat_client()`` is the native
+entry point.
 
 Current Python surface is ``from agent_framework import Agent`` with
 ``Agent(client=<ChatClient>, name=..., instructions=...)``. agent-framework-openai
@@ -63,8 +65,9 @@ class AgentFrameworkAdapter(Adapter):
     ``OpenAIChatClient``. ``connection_kwargs()`` returns the same settings for
     building it yourself.
 
-    Supported at ``connection_kwargs()`` only (`BG §1.8`): that accessor is the
-    supported surface, and the factories are conveniences over it.
+    A deep, conformance-tested adapter (`BG §1.8`, #2135): the shipped example's
+    ``build(donkey)`` runs the public conformance kit in CI. ``connection_kwargs()``
+    returns the same governed settings for building the native object yourself.
 
     The chat clients send through the SDK's shared client, so a call carries the
     run's correlation id and populates ``donkey.last_call`` (#740).

@@ -15,9 +15,11 @@ rejection with the SDK's typed refusal.
   [Version compatibility](https://docs.donkey-kit.dev/frameworks/compatibility.md).
 - `policy_middleware()`, which ends a run on a proxy refusal with a typed
   `PolicyViolation` such as `PIIDetected`.
-- Supported at `connection_kwargs()`. The client gets an `async_client` that
+- Conformance-tested, the fifth deep adapter after LangGraph, the OpenAI Agents
+  SDK, Google ADK and Strands (#2135). The client gets an `async_client` that
   sends through the SDK's shared HTTP client, so per-run correlation, retries,
   spans, `donkey.last_call` and the `jwt`-mode JWT apply (see [Notes](#notes)).
+  See the [support-triage walkthrough](https://docs.donkey-kit.dev/scenarios/support-triage-agent-framework.md).
 
 **Listed upstream.** Microsoft Agent Framework lists DDK as "Donkey Development Kit"
 under Middleware in its
@@ -199,6 +201,12 @@ missing from your installed version, `policy_middleware()` raises a
   (no call yet in this context) on a `Donkey` that resolved only adapters like
   this one reports `status == LastCallStatus.UNOBSERVED`, and `OBSERVED` once
   a call has returned.
+
+- **Conformance.** CI runs the example's `build()` through the
+  [conformance plugin](https://docs.donkey-kit.dev/testing.md) on every pull request, and the nightly matrix
+  re-runs it against the newest `agent-framework`. The one asserted exemption,
+  `multi_tool_multi_server` on `ToolSet.agent_framework()` (each MCP server binds
+  as one `MCPStreamableHTTPTool`), stays in the README's exemptions table.
 
 See the [error taxonomy](https://docs.donkey-kit.dev/errors.md) for the full `PolicyViolation` hierarchy
 that `policy_middleware()` raises.
