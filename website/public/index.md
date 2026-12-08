@@ -17,6 +17,8 @@
 
 ## Why gateway awareness
 
+Video: [Why gateway-aware agents?](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-why-gateway-aware.mp4) (2:00)
+
 Enterprises put a gateway in front of their AI traffic for good reasons: one
 place to authenticate every caller, meter every token, block personal data,
 stop prompt injection and attribute cost to the team that spent it. MuleSoft

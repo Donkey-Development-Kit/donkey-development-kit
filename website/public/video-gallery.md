@@ -10,7 +10,14 @@ sits next to the docs page it relates to.
 - [Use DDK with your coding agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-coding-agent.mp4): Feature, 1:13. Related docs: [/use-with-your-agent](https://docs.donkey-kit.dev/use-with-your-agent.md)
 - [Init and doctor](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-init-doctor.mp4): Feature, 2:07. Related docs: [/cli/setup](https://docs.donkey-kit.dev/cli/setup.md)
 - [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4): Feature, 2:09. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
+- [Why gateway-aware agents?](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-why-gateway-aware.mp4): Intro, 2:00. Related docs: [/](https://docs.donkey-kit.dev/)
+- [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4): Intro, 2:21. Related docs: [/feature-overview](https://docs.donkey-kit.dev/feature-overview.md)
 
 ## Tutorials
 
 - Support triage with LangGraph: Tutorial, Coming soon. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+
+## Connect
+
+- [Native objects, never wrappers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-native-objects.mp4): Feature, 2:21. Related docs: [/frameworks/langgraph](https://docs.donkey-kit.dev/frameworks/langgraph.md)
+- [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4): Feature, 2:43. Related docs: [/frameworks/routing](https://docs.donkey-kit.dev/frameworks/routing.md)

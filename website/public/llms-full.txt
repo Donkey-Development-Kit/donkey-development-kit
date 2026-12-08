@@ -27,6 +27,8 @@ Source: https://docs.donkey-kit.dev/index.md
 
 ## Why gateway awareness
 
+Video: [Why gateway-aware agents?](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-why-gateway-aware.mp4) (2:00)
+
 Enterprises put a gateway in front of their AI traffic for good reasons: one
 place to authenticate every caller, meter every token, block personal data,
 stop prompt injection and attribute cost to the team that spent it. MuleSoft
@@ -603,6 +605,8 @@ DDK is **gateway-aware**: control stays at the proxy, efficiency moves into the
 agent. The gateway enforces policy; DDK makes each decision visible and
 actionable in your code, so the agent reacts to a refusal, paces its budget and
 reports what it did.
+
+Video: [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4) (2:21)
 
 Everything below hangs off a single shared transport inside your process — the
 one place where every request enters and every response leaves. Each capability
@@ -1432,6 +1436,8 @@ upstream provider's id), `api_instance_id` and `environment_id` (which gateway
 instance served it), and the token counts including cached and reasoning
 tokens. The [gateway identity example](https://docs.donkey-kit.dev/examples/general/gateway-identity.md) walks
 through every field.
+
+Video: [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4) (2:43)
 
 ## When `last_call` is unavailable
 
@@ -17366,10 +17372,17 @@ sits next to the docs page it relates to.
 - [Use DDK with your coding agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-coding-agent.mp4): Feature, 1:13. Related docs: [/use-with-your-agent](https://docs.donkey-kit.dev/use-with-your-agent.md)
 - [Init and doctor](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-init-doctor.mp4): Feature, 2:07. Related docs: [/cli/setup](https://docs.donkey-kit.dev/cli/setup.md)
 - [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4): Feature, 2:09. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
+- [Why gateway-aware agents?](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-why-gateway-aware.mp4): Intro, 2:00. Related docs: [/](https://docs.donkey-kit.dev/)
+- [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4): Intro, 2:21. Related docs: [/feature-overview](https://docs.donkey-kit.dev/feature-overview.md)
 
 ## Tutorials
 
 - Support triage with LangGraph: Tutorial, Coming soon. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+
+## Connect
+
+- [Native objects, never wrappers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-native-objects.mp4): Feature, 2:21. Related docs: [/frameworks/langgraph](https://docs.donkey-kit.dev/frameworks/langgraph.md)
+- [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4): Feature, 2:43. Related docs: [/frameworks/routing](https://docs.donkey-kit.dev/frameworks/routing.md)
 
 ---
 

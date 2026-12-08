@@ -52,6 +52,8 @@ instance served it), and the token counts including cached and reasoning
 tokens. The [gateway identity example](https://docs.donkey-kit.dev/examples/general/gateway-identity.md) walks
 through every field.
 
+Video: [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4) (2:43)
+
 ## When `last_call` is unavailable
 
 `donkey.last_call` is populated only when the governed response passes through
