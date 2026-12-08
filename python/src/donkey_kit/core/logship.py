@@ -270,14 +270,15 @@ def _send(
     # The floor: one ``LogRecord`` carrying the ids and the provider's resource.
     from opentelemetry.sdk._logs import LogRecord
 
+    # Outside a span the ids are the invalid-context zeros, never ``None``: the OTLP
+    # encoder at the 1.24 floor calls ``to_bytes`` on them and drops the whole batch.
     span_context = trace.get_current_span(context).get_span_context()
-    valid = span_context.is_valid
     logger.emit(
         LogRecord(
             timestamp=time.time_ns(),
-            trace_id=span_context.trace_id if valid else None,
-            span_id=span_context.span_id if valid else None,
-            trace_flags=span_context.trace_flags if valid else None,
+            trace_id=span_context.trace_id,
+            span_id=span_context.span_id,
+            trace_flags=span_context.trace_flags,
             severity_text=severity,
             severity_number=number,
             body=body,
