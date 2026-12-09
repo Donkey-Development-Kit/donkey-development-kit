@@ -137,6 +137,39 @@ kept on `.framework_error`. Without it, you get LlamaIndex's generic
 `donkey_kit.integrations.llamaindex.typed_refusals()` does the same without a
 `Donkey` instance.
 
+## `donkey.last_call` after an agent run
+
+Every model call goes through the SDK's shared HTTP client, so the SDK records
+it. `last_call` is contextvar-scoped, though, and a LlamaIndex agent runs its
+model calls in a task its workflow spawns. After `await agent.run(...)` the
+caller reads `UNOBSERVED`. To read every call, add an event handler to
+LlamaIndex's instrumentation dispatcher. It runs in the same task as the call,
+right after the response returns:
+
+```python
+from llama_index.core.agent.workflow import FunctionAgent
+from llama_index.core.instrumentation import get_dispatcher
+from llama_index.core.instrumentation.event_handlers import BaseEventHandler
+from llama_index.core.instrumentation.events.llm import LLMChatEndEvent
+
+class LastCallHandler(BaseEventHandler):
+    def handle(self, event, **kwargs):
+        if isinstance(event, LLMChatEndEvent):
+            r = donkey.last_call
+            print(r.request_id, r.input_tokens, r.output_tokens)
+
+get_dispatcher().add_event_handler(LastCallHandler())
+
+agent = FunctionAgent(tools=[], llm=donkey.llamaindex.llm("gpt-4o"))
+await agent.run(user_msg="hello")
+```
+
+The SDK does not bridge a whole agent run back to the caller. A run can send
+model calls side by side, and one record for the caller would be whichever
+landed last. `last_call` stays per call, as it does for the
+[OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md#donkeylast_call) and
+[ADK](https://docs.donkey-kit.dev/frameworks/adk.md#native-gemini).
+
 ## Notes
 
 - **Always set `is_chat_model=True`.** `OpenAILike` defaults to
@@ -165,7 +198,12 @@ kept on `.framework_error`. Without it, you get LlamaIndex's generic
 - **`donkey.last_call` is set in the context that made the call.** A cold read
   (no call yet in this context) on a `Donkey` that resolved only adapters like
   this one reports `status == LastCallStatus.UNOBSERVED`, and `OBSERVED` once
-  a call has returned.
+  a call has returned. A direct call (`await llm.acomplete(...)`) records in
+  your context. An agent run does not: `FunctionAgent.run` sends each model call
+  from a task its workflow spawns, so after the run the caller still reads
+  `UNOBSERVED`, although the SDK observed every call. To read the record, use a
+  LlamaIndex instrumentation event handler, which runs in the call's own task
+  ([`donkey.last_call` after an agent run](#donkeylast_call-after-an-agent-run)).
 - **`jwt` mode is async-only.** `acomplete()` / `achat()` carry the JWT; sync
   `complete()` / `chat()` go through the blocking client, which can't fetch
   one, so they raise `ConfigError` before sending anything.
