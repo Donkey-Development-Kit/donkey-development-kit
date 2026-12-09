@@ -125,6 +125,8 @@ the gateway.
 
 ## Before and after
 
+Video: [DDK in three minutes](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-three-minutes.mp4) (2:28)
+
 Take the most ordinary piece of agent code there is: one model call.
 
 **Without DDK**, a stock client talks straight to the model provider. It works

@@ -1,4 +1,11 @@
 {
+  "ddk-three-minutes": {
+    "title": "DDK in three minutes",
+    "module": "Get started",
+    "tag": "Intro",
+    "page": "/",
+    "issue": 2028
+  },
   "ddk-coding-agent": {
     "title": "Use DDK with your coding agent",
     "module": "Get started",
