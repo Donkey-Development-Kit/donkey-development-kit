@@ -61,5 +61,12 @@
     "tag": "Feature",
     "page": "/frameworks/routing",
     "issue": 2030
+  },
+  "ddk-version-compat": {
+    "title": "Version compatibility and the extras",
+    "module": "Connect",
+    "tag": "Feature",
+    "page": "/frameworks/compatibility",
+    "issue": 2030
   }
 }
