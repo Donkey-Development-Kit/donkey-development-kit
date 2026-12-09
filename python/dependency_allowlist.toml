@@ -188,7 +188,7 @@ reason = "release: the build backend ([build-system]); listed in the release gro
 reviewed = 2026-10-10
 
 [packages.cyclonedx-bom]
-reason = "release: `cyclonedx-py environment` writes the CycloneDX SBOM of the built wheel in both publish workflows and in release-draft.yml, and its cyclonedx-python-lib validates the document against the schema in scripts/finalize_sbom.py (#2092)."
+reason = "release: `cyclonedx-py environment` writes the CycloneDX SBOM of the built wheel in both publish workflows and in release-draft.yml, and its cyclonedx-python-lib validates the document against the schema in scripts/finalize_sbom.py (#2092), which also stamps the SBOM's `metadata.authors` and `metadata.lifecycles` (phase `build`) and fails without them (#2167)."
 reviewed = 2026-12-05
 
 [packages.uv]
