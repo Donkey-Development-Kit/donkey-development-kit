@@ -10,8 +10,9 @@ Modes, by fidelity (BG §2.5):
     already-computed schemas. Importing user code EXECUTES it → require an
     explicit entrypoint; tool definitions must be import-safe.
   * ``auto:live``   — highest fidelity: run the server, MCP initialize +
-    tools/list. Captures dynamic registration. An in-process MCP server object
-    only: the protocol runs over the MCP SDK's in-memory transport.
+    tools/list. Captures dynamic registration. Takes an in-process MCP server
+    object (the MCP SDK's in-memory transport) or the URL of a running
+    streamable-HTTP server (#1251).
   * ``auto:check``  — generate (as ``auto``), diff against a committed
     descriptor, fail on mismatch. The CI-friendly mode.
 
@@ -33,7 +34,8 @@ import importlib
 import inspect
 import json
 import os
-from collections.abc import Callable, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping
+from contextlib import asynccontextmanager
 from typing import Any
 
 from ..core import _verify
@@ -70,6 +72,7 @@ async def derive_descriptor(
     *,
     mode: DerivationMode = "auto",
     against: str | os.PathLike[str] | None = None,
+    headers: Mapping[str, str] | None = None,
 ) -> dict[str, object]:
     """Derive an MCP tool manifest from code (BG §2.5).
 
@@ -82,6 +85,10 @@ async def derive_descriptor(
 
     ``mode="auto:live"`` needs an MCP server and lists its tools over the MCP
     protocol (initialize + ``tools/list``) instead of reading the object.
+    ``entrypoint`` may also be the URL of a running streamable-HTTP MCP server
+    (``http://`` or ``https://``), which only ``mode="auto:live"`` accepts.
+    ``headers`` (URL only) are sent on every request to that server, for example
+    ``{"Authorization": "Bearer …"}``. They are never logged.
     ``mode="auto:check"`` derives as ``auto`` and raises
     :class:`DescriptorMismatch` unless the result equals the JSON file at
     ``against``.
@@ -94,16 +101,17 @@ async def derive_descriptor(
         raise ValueError(f"mode must be one of {', '.join(_MODES)}, not {mode!r}.")
     if (mode == "auto:check") != (against is not None):
         raise ValueError("against= is required with mode='auto:check' and only with it.")
-    target = _resolve(entrypoint)
-    if mode == "auto:live":
-        if not _is_mcp_server(target):
-            raise TypeError(
-                f"mode='auto:live' needs an MCP server, but {entrypoint!r} is a "
-                f"{_type_name(target)}. Framework tools have no protocol surface; use mode='auto'."
+    if _is_url(entrypoint):
+        if mode != "auto:live":
+            raise ValueError(
+                f"a URL entrypoint needs mode='auto:live', not {mode!r}: "
+                "only a running MCP server has a URL."
             )
-        tools = await _live_mcp_tools(target)
+        tools = await _live_mcp_url(entrypoint, headers)
     else:
-        tools = await _describe(target)
+        if headers is not None:
+            raise ValueError("headers= applies only to a URL entrypoint with mode='auto:live'.")
+        tools = await _derive_from_object(entrypoint, mode)
     names = [tool["name"] for tool in tools]
     duplicates = sorted({name for name in names if names.count(name) > 1})
     if duplicates:
@@ -120,6 +128,22 @@ async def derive_descriptor(
                 "Regenerate the committed file with mode='auto' if the change is intended."
             )
     return descriptor
+
+
+async def _derive_from_object(entrypoint: str, mode: DerivationMode) -> list[_Tool]:
+    target = _resolve(entrypoint)
+    if mode == "auto:live":
+        if not _is_mcp_server(target):
+            raise TypeError(
+                f"mode='auto:live' needs an MCP server, but {entrypoint!r} is a "
+                f"{_type_name(target)}. Framework tools have no protocol surface; use mode='auto'."
+            )
+        return await _live_mcp_tools(target)
+    return await _describe(target)
+
+
+def _is_url(entrypoint: str) -> bool:
+    return entrypoint.lower().startswith(("http://", "https://"))
 
 
 # --- entrypoint resolution ----------------------------------------------------
@@ -316,6 +340,43 @@ async def _live_mcp_tools(server: Any) -> list[_Tool]:
         async with create_connected_server_and_client_session(server) as session:
             result = await session.list_tools()
     return [_mcp_tool(tool) for tool in result.tools]
+
+
+async def _live_mcp_url(url: str, headers: Mapping[str, str] | None) -> list[_Tool]:
+    # The same protocol as _live_mcp_tools(), over streamable HTTP. The headers
+    # live on the SDK's own HTTP client, which is httpx on mcp 1.x and httpx2 on
+    # 2.x (mcp 2.x moved to httpx2). Nothing else keeps them, and nothing logs them.
+    import mcp
+    from mcp.client.streamable_http import streamable_http_client
+
+    if getattr(mcp, "Client", None) is not None:
+        import httpx2
+
+        async with _http_client(httpx2.AsyncClient, headers) as http:
+            async with mcp.Client(streamable_http_client(url, http_client=http)) as client:
+                result = await client.list_tools()
+    else:
+        import httpx
+        from mcp import ClientSession
+
+        async with _http_client(httpx.AsyncClient, headers) as http:
+            async with streamable_http_client(url, http_client=http) as (read, write, _):
+                async with ClientSession(read, write) as session:
+                    await session.initialize()
+                    result = await session.list_tools()
+    return [_mcp_tool(tool) for tool in result.tools]
+
+
+@asynccontextmanager
+async def _http_client(
+    factory: Callable[..., Any], headers: Mapping[str, str] | None
+) -> AsyncIterator[Any]:
+    # No headers: the SDK's default client, so the default behaviour is untouched.
+    if not headers:
+        yield None
+        return
+    async with factory(headers=dict(headers)) as client:
+        yield client
 
 
 def _type_name(obj: object) -> str:

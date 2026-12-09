@@ -272,3 +272,22 @@ async def test_malformed_entrypoint(user_module: str, entrypoint: str) -> None:
 async def test_live_needs_an_mcp_server(user_module: str) -> None:
     with pytest.raises(TypeError, match="needs an MCP server"):
         await derive_descriptor(f"{user_module}:TOOLS", mode="auto:live")
+
+
+# --- a URL entrypoint (#1251) -----------------------------------------------------
+
+
+@pytest.mark.parametrize("mode", ["auto", "auto:check"])
+async def test_a_url_entrypoint_needs_auto_live(mode: DerivationMode) -> None:
+    kwargs: dict[str, Any] = {"mode": mode}
+    if mode == "auto:check":
+        kwargs["against"] = "descriptor.json"
+    with pytest.raises(ValueError, match="needs mode='auto:live'"):
+        await derive_descriptor("https://example.invalid/mcp", **kwargs)
+
+
+async def test_headers_apply_only_to_a_url_entrypoint(user_module: str) -> None:
+    with pytest.raises(ValueError, match="applies only to a URL entrypoint"):
+        await derive_descriptor(
+            f"{user_module}:TOOLS", mode="auto:live", headers={"Authorization": "Bearer x"}
+        )
