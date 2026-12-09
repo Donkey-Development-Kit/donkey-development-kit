@@ -619,8 +619,8 @@ calls it, installs what the session's `CI_INSTALLS` entry says, and runs no
 check inline (a check tool, a repo script, npm, node or `timeout`). The
 exceptions are named in that test and in the noxfile's docstring:
 
-- **CI-only steps.** The benchmark's trend alert reads the previous `main`
-  run's artifact, and `workflow-lint` downloads actionlint and zizmor (each
+- **CI-only steps.** The benchmark's trend alert reads the artifacts of the last
+  five `main` runs and compares with their median (#2168), and `workflow-lint` downloads actionlint and zizmor (each
   verified by sha256) onto the Linux runner. Locally the session takes both
   linters from `PATH`.
 - **`uses:` actions stay steps.** `pip-audit`'s session writes the exact pin

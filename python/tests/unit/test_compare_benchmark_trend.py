@@ -61,13 +61,14 @@ def _run(
     fetch: Any,
     *,
     token: str | None = "t",
+    value: float = 40.0,
 ) -> int:
     monkeypatch.delenv("GH_TOKEN", raising=False)
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     if token is not None:
         monkeypatch.setenv("GH_TOKEN", token)
     current = tmp_path / "current.json"
-    current.write_text(json.dumps(_record(40.0)))
+    current.write_text(json.dumps(_record(value)))
     argv = ["--current", str(current), "--repo", "o/r", "--workflow", "ci.yml", "--run-id", "7"]
     code: int = trend.main(argv, fetch_previous=fetch)
     return code
@@ -76,21 +77,21 @@ def _run(
 def test_main_fails_on_regression_and_excludes_the_current_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    calls: list[tuple[str, ...]] = []
+    calls: list[tuple[Any, ...]] = []
 
-    def fetch(*args: str) -> dict[str, Any]:
+    def fetch(*args: Any) -> list[dict[str, Any]]:
         calls.append(args)
-        return _record(10.0)
+        return [_record(10.0)]
 
     assert _run(tmp_path, monkeypatch, fetch) == 1
-    assert calls == [("o/r", "ci.yml", "7", "benchmark-result", "t")]
+    assert calls == [("o/r", "ci.yml", "7", "benchmark-result", "t", 5)]
     assert "::error::" in capsys.readouterr().out
 
 
 def test_main_skips_when_the_api_is_unreachable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def fetch(*_: str) -> dict[str, Any]:
+    def fetch(*_: Any) -> list[dict[str, Any]]:
         raise OSError("connection refused")
 
     assert _run(tmp_path, monkeypatch, fetch) == 0
@@ -100,7 +101,7 @@ def test_main_skips_when_the_api_is_unreachable(
 def test_main_skips_without_a_token(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def fetch(*_: str) -> dict[str, Any]:
+    def fetch(*_: Any) -> list[dict[str, Any]]:
         raise AssertionError("must not query the API without a token")
 
     assert _run(tmp_path, monkeypatch, fetch, token=None) == 0
@@ -158,3 +159,48 @@ def test_compare_all_with_no_earlier_run_and_with_no_records() -> None:
     assert trend.compare_all(_doc(span=18.0), None, 2.0)[0] == 0
     code, annotations = trend.compare_all({"results": []}, _doc(span=18.0), 2.0)
     assert code == 0 and annotations[0].startswith("::warning::")
+
+
+def test_baseline_is_the_per_record_median() -> None:
+    history = [_doc(span=18.0, c=10.0), _doc(span=20.0), _doc(span=100.0, c=12.0)]
+    baseline = trend.baseline_of(history)
+    assert {r["name"]: r["value"] for r in baseline["results"]} == {"span": 20.0, "c": 11.0}
+    assert trend.baseline_of([]) is None
+    assert trend.baseline_of([{}]) is None
+
+
+def test_baseline_ignores_a_run_with_a_different_unit() -> None:
+    old = {"results": [_record(500.0, name="span", unit="ns/call")]}
+    baseline = trend.baseline_of([_doc(span=18.0), old, _doc(span=20.0)])
+    assert baseline["results"][0]["value"] == 19.0
+
+
+def _main_with_history(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, history: list[dict[str, Any]], current: float
+) -> int:
+    return _run(tmp_path, monkeypatch, lambda *_: history, value=current)
+
+
+def test_a_single_fast_outlier_in_the_history_does_not_fail_main(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2168: the latest run was one fast outlier (15.8 us); the code is at the
+    historical level (~34 us). Against that run alone this is 2.15x."""
+    history = [_record(15.8), _record(33.0), _record(35.0), _record(34.0), _record(36.0)]
+    assert _main_with_history(tmp_path, monkeypatch, history, 34.0) == 0
+
+
+def test_a_sustained_regression_still_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    history = [_record(20.0)] * 5
+    assert _main_with_history(tmp_path, monkeypatch, history, 40.0) == 1
+
+
+def test_a_regression_that_has_filled_the_window_becomes_the_baseline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Three of the last five runs are already at the new level: it is sustained
+    and accepted, not an alert against one stale run."""
+    history = [_record(40.0)] * 3 + [_record(20.0)] * 2
+    assert _main_with_history(tmp_path, monkeypatch, history, 41.0) == 0
