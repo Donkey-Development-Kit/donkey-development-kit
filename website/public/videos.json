@@ -30,6 +30,11 @@
    "dur": 140.7,
    "mb": 2.4
   },
+  "ddk-three-minutes": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 148.1,
+   "mb": 2.3
+  },
   "ddk-why-gateway-aware": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 119.9,
