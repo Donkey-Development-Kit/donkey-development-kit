@@ -12,6 +12,8 @@ binding remains planned.
   verified by this implementation yet**. Captured refusals, including refusals
   to streaming methods before SSE starts, are not streaming success evidence.
 
+Video: [Calling other agents](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-call.mp4) (1:48)
+
 ## Install
 
 ```bash

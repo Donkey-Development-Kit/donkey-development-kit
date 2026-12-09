@@ -1,5 +1,10 @@
 {
  "videos": {
+  "ddk-a2a-call": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 107.9,
+   "mb": 1.5
+  },
   "ddk-coding-agent": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 73.3,
@@ -9,6 +14,11 @@
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 130.3,
    "mb": 2.2
+  },
+  "ddk-mcp-tools": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 93.6,
+   "mb": 1.1
   },
   "ddk-native-objects": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
