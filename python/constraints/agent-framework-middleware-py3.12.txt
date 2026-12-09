@@ -85,7 +85,7 @@ foundry-local-sdk==2.5.0
 frozenlist==1.8.0
 furl==2.1.4
 github-copilot-sdk==1.0.35
-google-api-core==2.44.0
+google-api-core==2.45.0
 google-auth==2.63.2
 google-genai==3.6.1
 googleapis-common-protos==1.76.0
@@ -128,7 +128,7 @@ microsoft-agents-activity==1.10.0
 microsoft-agents-copilotstudio-client==1.10.0
 microsoft-agents-hosting-core==1.10.0
 microsoft-opentelemetry==1.6.0
-mistralai==3.10.0
+mistralai==3.11.0
 ml-dtypes==0.7.0
 msal==1.39.0
 msal-extensions==1.3.1
@@ -142,7 +142,7 @@ oauthlib==4.0.1
 ollama==0.6.4
 onnxruntime==1.32.0
 onnxruntime-genai-core==0.20.0
-openai==3.61.0
+openai==3.62.2
 openai-agents==0.26.2
 openai-chatkit==1.6.6
 opentelemetry-api==1.45.3
@@ -176,7 +176,7 @@ packaging==26.4
 pathspec==1.1.1
 pluggy==1.7.0
 portalocker==4.4.2
-posthog==8.7.2
+posthog==8.10.1
 powerfx==0.0.34
 priority==2.0.0
 propcache==0.5.4
@@ -209,7 +209,7 @@ qdrant-client==1.20.0
 redis==7.2.0
 redisvl==0.32.1
 referencing==0.37.0
-regex==2026.11.30
+regex==2026.12.2
 requests==2.34.2
 requests-oauthlib==2.0.0
 respx==0.23.1
