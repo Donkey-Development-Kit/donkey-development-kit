@@ -49,7 +49,7 @@ jsonschema-specifications==2025.9.1
 librt==0.17.0
 llama-index-core==0.14.26
 llama-index-instrumentation==0.6.0
-llama-index-llms-openai==0.9.0
+llama-index-llms-openai==0.9.1
 llama-index-llms-openai-like==0.9.0
 llama-index-tools-mcp==0.7.0
 llama-index-workflows==2.26.1
