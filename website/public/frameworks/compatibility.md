@@ -35,7 +35,7 @@ install takes each framework's newest release.
 | [OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md) | Conformance-tested | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.2 | None known |
 |  |  |  | `openai` | 2.45 | 3.61.0 |  |
 | [Anthropic SDK](https://docs.donkey-kit.dev/frameworks/anthropic.md) | Conformance-tested | `[anthropic]` | `anthropic` | 0.116 | 2.16.0 | None known |
-| [CrewAI](https://docs.donkey-kit.dev/frameworks/crewai.md) | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.47 | None known; not conformance-tested (`connection_kwargs()` only) |
+| [CrewAI](https://docs.donkey-kit.dev/frameworks/crewai.md) | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.48 | None known; not conformance-tested (`connection_kwargs()` only) |
 | [LlamaIndex](https://docs.donkey-kit.dev/frameworks/llamaindex.md) | Conformance-tested | `[llamaindex]` | `llama-index-llms-openai-like` | 0.8 | 0.9.0 | None known |
 
 ## Installing several frameworks together
