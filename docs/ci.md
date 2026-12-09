@@ -80,7 +80,9 @@ The jobs, grouped by what they protect:
   `all-extra-resolves` dry-runs `pip install ".[all]"` on every supported
   Python (#697). `new-dependencies` checks that any direct dependency new to
   the PR exists on PyPI (#936). `commit-identities` fails a PR whose commits
-  carry a placeholder git identity such as `x <x@x>` (#1048).
+  carry a placeholder git identity such as `x <x@x>` (#1048). `video-sync`
+  fails a PR that changes code a published gallery video shows until the PR
+  also carries that video's refreshed entry in `website/public/videos.json`.
 - **Static checks.** `typecheck-and-lint` runs `mypy`, `ruff check`,
   `lint-imports`, the verification-claim and doc-link checkers, the fixture
   scrub check and `vulture`.
@@ -576,7 +578,7 @@ itself, but each job's `pipx run` resolves nox's own dependencies fresh
 
 An aggregate `ci-ok` job `needs:` every other job, runs with `if: always()`, and
 fails if any dependency did not succeed (`skipped` counts as a pass, because
-`new-dependencies` and `commit-identities` run on PRs only). The `develop` and `main` rulesets require
+`new-dependencies`, `commit-identities` and `video-sync` run on PRs only). The `develop` and `main` rulesets require
 only `ci-ok`, so renaming a job or changing a matrix never silently drops a
 required check. A new job is added to `ci-ok`'s `needs:` in the same PR;
 `tests/unit/test_ci_workflows.py` fails when one is missing.

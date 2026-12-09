@@ -208,6 +208,35 @@ jobs:
       - name: no placeholder git identities in the PR's commits (#1048)
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s commit-identities -- "$BASE_SHA..$HEAD_SHA"
 
+  video-sync:
+    # A PR that changes code a published gallery video shows must re-record and
+    # republish that video first: its entry in website/public/videos.json
+    # changes in the same diff. python/scripts/check_video_sync.py derives the
+    # videos from check_docs_sync.py's surface -> page map and the video map.
+    # The script is stdlib-only and needs no install (the nox session is its
+    # entry point, like commit-identities); it passes on any diff that
+    # touches no video's code, so it needs no path filter (a skipped required
+    # check would count as passing).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Bind the SHAs to env vars so they are never interpolated into a run:
+      # body directly (injection hardening).
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history, so BASE_SHA...HEAD_SHA resolves.
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: a changed video surface ships its new video first
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s video-sync -- --base "$BASE_SHA" --head "$HEAD_SHA"
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -1270,6 +1299,7 @@ jobs:
       - typecheck-and-lint
       - new-dependencies
       - commit-identities
+      - video-sync
       - test
       - openai-1x
       - anthropic-stacks

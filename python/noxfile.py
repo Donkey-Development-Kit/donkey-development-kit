@@ -16,7 +16,7 @@ Locally, from ``python/`` (``pipx install nox``)::
 Each session that installs something builds its own virtualenv and installs
 exactly what its CI job installs (``CI_INSTALLS`` below, with the job's
 ``-c constraints/...`` lock), so a session's result is the job's result. The
-ones that install nothing (new-dependencies, commit-identities,
+ones that install nothing (new-dependencies, commit-identities, video-sync,
 docs-llms-drift, docs-site, renovate-config, workflow-lint) run git, npm, node,
 stdlib-only scripts and the workflow linters on the current interpreter and
 PATH instead;
@@ -101,6 +101,7 @@ CI_INSTALLS: dict[str, str | None] = {
     ),
     "new-dependencies": None,
     "commit-identities": None,
+    "video-sync": None,
     "test": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,cli,local,otel,a2a]" --group dev '
@@ -421,6 +422,18 @@ def commit_identities(session: nox.Session) -> None:
     """
     revisions = session.posargs or ["origin/develop..HEAD"]
     session.run("python", "scripts/check_commit_identities.py", *revisions)
+
+
+@nox.session(name="video-sync", venv_backend="none")
+def video_sync(session: nox.Session) -> None:
+    """A changed video surface ships its new video first (the video gate).
+
+    Stdlib-only. CI passes ``-- --base BASE_SHA --head HEAD_SHA``; locally the
+    base is ``origin/develop``.
+    """
+    session.run(
+        "python", "scripts/check_video_sync.py", *(session.posargs or ["--base", "origin/develop"])
+    )
 
 
 @nox.session(name="test", python=TEST_PYTHONS)
