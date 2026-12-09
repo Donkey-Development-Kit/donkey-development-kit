@@ -15,7 +15,7 @@ Video: [Quickstart](https://donkey-development-kit.github.io/donkey-development-
 | Capability | Status | Learn more |
 |---|---|---|
 | Governed model access (the raw client, through the proxy data plane) | Live | [Frameworks](https://docs.donkey-kit.dev/frameworks.md) |
-| Framework adapters for 8 frameworks | Live-verified MS Agent Framework, Anthropic SDK, CrewAI and LlamaIndex · Conformance-tested the rest | [Frameworks](https://docs.donkey-kit.dev/frameworks.md#supported-frameworks) |
+| Framework adapters for 8 frameworks | Live-verified CrewAI · Conformance-tested the rest | [Frameworks](https://docs.donkey-kit.dev/frameworks.md#supported-frameworks) |
 | Typed refusals | Live | [Typed refusals](https://docs.donkey-kit.dev/errors.md) |
 | Budget & pacing | Live | [Budget & pacing](https://docs.donkey-kit.dev/budget.md) |
 | OpenTelemetry spans & cost attribution | Live | [Telemetry & cost](https://docs.donkey-kit.dev/telemetry.md) |

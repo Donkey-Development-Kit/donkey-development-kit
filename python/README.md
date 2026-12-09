@@ -130,9 +130,9 @@ with the scopes listed per operation in [`docs/scopes.md`](https://github.com/Do
 
 ## Framework support
 
-The roster is deliberately **four deep, four shallow** (`BG §1.8`): LangGraph,
-the OpenAI Agents SDK, Google ADK and Strands Agents are held to the full conformance bar, the
-rest supported through the three-line `connection_kwargs()` escape hatch. Every framework below returns its framework's
+The roster is deliberately **seven deep, one shallow** (`BG §1.8`): LangGraph,
+the OpenAI Agents SDK, Google ADK, Strands Agents, Microsoft Agent Framework, the Anthropic SDK and LlamaIndex are held to the full
+conformance bar, the rest (CrewAI) supported through the three-line `connection_kwargs()` escape hatch. Every framework below returns its framework's
 **own native object** — never a wrapper.
 
 <!-- BEGIN GENERATED: framework-status (edit docs/verified-apis.md §8, then run python/scripts/generate_docs.py) -->
@@ -145,11 +145,11 @@ depth is the adapter roster's `conformance_tested`.
 | Google ADK | `donkey.adk.model()` | **Conformance-tested** | **Live-verified** |
 | Google ADK | `donkey.adk.gemini()` | **Conformance-tested** | **Live-verified** |
 | Strands | `donkey.strands.model()` | **Conformance-tested** | **Live-verified** |
-| MS Agent Framework | `donkey.agent_framework.chat_client()` | `connection_kwargs()` | **Live-verified** |
+| MS Agent Framework | `donkey.agent_framework.chat_client()` | **Conformance-tested** | **Live-verified** |
 | OpenAI Agents SDK | `donkey.openai_agents.model()` | **Conformance-tested** | **Live-verified** |
-| Anthropic SDK | `donkey.anthropic.client()` | `connection_kwargs()` | **Live-verified** |
+| Anthropic SDK | `donkey.anthropic.client()` | **Conformance-tested** | **Live-verified** |
 | CrewAI | `donkey.crewai.llm()` | `connection_kwargs()` | **Live-verified** |
-| LlamaIndex | `donkey.llamaindex.llm()` | `connection_kwargs()` | **Live-verified** |
+| LlamaIndex | `donkey.llamaindex.llm()` | **Conformance-tested** | **Live-verified** |
 <!-- END GENERATED: framework-status -->
 
 **Signature-confirmed** means the factory builds its native object against the
@@ -159,8 +159,8 @@ client (`donkey.llm.client()`) is conformance-tested too.
 
 `connection_kwargs()` works for all eight; a deep adapter is promoted from demand
 evidence, one at a time — never guessed up front. The OpenAI Agents SDK was the
-second, on Phase 1 demand (#223), and Google ADK the third (#1959); the next is
-#244. See the
+second, on Phase 1 demand (#223), Google ADK the third (#1959), Strands the
+fourth (#1960) and Microsoft Agent Framework the fifth (#2135) the Anthropic SDK the sixth (#2136) and LlamaIndex the seventh (#2137); the next is #244. See the
 [framework pages](https://docs.donkey-kit.dev/frameworks/)
 for each. Which framework versions are supported and tested is on the site's
 [version compatibility](https://docs.donkey-kit.dev/frameworks/compatibility)
@@ -175,7 +175,7 @@ conformance-tested against the simulator. For the adapters (each factory is
 listed under [Framework support](#framework-support)):
 
 <!-- BEGIN GENERATED: framework-status-summary (edit docs/verified-apis.md §8, then run python/scripts/generate_docs.py) -->
-LangGraph, Google ADK, Strands and OpenAI Agents SDK are conformance-tested against the simulator in CI.
+LangGraph, Google ADK, Strands, MS Agent Framework, OpenAI Agents SDK, Anthropic SDK and LlamaIndex are conformance-tested against the simulator in CI.
 Each adapter factory's constructor row in §8 of the ledger reads **live-verified**.
 <!-- END GENERATED: framework-status-summary -->
 

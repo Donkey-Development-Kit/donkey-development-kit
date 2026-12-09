@@ -606,7 +606,7 @@ field it depends on. Their status, generated from the ledger's §8 rows (the
 ledger's §8.4 maps each factory to its row):
 
 <!-- BEGIN GENERATED: framework-status-summary (edit docs/verified-apis.md §8, then run python/scripts/generate_docs.py) -->
-LangGraph, Google ADK, Strands and OpenAI Agents SDK are conformance-tested against the simulator in CI.
+LangGraph, Google ADK, Strands, MS Agent Framework, OpenAI Agents SDK, Anthropic SDK and LlamaIndex are conformance-tested against the simulator in CI.
 Each adapter factory's constructor row in §8 of the ledger reads **live-verified**.
 <!-- END GENERATED: framework-status-summary -->
 
@@ -792,12 +792,12 @@ scoped rather than exhaustive. The former Tier 1 / Tier 2 split is **retired**
 along with the eight-adapter roster (#197):
 
 - **Deep — conformance-tested against the simulator:** LangGraph, the
-  OpenAI Agents SDK, Google ADK and Strands Agents (alongside the raw client).
+  OpenAI Agents SDK, Google ADK, Strands Agents, Microsoft Agent Framework,
+  the Anthropic SDK and LlamaIndex (alongside the raw client).
   Held to the conformance suite; the `ADAPTERS` registry marks them
   `conformance_tested=True`.
-- **Supported at `connection_kwargs()`:** Microsoft Agent
-  Framework, Anthropic SDK, CrewAI, LlamaIndex. None is
-  conformance-tested, and none is carried in the nightly framework matrix — a
+- **Supported at `connection_kwargs()`:** CrewAI. It is not
+  conformance-tested, and is not carried in the nightly framework matrix — a
   demoted framework returns with its own conformance run when demand justifies it.
 - **Out of scope:** AutoGen and Semantic Kernel — Microsoft positions Agent
   Framework as their direct successor, so carrying all three would mean
@@ -808,10 +808,10 @@ constructor is in [Verification discipline](#verification-discipline) above,
 generated from §8.
 
 This makes `connection_kwargs()` *more* load-bearing, not less: it is the
-entire supported surface for four of the eight. A framework is promoted to deep
+entire supported surface for one of the eight. A framework is promoted to deep
 support from demand evidence, one at a time — never guessed up front. The
 demotion landed in #197 and deepening LangGraph in #198; the OpenAI Agents SDK
-was promoted second, on Phase 1 demand (#223), Google ADK third (#1959), Strands Agents fourth (#1960), and the
+was promoted second, on Phase 1 demand (#223), Google ADK third (#1959), Strands Agents fourth (#1960), Microsoft Agent Framework fifth (#2135), the Anthropic SDK sixth (#2136), LlamaIndex seventh (#2137), and the
 next promotion is #244.
 It records no asserted exemption: an approval-gated `@donkey.tool` wrapped by
 `openai_agents.function_tool` sets the SDK's own `needs_approval`, so

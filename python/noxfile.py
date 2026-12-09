@@ -16,7 +16,7 @@ Locally, from ``python/`` (``pipx install nox``)::
 Each session that installs something builds its own virtualenv and installs
 exactly what its CI job installs (``CI_INSTALLS`` below, with the job's
 ``-c constraints/...`` lock), so a session's result is the job's result. The
-ones that install nothing (new-dependencies, commit-identities,
+ones that install nothing (new-dependencies, commit-identities, video-sync,
 docs-llms-drift, docs-site, renovate-config, workflow-lint) run git, npm, node,
 stdlib-only scripts and the workflow linters on the current interpreter and
 PATH instead;
@@ -101,6 +101,7 @@ CI_INSTALLS: dict[str, str | None] = {
     ),
     "new-dependencies": None,
     "commit-identities": None,
+    "video-sync": None,
     "test": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,cli,local,otel,a2a]" --group dev '
@@ -163,6 +164,21 @@ CI_INSTALLS: dict[str, str | None] = {
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,strands,local,otel]" --group dev '
         "-c constraints/strands-demo-py3.11.txt"
+    ),
+    "agent-framework-demo": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,agent_framework,local,otel]" --group dev '
+        "-c constraints/agent-framework-demo-py3.11.txt"
+    ),
+    "anthropic-demo": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,anthropic,local,otel]" --group dev '
+        "-c constraints/anthropic-demo-py3.11.txt"
+    ),
+    "llamaindex-demo": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,llamaindex,local,otel]" --group dev '
+        "-c constraints/llamaindex-demo-py3.11.txt"
     ),
     "docs-llms-drift": None,
     "docs-site": None,
@@ -408,6 +424,18 @@ def commit_identities(session: nox.Session) -> None:
     session.run("python", "scripts/check_commit_identities.py", *revisions)
 
 
+@nox.session(name="video-sync", venv_backend="none")
+def video_sync(session: nox.Session) -> None:
+    """A changed video surface ships its new video first (the video gate).
+
+    Stdlib-only. CI passes ``-- --base BASE_SHA --head HEAD_SHA``; locally the
+    base is ``origin/develop``.
+    """
+    session.run(
+        "python", "scripts/check_video_sync.py", *(session.posargs or ["--base", "origin/develop"])
+    )
+
+
 @nox.session(name="test", python=TEST_PYTHONS)
 def test(session: nox.Session) -> None:
     """The default suite, the simulator boot, the offline seams, and coverage on 3.11."""
@@ -648,6 +676,67 @@ def strands_demo(session: nox.Session) -> None:
             "-q",
             "--donkey-conformance",
             "--donkey-agent=examples.strands.main:build",
+            f"--donkey-mode={mode}",
+        )
+
+
+@nox.session(name="agent-framework-demo", python="3.11")
+def agent_framework_demo(session: nox.Session) -> None:
+    """The fifth deep adapter's Scenario A, then through conformance in both modes
+    (#2135, BG §1.8)."""
+    _install(session, "agent-framework-demo")
+    # No mypy step: agent_framework.* is follow_imports = "skip", so typecheck-and-lint
+    # already covers examples.agent_framework (unlike langgraph-demo, #721).
+    _bounded(session, 120, "-m", "examples.agent_framework.main")
+    for mode in ("in-process", "server"):
+        session.run(
+            "python",
+            "-m",
+            "pytest",
+            "-q",
+            "--donkey-conformance",
+            "--donkey-agent=examples.agent_framework.main:build",
+            f"--donkey-mode={mode}",
+        )
+
+
+@nox.session(name="anthropic-demo", python="3.11")
+def anthropic_demo(session: nox.Session) -> None:
+    """The sixth deep adapter's Scenario A, then through conformance in both modes
+    (#2136, BG §1.8). The constraints lock pins one anthropic major (2.x, the current
+    one); the anthropic-stacks job covers both majors (#701)."""
+    _install(session, "anthropic-demo")
+    # No mypy step: the anthropic example is typed against the SDK, and
+    # typecheck-and-lint already covers examples.anthropic (unlike langgraph-demo, #721).
+    _bounded(session, 120, "-m", "examples.anthropic.main")
+    for mode in ("in-process", "server"):
+        session.run(
+            "python",
+            "-m",
+            "pytest",
+            "-q",
+            "--donkey-conformance",
+            "--donkey-agent=examples.anthropic.main:build",
+            f"--donkey-mode={mode}",
+        )
+
+
+@nox.session(name="llamaindex-demo", python="3.11")
+def llamaindex_demo(session: nox.Session) -> None:
+    """The seventh deep adapter's Scenario A, then through conformance in both modes
+    (#2137, BG §1.8)."""
+    _install(session, "llamaindex-demo")
+    # No mypy step: the llamaindex example is typed against the SDK, and
+    # typecheck-and-lint already covers examples.llamaindex (unlike langgraph-demo, #721).
+    _bounded(session, 120, "-m", "examples.llamaindex.main")
+    for mode in ("in-process", "server"):
+        session.run(
+            "python",
+            "-m",
+            "pytest",
+            "-q",
+            "--donkey-conformance",
+            "--donkey-agent=examples.llamaindex.main:build",
             f"--donkey-mode={mode}",
         )
 

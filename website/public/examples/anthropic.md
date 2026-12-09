@@ -9,6 +9,12 @@ proxies are `Format=OpenAI` and return 404 on `/v1/messages`. Because the
 client shares the governed transport, `last_call` and `simulate()` work just
 as they do for OpenAI.
 
+For an Anthropic run with no gateway at all, use the
+[support-triage demo](https://docs.donkey-kit.dev/scenarios/support-triage-anthropic.md):
+`python -m examples.anthropic.main` from the SDK's `python/` directory runs five
+tickets through `messages.create` against the [local simulator](https://docs.donkey-kit.dev/simulator.md), and
+the fifth comes back as a typed `PIIDetected`.
+
 | # | Script | Shows | Needs |
 | --- | --- | --- | --- |
 | 01 | `native-messages.py` | A native Messages call and `last_call` | Proxy credentials, `Format=Anthropic` |

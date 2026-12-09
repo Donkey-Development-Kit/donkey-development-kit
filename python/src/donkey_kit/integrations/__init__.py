@@ -117,11 +117,13 @@ class AdapterSpec:
     cls: str
     extra: str
     #: Whether this adapter is held to the conformance suite in CI (`BG §1.8`).
-    #: The roster is deliberately "four deep, four shallow": LangGraph, the
-    #: OpenAI Agents SDK, Google ADK and Strands Agents are conformance-tested; the
-    #: other four are supported at ``connection_kwargs()`` only. A deep adapter is
-    #: promoted from demand evidence, one at a time (the Agents SDK by Phase 1
-    #: demand, #223; ADK, #1959; Strands, #1960; #244) — never guessed up front.
+    #: The roster is deliberately "seven deep, one shallow": LangGraph, the
+    #: OpenAI Agents SDK, Google ADK, Strands Agents, Microsoft Agent Framework,
+    #: the Anthropic SDK and LlamaIndex are conformance-tested; CrewAI is supported
+    #: at ``connection_kwargs()`` only. A deep adapter is promoted from demand
+    #: evidence, one at a time (the Agents SDK by Phase 1 demand, #223; ADK, #1959;
+    #: Strands, #1960; Agent Framework, #2135; Anthropic SDK, #2136; LlamaIndex,
+    #: #2137; #244) — never guessed up front.
     #: Replaces the retired Tier 1/Tier 2 split (#197).
     conformance_tested: bool
     #: The modules the adapter's factories need, probed with
@@ -191,9 +193,10 @@ def missing_framework_error(extra: str, missing: str | None = None) -> ImportErr
     )
 
 
-# Four deep, four shallow (`BG §1.8`, #197, #223, #1959, #1960): LangGraph, the
-# OpenAI Agents SDK, Google ADK and Strands Agents are conformance-tested; the
-# other four are supported at ``connection_kwargs()`` only. All eight keep their
+# Seven deep, one shallow (`BG §1.8`, #197, #223, #1959, #1960, #2135, #2136, #2137):
+# LangGraph, the OpenAI Agents SDK, Google ADK, Strands Agents, Microsoft Agent
+# Framework, the Anthropic SDK and LlamaIndex are conformance-tested; CrewAI is
+# supported at ``connection_kwargs()`` only. All eight keep their
 # adapter, extra, and module-level factory — this is a support-tier flag, not a
 # removal.
 ADAPTERS: dict[str, AdapterSpec] = {
@@ -227,7 +230,7 @@ ADAPTERS: dict[str, AdapterSpec] = {
         ".agent_framework",
         "AgentFrameworkAdapter",
         "agent_framework",
-        conformance_tested=False,
+        conformance_tested=True,
         probe=("agent_framework",),
         refusal_translator="refusal_translator",
     ),
@@ -245,7 +248,7 @@ ADAPTERS: dict[str, AdapterSpec] = {
         ".anthropic",
         "AnthropicAdapter",
         "anthropic",
-        conformance_tested=False,
+        conformance_tested=True,
         probe=("anthropic",),
     ),
     "crewai": AdapterSpec(
@@ -261,7 +264,7 @@ ADAPTERS: dict[str, AdapterSpec] = {
         ".llamaindex",
         "LlamaIndexAdapter",
         "llamaindex",
-        conformance_tested=False,
+        conformance_tested=True,
         probe=("llama_index.llms.openai_like",),
     ),
 }

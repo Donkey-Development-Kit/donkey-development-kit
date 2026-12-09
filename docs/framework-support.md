@@ -30,18 +30,18 @@ install takes each framework's newest release.
 
 | Framework | Tier | Extra | Package | Minimum supported | Tested on every PR | Known incompatible |
 |---|---|---|---|---|---|---|
-| LangGraph | **Conformance-tested** | `[langgraph]` | `langgraph` | 0.4 | 1.2.24 | `langgraph==0.5.0` with `langchain-core>=1.0` |
+| LangGraph | **Conformance-tested** | `[langgraph]` | `langgraph` | 0.4 | 1.2.25 | `langgraph==0.5.0` with `langchain-core>=1.0` |
 |  |  |  | `langchain-openai` | 0.3.9 | 1.8.5 |  |
 |  |  |  | `langchain-core` | 0.3.45 | 1.8.5 |  |
 | Google ADK | **Conformance-tested** | `[adk]` | `google-adk` | 2.4 | 2.15.1 | None known |
 |  |  |  | `litellm` | 1.84 | 1.111.1 |  |
 | Strands | **Conformance-tested** | `[strands]` | `strands-agents` | 1.57.1 | 1.68.0 | None known |
-| MS Agent Framework | `connection_kwargs()` | `[agent_framework]` | `agent-framework` | 1.13 | 1.26.0 | None known |
-| OpenAI Agents SDK | **Conformance-tested** | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.0 | None known |
-|  |  |  | `openai` | 2.45 | 3.59.0 |  |
-| Anthropic SDK | `connection_kwargs()` | `[anthropic]` | `anthropic` | 0.116 | 2.14.0 | None known |
-| CrewAI | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.45 | None known |
-| LlamaIndex | `connection_kwargs()` | `[llamaindex]` | `llama-index-llms-openai-like` | 0.8 | 0.9.0 | None known |
+| MS Agent Framework | **Conformance-tested** | `[agent_framework]` | `agent-framework` | 1.13 | 1.26.0 | None known |
+| OpenAI Agents SDK | **Conformance-tested** | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.2 | None known |
+|  |  |  | `openai` | 2.45 | 3.61.0 |  |
+| Anthropic SDK | **Conformance-tested** | `[anthropic]` | `anthropic` | 0.116 | 2.16.0 | None known |
+| CrewAI | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.47 | None known; not conformance-tested (`connection_kwargs()` only) |
+| LlamaIndex | **Conformance-tested** | `[llamaindex]` | `llama-index-llms-openai-like` | 0.8 | 0.9.0 | None known |
 
 ## Where each column comes from
 

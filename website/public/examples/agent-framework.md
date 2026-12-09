@@ -15,6 +15,12 @@ openai error in `ChatClientException`, and the response rides on `__cause__`.
 | 02 | `typed-refusals-live.py` | `PIIDetected`, `UpstreamRequestError`, `AuthError` | Proxy + PII policy |
 | 03 | `start-gateway.py` | Two tickets over the local simulator | `[local]` |
 
+For an Agent Framework run with no gateway at all, use the
+[support-triage demo](https://docs.donkey-kit.dev/scenarios/support-triage-agent-framework.md):
+`python -m examples.agent_framework.main` from the SDK's `python/` directory runs
+five tickets through an `agent_framework.Agent` against the
+[local simulator](https://docs.donkey-kit.dev/simulator.md), and the fifth comes back as a typed `PIIDetected`.
+
 ## Install
 
 Follow the [examples setup](https://docs.donkey-kit.dev/examples.md#setup) first, then:

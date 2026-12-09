@@ -2,7 +2,7 @@
 
 `agent-framework-declarative` (>=1.4.1) requires `httpx<0.29` (#1858). An
 uncapped lock resolve backtracks `agent-framework` to 1.19.0, which the #1880
-downgrade guard refuses. The cap lives on exactly the two combos that install
+downgrade guard refuses. The cap lives on exactly the three combos that install
 `agent_framework`, in `scripts/compile_constraints.py` only. These checks hold
 that: the cap stays on those two combos, and `pyproject.toml` never gains an
 httpx ceiling (ADR 0007 rule 2, §8.4).
@@ -19,7 +19,11 @@ _PYTHON_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_PYTHON_ROOT / "scripts"))
 import compile_constraints as cc  # noqa: E402
 
-_CAPPED = ("agent-framework-middleware", "adapter-contract-agent_framework")
+_CAPPED = (
+    "agent-framework-middleware",
+    "adapter-contract-agent_framework",
+    "agent-framework-demo",
+)
 _CAP = "httpx<0.29"
 
 

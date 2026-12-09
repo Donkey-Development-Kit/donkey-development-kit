@@ -80,7 +80,9 @@ The jobs, grouped by what they protect:
   `all-extra-resolves` dry-runs `pip install ".[all]"` on every supported
   Python (#697). `new-dependencies` checks that any direct dependency new to
   the PR exists on PyPI (#936). `commit-identities` fails a PR whose commits
-  carry a placeholder git identity such as `x <x@x>` (#1048).
+  carry a placeholder git identity such as `x <x@x>` (#1048). `video-sync`
+  fails a PR that changes code a published gallery video shows until the PR
+  also carries that video's refreshed entry in `website/public/videos.json`.
 - **Static checks.** `typecheck-and-lint` runs `mypy`, `ruff check`,
   `lint-imports`, the verification-claim and doc-link checkers, the fixture
   scrub check and `vulture`.
@@ -94,7 +96,7 @@ The jobs, grouped by what they protect:
 - **Promises made in the docs.** `benchmark` enforces a fixed latency budget for
   the transport, `classify()`, budget parsing and the span (BG §1.6, #234), against the
   local simulator, prints the numbers on the job summary, and trends them across runs. `quickstart`, `langgraph-demo`,
-  `openai-agents-demo`, `adk-demo` and `strands-demo` run the documented examples against the local simulator. `docs-llms-drift`
+  `openai-agents-demo`, `adk-demo`, `strands-demo`, `agent-framework-demo`, `anthropic-demo` and `llamaindex-demo` run the documented examples against the local simulator. `docs-llms-drift`
   regenerates `llms.txt` and fails on any diff. `docs-site` builds the site
   and checks its internal links and anchors (#759). `action-self-test` dry-runs
   the scan-and-publish action from the checkout on Linux, macOS and Windows
@@ -117,7 +119,7 @@ The jobs, grouped by what they protect:
 
 The nightly run resolves fresh against the newest upstream releases, with no
 constraints (ADR 0007 rule 4). `matrix` re-verifies the conformance-tested
-adapters (LangGraph, the OpenAI Agents SDK, Google ADK, Strands Agents) against the [`verified-apis.md` §8](verified-apis.md) signatures, and `framework-legs` runs every
+adapters (LangGraph, the OpenAI Agents SDK, Google ADK, Strands Agents, Microsoft Agent Framework, the Anthropic SDK, LlamaIndex) against the [`verified-apis.md` §8](verified-apis.md) signatures, and `framework-legs` runs every
 `ADAPTERS` entry (#748). `lowest-direct` installs base, the framework-free
 extras and each framework extra at their declared floors (`uv pip install
 --resolution lowest-direct`, Python 3.10), runs their suites, and fails a leg
@@ -576,7 +578,7 @@ itself, but each job's `pipx run` resolves nox's own dependencies fresh
 
 An aggregate `ci-ok` job `needs:` every other job, runs with `if: always()`, and
 fails if any dependency did not succeed (`skipped` counts as a pass, because
-`new-dependencies` and `commit-identities` run on PRs only). The `develop` and `main` rulesets require
+`new-dependencies`, `commit-identities` and `video-sync` run on PRs only). The `develop` and `main` rulesets require
 only `ci-ok`, so renaming a job or changing a matrix never silently drops a
 required check. A new job is added to `ci-ok`'s `needs:` in the same PR;
 `tests/unit/test_ci_workflows.py` fails when one is missing.

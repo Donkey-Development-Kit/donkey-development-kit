@@ -249,8 +249,8 @@ nox -l                          # list the sessions
 
 Each session that installs something builds its own virtualenv and installs
 exactly what its job installs, with the job's `-c constraints/...` lock, so its
-result is the job's result. The five that install nothing (`new-dependencies`,
-`commit-identities`, `docs-llms-drift`, `docs-site`, `workflow-lint`) run on
+result is the job's result. The six that install nothing (`new-dependencies`,
+`commit-identities`, `video-sync`, `docs-llms-drift`, `docs-site`, `workflow-lint`) run on
 your current interpreter and `PATH`. `nox -s test` runs all five test legs
 (3.10 to 3.14), each in a fresh virtualenv, so it is slow; `nox -R -s <session>` reruns one in its existing virtualenv without
 reinstalling. CI installs into the runner's Python and runs the same session
@@ -265,8 +265,9 @@ and its session drift apart.
 | `all-extra-resolves` | `pip install --dry-run ".[all]"` resolves within 5 minutes, per Python |
 | `anthropic-stacks(...)`, `adk-stacks(...)`, `agent-framework-middleware`, `llamaindex-transport`, `agents-strands-last-call` | each framework's tests, with that framework installed |
 | `adapter-contract(<extra>)` | the whole suite and the strict example smoke, one leg per `ADAPTERS` extra |
-| `benchmark`, `quickstart`, `langgraph-demo`, `openai-agents-demo`, `adk-demo`, `strands-demo` | the span-overhead budget, the gateway-free quickstart, and the deep adapters' Scenario-A demos with their conformance runs |
+| `benchmark`, `quickstart`, `langgraph-demo`, `openai-agents-demo`, `adk-demo`, `strands-demo`, `agent-framework-demo`, `anthropic-demo`, `llamaindex-demo` | the span-overhead budget, the gateway-free quickstart, and the deep adapters' Scenario-A demos with their conformance runs |
 | `new-dependencies`, `commit-identities` | a new direct dependency exists on PyPI; no placeholder git identity in the branch's commits. Both compare against `origin/develop`, so `git fetch origin` first |
+| `video-sync` | no published gallery video is made stale by the diff: code a video shows changed without its entry in `website/public/videos.json` (compares against `origin/develop`) |
 | `openai-1x` | `[llm]` with openai held below 2: the default suite and `-m local_gateway` (#769) |
 | `docs-llms-drift` | the website's `npm test`, and the committed llms artifacts match a fresh generation (needs Node) |
 | `docs-site` | the website's `npm ci`, typecheck, lint, production build and internal-link check (needs Node; the build fetches the roadmap from the GitHub API, and `GITHUB_TOKEN` lifts its rate limit) |
@@ -1112,6 +1113,20 @@ discipline with two automated backstops (#797):
   row here, change the script's `SURFACES` with it; its unit test fails if a
   mapped page or code path does not exist, or if the workflow's `paths:` filter
   misses a mapped file outside the package.
+- **The video-sync gate.** Unlike the reminder above, this one blocks.
+  [`python/scripts/check_video_sync.py`](python/scripts/check_video_sync.py)
+  reads the same surface -> page map plus `website/data/videos.json` (each
+  gallery video's docs `page`): code that changes under a surface whose page
+  carries a **published** video makes that video stale. The `video-sync` job in
+  `ci.yml` (part of `ci-ok`) fails the PR until the video is re-recorded and
+  republished first (the video-making skill's `gallery/publish.sh`), and the
+  video's entry in `website/public/videos.json` changes in the same diff (its
+  `dur` and `mb` move on a re-publish). A video with no manifest entry is
+  "coming soon" and never blocks; docs, tests and the ledger are not code.
+  Run it locally with `nox -s video-sync` (or
+  `python scripts/check_video_sync.py --base origin/develop`).
+  There is no waiver: a refactor that truly leaves the picture unchanged still
+  re-publishes the video.
 - **The snippet check.** [`python/scripts/check_doc_snippets.py`](python/scripts/check_doc_snippets.py)
   (run by `tests/unit/test_check_doc_snippets.py`) checks every Python fence in
   the READMEs, `MIGRATION.md` and `website/content/` against the installed SDK:

@@ -208,6 +208,35 @@ jobs:
       - name: no placeholder git identities in the PR's commits (#1048)
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s commit-identities -- "$BASE_SHA..$HEAD_SHA"
 
+  video-sync:
+    # A PR that changes code a published gallery video shows must re-record and
+    # republish that video first: its entry in website/public/videos.json
+    # changes in the same diff. python/scripts/check_video_sync.py derives the
+    # videos from check_docs_sync.py's surface -> page map and the video map.
+    # The script is stdlib-only and needs no install (the nox session is its
+    # entry point, like commit-identities); it passes on any diff that
+    # touches no video's code, so it needs no path filter (a skipped required
+    # check would count as passing).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Bind the SHAs to env vars so they are never interpolated into a run:
+      # body directly (injection hardening).
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history, so BASE_SHA...HEAD_SHA resolves.
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: a changed video surface ships its new video first
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s video-sync -- --base "$BASE_SHA" --head "$HEAD_SHA"
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -543,8 +572,9 @@ jobs:
       # #748: the whole suite (`python -m pytest -q`), not a file list, so every
       # test that needs this leg's framework runs against the real install
       # instead of skipping. For the deep adapters (BG §1.8), LangGraph, the
-      # OpenAI Agents SDK, Google ADK and Strands Agents, that includes their
-      # refusal mapping, run correlation and conformance tests.
+      # OpenAI Agents SDK, Google ADK, Strands Agents and Microsoft Agent
+      # Framework, that includes their refusal mapping, run correlation and
+      # conformance tests.
       # Then the strict example smoke: build the example's native object and
       # drive it through the conformance kit in-process, with no network.
       - name: whole suite and strict example smoke
@@ -813,10 +843,123 @@ jobs:
       - name: run and conformance-test the Scenario-A demo
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s strands-demo
 
+  agent-framework-demo:
+    # #2135 / BG §1.8: the fifth deep adapter's worked demo, the counterpart of
+    # strands-demo. examples/agent_framework/main.py triages the same five support
+    # tickets through a real agent_framework.Agent (Agent.run) against the simulator
+    # only, blocks the PII-laden one as a typed PIIDetected (the pii_block:every=5
+    # scenario on /chat/completions), and exports every call's span to a bundled
+    # local OTLP collector. Timed on a clean runner, then the same build()
+    # factory is re-run through the customer-facing conformance plugin. Like
+    # strands-demo there is no separate mypy step: `agent_framework.*` stays in
+    # pyproject's follow_imports = "skip" list, so typecheck-and-lint already
+    # checks examples.agent_framework.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/agent-framework-demo-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,agent_framework,local,otel]" --group dev -c constraints/agent-framework-demo-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      # The demo under a 120 s bound, then conformance against its build()
+      # factory: the `--donkey-conformance` invocation a team runs on its agent.
+      - name: run and conformance-test the Scenario-A demo
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s agent-framework-demo
+
+  anthropic-demo:
+    # #2136 / BG §1.8: the sixth deep adapter's worked demo, the counterpart of
+    # agent-framework-demo. examples/anthropic/main.py triages the same five support
+    # tickets through the native AsyncAnthropic.messages.create against the simulator
+    # only, blocks the PII-laden one as a typed PIIDetected (the pii_block:every=5
+    # scenario, which counts the native /v1/messages route too), and exports every
+    # call's span to a bundled local OTLP collector. Timed on a clean runner, then the
+    # same build() factory is re-run through the customer-facing conformance plugin.
+    # The lock pins one anthropic major (2.x, the current one); anthropic-stacks covers both.
+    # No separate mypy step: examples.anthropic is covered by typecheck-and-lint's
+    # per-example mypy loop, and anthropic.* stays on follow_imports = "skip".
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/anthropic-demo-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,anthropic,local,otel]" --group dev -c constraints/anthropic-demo-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      # The demo under a 120 s bound, then conformance against its build()
+      # factory: the `--donkey-conformance` invocation a team runs on its agent.
+      - name: run and conformance-test the Scenario-A demo
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s anthropic-demo
+
+  llamaindex-demo:
+    # #2137 / BG §1.8: the seventh deep adapter's worked demo, the counterpart of
+    # anthropic-demo. examples/llamaindex/main.py triages the same five support
+    # tickets through a native OpenAILike.acomplete against the simulator only,
+    # blocks the PII-laden one as a typed PIIDetected (the pii_block:every=5 scenario,
+    # which counts the chat-completions route too), and exports every call's span to
+    # a bundled local OTLP collector. Timed on a clean runner, then the same build()
+    # factory is re-run through the customer-facing conformance plugin.
+    # No separate mypy step: examples.llamaindex is covered by typecheck-and-lint's
+    # per-example mypy loop, and llama_index.* stays on follow_imports = "skip".
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/llamaindex-demo-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,llamaindex,local,otel]" --group dev -c constraints/llamaindex-demo-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      # The demo under a 120 s bound, then conformance against its build()
+      # factory: the `--donkey-conformance` invocation a team runs on its agent.
+      - name: run and conformance-test the Scenario-A demo
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s llamaindex-demo
+
   # The nightly framework matrix (§8.4) is .github/workflows/nightly-matrix.yml.
   # It resolves fresh against the newest upstream releases: `matrix` re-checks
-  # LangGraph, the OpenAI Agents SDK, Google ADK and Strands Agents, the
-  # conformance-tested adapters, against §8 signatures, and
+  # LangGraph, the OpenAI Agents SDK, Google ADK, Strands Agents and Microsoft
+  # Agent Framework, the conformance-tested adapters, against §8 signatures, and
   # `framework-legs` runs every ADAPTERS entry (#748). A red run opens or
   # updates one `nightly-failure` tracking issue (#755).
 
@@ -1156,6 +1299,7 @@ jobs:
       - typecheck-and-lint
       - new-dependencies
       - commit-identities
+      - video-sync
       - test
       - openai-1x
       - anthropic-stacks
@@ -1170,6 +1314,9 @@ jobs:
       - openai-agents-demo
       - adk-demo
       - strands-demo
+      - agent-framework-demo
+      - anthropic-demo
+      - llamaindex-demo
       - docs-llms-drift
       - docs-site
       - renovate-config

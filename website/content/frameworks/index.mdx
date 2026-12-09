@@ -41,11 +41,12 @@ For governed tools and agent-to-agent calls, see [MCP tools](/tool-access) and
 
 ## Supported frameworks
 
-LangGraph is the **deep** adapter: it runs the full conformance suite in CI,
-including graph-level scenarios against a compiled `StateGraph`. The other
-seven are **supported at `connection_kwargs()`**: the governed connection
-settings are tested, and each exposes factory methods that return the native
-object.
+Seven adapters are **deep**: LangGraph, the OpenAI Agents SDK, Google ADK, Strands
+Agents, Microsoft Agent Framework, the Anthropic SDK and LlamaIndex run the full conformance
+suite in CI. LangGraph also gets graph-level scenarios against a compiled
+`StateGraph`. The other one, CrewAI, is **supported at
+`connection_kwargs()`**: the governed connection settings are tested, and it
+exposes factory methods that return the native object.
 
 Each card shows what has been proven about that adapter, in the terms the
 [verification ledger](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/docs/verified-apis.md) uses:
@@ -71,11 +72,11 @@ depth is the adapter roster's `conformance_tested`.
 | [Google ADK](/frameworks/adk) | `donkey.adk.model()` | <Badge tone="accent">Conformance-tested</Badge> | <Badge tone="live">Live-verified</Badge> |
 | [Google ADK](/frameworks/adk) | `donkey.adk.gemini()` | <Badge tone="accent">Conformance-tested</Badge> | <Badge tone="live">Live-verified</Badge> |
 | [Strands](/frameworks/strands) | `donkey.strands.model()` | <Badge tone="accent">Conformance-tested</Badge> | <Badge tone="live">Live-verified</Badge> |
-| [MS Agent Framework](/frameworks/agent-framework) | `donkey.agent_framework.chat_client()` | `connection_kwargs()` | <Badge tone="live">Live-verified</Badge> |
+| [MS Agent Framework](/frameworks/agent-framework) | `donkey.agent_framework.chat_client()` | <Badge tone="accent">Conformance-tested</Badge> | <Badge tone="live">Live-verified</Badge> |
 | [OpenAI Agents SDK](/frameworks/openai) | `donkey.openai_agents.model()` | <Badge tone="accent">Conformance-tested</Badge> | <Badge tone="live">Live-verified</Badge> |
-| [Anthropic SDK](/frameworks/anthropic) | `donkey.anthropic.client()` | `connection_kwargs()` | <Badge tone="live">Live-verified</Badge> |
+| [Anthropic SDK](/frameworks/anthropic) | `donkey.anthropic.client()` | <Badge tone="accent">Conformance-tested</Badge> | <Badge tone="live">Live-verified</Badge> |
 | [CrewAI](/frameworks/crewai) | `donkey.crewai.llm()` | `connection_kwargs()` | <Badge tone="live">Live-verified</Badge> |
-| [LlamaIndex](/frameworks/llamaindex) | `donkey.llamaindex.llm()` | `connection_kwargs()` | <Badge tone="live">Live-verified</Badge> |
+| [LlamaIndex](/frameworks/llamaindex) | `donkey.llamaindex.llm()` | <Badge tone="accent">Conformance-tested</Badge> | <Badge tone="live">Live-verified</Badge> |
 {/* END GENERATED: framework-status */}
 
 A card reads Conformance-tested for a conformance-tested adapter, and otherwise
@@ -92,19 +93,19 @@ the ledger status of the adapter's default factory, so the ADK card rates
   <Card title="Strands" href="/frameworks/strands" badge="Conformance-tested" badgeTone="accent">
     `model()` → `strands … OpenAIModel`
   </Card>
-  <Card title="MS Agent Framework" href="/frameworks/agent-framework" badge="Live-verified" badgeTone="live">
+  <Card title="MS Agent Framework" href="/frameworks/agent-framework" badge="Conformance-tested" badgeTone="accent">
     `chat_client()` → Agent Framework chat client
   </Card>
   <Card title="OpenAI Agents SDK" href="/frameworks/openai" badge="Conformance-tested" badgeTone="accent">
     `model()` → `agents.OpenAIChatCompletionsModel`
   </Card>
-  <Card title="Anthropic SDK" href="/frameworks/anthropic" badge="Live-verified" badgeTone="live">
+  <Card title="Anthropic SDK" href="/frameworks/anthropic" badge="Conformance-tested" badgeTone="accent">
     `client()` → `anthropic.AsyncAnthropic`
   </Card>
   <Card title="CrewAI" href="/frameworks/crewai" badge="Live-verified" badgeTone="live">
     `llm()` → `crewai.BaseLLM` (`OpenAICompletion`)
   </Card>
-  <Card title="LlamaIndex" href="/frameworks/llamaindex" badge="Live-verified" badgeTone="live">
+  <Card title="LlamaIndex" href="/frameworks/llamaindex" badge="Conformance-tested" badgeTone="accent">
     `llm()` → `OpenAILike` (`is_chat_model=True`)
   </Card>
   <Card title="No framework" href="/quickstart" badge="Conformance-tested" badgeTone="accent">

@@ -206,6 +206,16 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.11",),
         "strands-demo",
     ),
+    # The same compile-only httpx cap as agent-framework-middleware (#2080): without
+    # it an uncapped resolve backtracks agent-framework-declarative (#1858).
+    Combo(
+        "agent-framework-demo",
+        ("llm", "agent_framework", "local", "otel"),
+        True,
+        ("3.11",),
+        "agent-framework-demo",
+        requirements=("httpx<0.29",),
+    ),
     # Compile-only cap (#2080, ADR 0039): agent-framework-declarative>=1.4.1
     # (latest 1.5.1) requires httpx<0.29 (#1858), so an uncapped resolve takes
     # httpx 0.29.0 and backtracks agent-framework to 1.19.0. Remove when #1858 closes.
@@ -216,6 +226,24 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.12",),
         "agent-framework-middleware",
         requirements=("httpx<0.29",),
+    ),
+    # One anthropic major, pinned here: 2.x, the current major an unpinned install
+    # resolves to today. anthropic-stacks covers both majors (1.x on the httpx2 bridge,
+    # #701, and the shared client on <1) in CI; this lock is the demo's own resolve (#2136).
+    Combo(
+        "anthropic-demo",
+        ("llm", "anthropic", "local", "otel"),
+        True,
+        ("3.11",),
+        "anthropic-demo",
+        requirements=("anthropic>=2,<3",),
+    ),
+    Combo(
+        "llamaindex-demo",
+        ("llm", "llamaindex", "local", "otel"),
+        True,
+        ("3.11",),
+        "llamaindex-demo",
     ),
     Combo(
         "llamaindex-transport",

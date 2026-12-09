@@ -33,11 +33,12 @@ For governed tools and agent-to-agent calls, see [MCP tools](https://docs.donkey
 
 ## Supported frameworks
 
-LangGraph is the **deep** adapter: it runs the full conformance suite in CI,
-including graph-level scenarios against a compiled `StateGraph`. The other
-seven are **supported at `connection_kwargs()`**: the governed connection
-settings are tested, and each exposes factory methods that return the native
-object.
+Seven adapters are **deep**: LangGraph, the OpenAI Agents SDK, Google ADK, Strands
+Agents, Microsoft Agent Framework, the Anthropic SDK and LlamaIndex run the full conformance
+suite in CI. LangGraph also gets graph-level scenarios against a compiled
+`StateGraph`. The other one, CrewAI, is **supported at
+`connection_kwargs()`**: the governed connection settings are tested, and it
+exposes factory methods that return the native object.
 
 Each card shows what has been proven about that adapter, in the terms the
 [verification ledger](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/docs/verified-apis.md) uses:
@@ -62,11 +63,11 @@ depth is the adapter roster's `conformance_tested`.
 | [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | `donkey.adk.model()` | Conformance-tested | Live-verified |
 | [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | `donkey.adk.gemini()` | Conformance-tested | Live-verified |
 | [Strands](https://docs.donkey-kit.dev/frameworks/strands.md) | `donkey.strands.model()` | Conformance-tested | Live-verified |
-| [MS Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) | `donkey.agent_framework.chat_client()` | `connection_kwargs()` | Live-verified |
+| [MS Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) | `donkey.agent_framework.chat_client()` | Conformance-tested | Live-verified |
 | [OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md) | `donkey.openai_agents.model()` | Conformance-tested | Live-verified |
-| [Anthropic SDK](https://docs.donkey-kit.dev/frameworks/anthropic.md) | `donkey.anthropic.client()` | `connection_kwargs()` | Live-verified |
+| [Anthropic SDK](https://docs.donkey-kit.dev/frameworks/anthropic.md) | `donkey.anthropic.client()` | Conformance-tested | Live-verified |
 | [CrewAI](https://docs.donkey-kit.dev/frameworks/crewai.md) | `donkey.crewai.llm()` | `connection_kwargs()` | Live-verified |
-| [LlamaIndex](https://docs.donkey-kit.dev/frameworks/llamaindex.md) | `donkey.llamaindex.llm()` | `connection_kwargs()` | Live-verified |
+| [LlamaIndex](https://docs.donkey-kit.dev/frameworks/llamaindex.md) | `donkey.llamaindex.llm()` | Conformance-tested | Live-verified |
 
 A card reads Conformance-tested for a conformance-tested adapter, and otherwise
 the ledger status of the adapter's default factory, so the ADK card rates

@@ -10,7 +10,13 @@ SDK's HTTP clients, so the run id reaches the proxy and `last_call` is
 populated. `OpenAILike` re-raises the openai error unchanged, so `classify()`
 types refusals.
 
-Both scripts need a live gateway; there is no offline LlamaIndex script.
+For a LlamaIndex run with no gateway at all, use the
+[support-triage demo](https://docs.donkey-kit.dev/scenarios/support-triage-llamaindex.md):
+`python -m examples.llamaindex.main` from the SDK's `python/` directory runs five
+tickets through `OpenAILike.acomplete` against the [local simulator](https://docs.donkey-kit.dev/simulator.md),
+and the fifth comes back as a typed `PIIDetected`.
+
+Both scripts below need a live gateway.
 
 | # | Script | Shows | Needs |
 | --- | --- | --- | --- |
