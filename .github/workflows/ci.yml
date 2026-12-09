@@ -596,9 +596,9 @@ jobs:
     # #753: the fixed 1ms budget has ~55x headroom over the ~18us/call
     # measured, so it would not catch a 10x regression on its own. Every run
     # writes the measured result to a JSON file; on a `main` push only (never
-    # a PR) it is uploaded as an artifact and compared against the most recent
-    # earlier successful `main` run's artifact by
-    # scripts/compare_benchmark_trend.py, which fails this job on a regression
+    # a PR) it is uploaded as an artifact and compared against the median of the
+    # last 5 earlier successful `main` runs' artifacts (#2168: one outlier run must
+    # not be the baseline) by scripts/compare_benchmark_trend.py, which fails this job on a regression
     # at or past `--alert-threshold`. No gh-pages branch, no new third-party
     # action.
     runs-on: ubuntu-latest
@@ -644,7 +644,7 @@ jobs:
           path: ${{ env.DONKEY_BENCHMARK_JSON }}
           if-no-files-found: error
           retention-days: 90
-      - name: Alert on a relative regression vs. the previous main run (#753)
+      - name: Alert on a relative regression vs. the median of recent main runs (#753)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}

@@ -4,8 +4,12 @@
 budget is 1 ms against ~18 us/call measured, ~55x headroom, so a 10x regression
 would still pass, and nothing compared one run with the next.
 
-This script compares the current run's result with the one recorded by the most
-recent earlier successful ``main`` run of the same workflow. The benchmark tests
+This script compares the current run's result with a stable baseline: the median,
+per record, of the results recorded by the last ``--baseline-runs`` (default 5)
+earlier successful ``main`` runs of the same workflow (#2168). One outlier run in
+that history (a fast or a slow runner) cannot move the median, so it neither
+fails the next push nor hides a real regression; a sustained one moves the median
+within a few runs and fails. The benchmark tests
 write their results (``{"results": [{"name", "value", "unit", "budget"}, ...]}``,
 or a single bare record from before #234) to the path in ``DONKEY_BENCHMARK_JSON``;
 CI uploads it as the ``--artifact-name`` artifact on ``main`` pushes, and this
@@ -15,10 +19,11 @@ third-party action.
 
     python scripts/compare_benchmark_trend.py --current CURRENT.json \\
         --repo OWNER/REPO --workflow ci.yml --run-id RUN_ID \\
-        [--artifact-name benchmark-result] [--alert-threshold 2.0] [--token TOKEN]
+        [--artifact-name benchmark-result] [--alert-threshold 2.0] \\
+        [--baseline-runs 5] [--token TOKEN]
 
 Each record is compared by name. Exits 1 with a ``::error::`` annotation when
-``current / previous`` is at or above ``--alert-threshold`` (default 2.0) for any
+``current / baseline`` is at or above ``--alert-threshold`` (default 2.0) for any
 of them; a record with no earlier counterpart is a new baseline. Exits 0 with a
 ``::notice::`` when the ratio is below it, or when there is no comparable
 earlier result yet (the first recorded ``main`` run is the baseline). A failure
@@ -33,15 +38,23 @@ import argparse
 import io
 import json
 import os
+import statistics
 import sys
 import urllib.request
 import zipfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 _API = "https://api.github.com"
 
-PreviousFetcher = Callable[[str, str, str, str, str], "dict[str, Any] | None"]
+#: ``(repo, workflow, exclude_run_id, artifact_name, token, limit)`` -> the result
+#: documents of up to ``limit`` earlier runs, newest first.
+PreviousFetcher = Callable[[str, str, str, str, str, int], "list[dict[str, Any]]"]
+
+DEFAULT_BASELINE_RUNS = 5
+#: How many recent ``main`` runs to scan for artifacts; runs without one (a job
+#: that failed before the upload, an expired artifact) are skipped.
+_RUN_SCAN = 20
 
 
 def _open(url: str, token: str) -> bytes:
@@ -71,17 +84,21 @@ def _get_json(url: str, token: str) -> dict[str, Any]:
     return result
 
 
-def previous_result(
-    repo: str, workflow: str, exclude_run_id: str, artifact_name: str, token: str
-) -> dict[str, Any] | None:
-    """Return the ``artifact_name`` record from the most recent earlier successful
-    ``main`` run of ``workflow``, or ``None`` if none of the last ten has one."""
+def previous_results(
+    repo: str, workflow: str, exclude_run_id: str, artifact_name: str, token: str, limit: int
+) -> list[dict[str, Any]]:
+    """Return the ``artifact_name`` documents of up to ``limit`` earlier successful
+    ``main`` runs of ``workflow``, newest first. Runs without a usable artifact are
+    skipped."""
     runs = _get_json(
         f"{_API}/repos/{repo}/actions/workflows/{workflow}/runs"
-        "?branch=main&event=push&status=success&per_page=10",
+        f"?branch=main&event=push&status=success&per_page={_RUN_SCAN}",
         token,
     )["workflow_runs"]
+    found: list[dict[str, Any]] = []
     for run in runs:
+        if len(found) >= limit:
+            break
         run_id = str(run["id"])
         if run_id == exclude_run_id:
             continue
@@ -95,9 +112,27 @@ def previous_result(
             names = [n for n in zf.namelist() if n.endswith(".json")]
             if not names:
                 continue
-            result: dict[str, Any] = json.loads(zf.read(names[0]))
-            return result
-    return None
+            found.append(json.loads(zf.read(names[0])))
+    return found
+
+
+def baseline_of(history: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
+    """Fold earlier results (newest first) into one ``{"results": [...]}`` document
+    whose value for each record name is the median over the runs that have it.
+
+    A run whose unit differs from the newest run's for that name is left out, so a
+    renamed or re-united record starts a fresh baseline rather than mixing scales.
+    ``None`` when ``history`` holds no records."""
+    by_name: dict[str, list[Mapping[str, Any]]] = {}
+    for document in history:
+        for name, record in results_by_name(document).items():
+            by_name.setdefault(name, []).append(record)
+    results: list[dict[str, Any]] = []
+    for name, records in by_name.items():
+        unit = records[0].get("unit")
+        values = [float(r["value"]) for r in records if r.get("unit") == unit]
+        results.append({"name": name, "unit": unit, "value": statistics.median(values)})
+    return {"results": results} if results else None
 
 
 def compare(
@@ -156,7 +191,7 @@ def compare_all(
     return code, annotations
 
 
-def main(argv: list[str], fetch_previous: PreviousFetcher = previous_result) -> int:
+def main(argv: list[str], fetch_previous: PreviousFetcher = previous_results) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--current", required=True, help="path to the current run's JSON result")
     parser.add_argument("--repo", required=True, help="OWNER/REPO")
@@ -164,6 +199,12 @@ def main(argv: list[str], fetch_previous: PreviousFetcher = previous_result) -> 
     parser.add_argument("--run-id", required=True, help="current run id, excluded from the search")
     parser.add_argument("--artifact-name", default="benchmark-result")
     parser.add_argument("--alert-threshold", type=float, default=2.0)
+    parser.add_argument(
+        "--baseline-runs",
+        type=int,
+        default=DEFAULT_BASELINE_RUNS,
+        help="compare with the median of this many earlier main runs (default 5)",
+    )
     parser.add_argument("--token", default=None, help="defaults to $GH_TOKEN / $GITHUB_TOKEN")
     args = parser.parse_args(argv)
 
@@ -176,14 +217,18 @@ def main(argv: list[str], fetch_previous: PreviousFetcher = previous_result) -> 
         current: dict[str, Any] = json.load(fh)
 
     try:
-        previous = fetch_previous(args.repo, args.workflow, args.run_id, args.artifact_name, token)
+        history = fetch_previous(
+            args.repo, args.workflow, args.run_id, args.artifact_name, token, args.baseline_runs
+        )
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
         # OSError covers urllib's URLError/HTTPError and socket timeouts;
         # ValueError covers a malformed JSON body.
         print(f"::warning::could not fetch the earlier benchmark result ({exc!r}); skipping")
         return 0
 
-    code, annotations = compare_all(current, previous, args.alert_threshold)
+    if history:
+        print(f"::notice::baseline is the median of {len(history)} earlier main run(s)")
+    code, annotations = compare_all(current, baseline_of(history), args.alert_threshold)
     print("\n".join(annotations))
     return code
 
