@@ -2,7 +2,8 @@
 
 ``cyclonedx-py`` leaves the root component without a version because ``pyproject.toml``
 declares it dynamic. The script reads the version from the built wheel's own metadata,
-and refuses an SBOM that describes the wrong project or no dependencies. The schema
+and refuses an SBOM that describes the wrong project, no dependencies, no author or no
+lifecycle phase (#2167). The schema
 check runs in the release workflows, where ``cyclonedx-bom`` is installed from the
 release lock; here only the logic that needs no third-party package is exercised.
 
@@ -34,6 +35,8 @@ def _load() -> ModuleType:
 
 
 sbom = _load()
+
+_AUTHORS = [{"name": "Donkey Development Kit maintainers"}]
 
 
 def _wheel(tmp_path: Path, version: str = "1.2.3") -> Path:
@@ -76,7 +79,7 @@ def test_a_wheel_without_one_metadata_file_is_refused(tmp_path: Path) -> None:
 def test_stamp_sets_the_version_and_a_pypi_purl_on_the_root_component() -> None:
     bom = _bom()
 
-    sbom.stamp(bom, "1.2.3")
+    sbom.stamp(bom, "1.2.3", _AUTHORS)
 
     root = bom["metadata"]["component"]
     assert root["version"] == "1.2.3"
@@ -96,13 +99,62 @@ def test_an_sbom_of_another_project_is_a_problem() -> None:
 
 def test_an_sbom_without_dependency_components_is_a_problem() -> None:
     bom = _bom(components=[])
-    sbom.stamp(bom, "1.2.3")
+    sbom.stamp(bom, "1.2.3", _AUTHORS)
 
     assert any("no dependency components" in p for p in sbom.problems(bom, "1.2.3"))
 
 
 def test_the_project_listed_as_its_own_dependency_is_a_problem() -> None:
     bom = _bom(components=[{"name": "donkey-kit", "type": "library", "version": "1.2.3"}])
-    sbom.stamp(bom, "1.2.3")
+    sbom.stamp(bom, "1.2.3", _AUTHORS)
 
     assert any("its own dependency" in p for p in sbom.problems(bom, "1.2.3"))
+
+
+def test_stamp_names_the_authors_and_the_build_lifecycle() -> None:
+    bom = _bom()
+
+    sbom.stamp(bom, "1.2.3", _AUTHORS)
+
+    assert bom["metadata"]["authors"] == _AUTHORS
+    assert bom["metadata"]["lifecycles"] == [{"phase": "build"}]
+
+
+@pytest.mark.parametrize("authors", [None, [], [{}], [{"email": "a@example.com"}]])
+def test_an_sbom_without_an_author_is_a_problem(authors: Any) -> None:
+    bom = _bom()
+    sbom.stamp(bom, "1.2.3", _AUTHORS)
+    bom["metadata"]["authors"] = authors
+
+    assert any("metadata.authors" in p for p in sbom.problems(bom, "1.2.3"))
+
+
+@pytest.mark.parametrize("lifecycles", [None, []])
+def test_an_sbom_without_a_lifecycle_is_a_problem(lifecycles: Any) -> None:
+    bom = _bom()
+    sbom.stamp(bom, "1.2.3", _AUTHORS)
+    bom["metadata"]["lifecycles"] = lifecycles
+
+    assert any("metadata.lifecycles" in p for p in sbom.problems(bom, "1.2.3"))
+
+
+def test_the_authors_come_from_pyproject(tmp_path: Path) -> None:
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        '[project]\nauthors = [{ name = "Ada", email = "ada@example.com" }, { name = "Org" }]\n',
+        encoding="utf-8",
+    )
+
+    assert sbom.project_authors(pyproject) == [
+        {"name": "Ada", "email": "ada@example.com"},
+        {"name": "Org"},
+    ]
+    assert sbom.project_authors(sbom.PYPROJECT) == _AUTHORS
+
+
+def test_a_pyproject_without_authors_is_refused(tmp_path: Path) -> None:
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text("[project]\nname = 'x'\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="names no one"):
+        sbom.project_authors(pyproject)
