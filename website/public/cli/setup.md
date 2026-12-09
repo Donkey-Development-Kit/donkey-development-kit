@@ -2,7 +2,7 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [Init and doctor](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-init-doctor.mp4) (2:07)
+Video: [Init and doctor](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-init-doctor.mp4) (2:10)
 
 ## `donkey init`
 

@@ -7,22 +7,22 @@
   },
   "ddk-init-doctor": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 127.2,
+   "dur": 130.3,
    "mb": 2.2
   },
   "ddk-native-objects": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 140.5,
+   "dur": 142.2,
    "mb": 2.2
   },
   "ddk-quickstart": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 128.7,
-   "mb": 3.0
+   "dur": 136.8,
+   "mb": 2.9
   },
   "ddk-routing-fallback": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 162.8,
+   "dur": 158.2,
    "mb": 2.7
   },
   "ddk-site-tour": {
@@ -32,8 +32,13 @@
   },
   "ddk-three-minutes": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 148.1,
+   "dur": 145.7,
    "mb": 2.3
+  },
+  "ddk-version-compat": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 73.9,
+   "mb": 0.8
   },
   "ddk-why-gateway-aware": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",

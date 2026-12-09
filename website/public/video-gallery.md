@@ -7,10 +7,10 @@ sits next to the docs page it relates to.
 
 ## Get started
 
-- [DDK in three minutes](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-three-minutes.mp4): Intro, 2:28. Related docs: [/](https://docs.donkey-kit.dev/)
+- [DDK in three minutes](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-three-minutes.mp4): Intro, 2:26. Related docs: [/](https://docs.donkey-kit.dev/)
 - [Use DDK with your coding agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-coding-agent.mp4): Feature, 1:13. Related docs: [/use-with-your-agent](https://docs.donkey-kit.dev/use-with-your-agent.md)
-- [Init and doctor](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-init-doctor.mp4): Feature, 2:07. Related docs: [/cli/setup](https://docs.donkey-kit.dev/cli/setup.md)
-- [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4): Feature, 2:09. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
+- [Init and doctor](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-init-doctor.mp4): Feature, 2:10. Related docs: [/cli/setup](https://docs.donkey-kit.dev/cli/setup.md)
+- [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4): Feature, 2:17. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
 - [Why gateway-aware agents?](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-why-gateway-aware.mp4): Intro, 2:00. Related docs: [/](https://docs.donkey-kit.dev/)
 - [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4): Intro, 2:21. Related docs: [/feature-overview](https://docs.donkey-kit.dev/feature-overview.md)
 
@@ -20,5 +20,6 @@ sits next to the docs page it relates to.
 
 ## Connect
 
-- [Native objects, never wrappers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-native-objects.mp4): Feature, 2:21. Related docs: [/frameworks/langgraph](https://docs.donkey-kit.dev/frameworks/langgraph.md)
-- [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4): Feature, 2:43. Related docs: [/frameworks/routing](https://docs.donkey-kit.dev/frameworks/routing.md)
+- [Native objects, never wrappers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-native-objects.mp4): Feature, 2:22. Related docs: [/frameworks/langgraph](https://docs.donkey-kit.dev/frameworks/langgraph.md)
+- [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4): Feature, 2:38. Related docs: [/frameworks/routing](https://docs.donkey-kit.dev/frameworks/routing.md)
+- [Version compatibility and the extras](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-version-compat.mp4): Feature, 1:14. Related docs: [/frameworks/compatibility](https://docs.donkey-kit.dev/frameworks/compatibility.md)

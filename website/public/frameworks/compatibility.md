@@ -6,6 +6,8 @@ Which versions of each framework `donkey-kit` supports. Install a framework
 with its extra, for example `pip install "donkey-kit[langgraph]"`; the extra
 declares the minimum versions below.
 
+Video: [Version compatibility and the extras](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-version-compat.mp4) (1:14)
+
 **Supported** means any release at or above the minimum, except a version
 listed as known incompatible. The extras set no upper bounds, so a fresh
 install takes each framework's newest release.
