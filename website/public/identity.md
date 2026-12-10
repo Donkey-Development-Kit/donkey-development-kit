@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video (coming soon): Identity: on behalf of a user
+
 By default the gateway sees your **service**, not the person the agent is
 acting for. That is fine until policy depends on who is asking.
 `donkey.as_user()` runs a block of agent code on behalf of a user:

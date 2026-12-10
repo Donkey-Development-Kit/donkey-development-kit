@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video (coming soon): Custom policies
+
 DDK types the refusals the Omni Gateway's own policies produce (see
 [Typed refusals](https://docs.donkey-kit.dev/errors.md)). A custom policy, such as a PDK policy your team
 wrote, sends its own refusal shape. DDK cannot know that shape, so by default it

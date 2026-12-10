@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video (coming soon): Human-in-the-loop: tool approvals
+
 Refunds over €100 need a human. Without a shared vocabulary that is bespoke
 code in every team and every framework. With DDK you declare the requirement
 on the tool itself:

@@ -117,5 +117,61 @@
     "tag": "Feature",
     "page": "/registry/serve",
     "issue": 2031
+  },
+  "ddk-gateway-policies": {
+    "title": "Gateway policies: what your code sees",
+    "module": "Governance",
+    "tag": "Intro",
+    "page": "/governance/gateway-policies",
+    "issue": 2032
+  },
+  "ddk-typed-refusals": {
+    "title": "Typed refusals",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/errors",
+    "issue": 2032
+  },
+  "ddk-refusal-handlers": {
+    "title": "Refusal handlers",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/refusal-handlers",
+    "issue": 2032
+  },
+  "ddk-budget-pacing": {
+    "title": "Budget and pacing",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/budget",
+    "issue": 2032
+  },
+  "ddk-custom-policies": {
+    "title": "Custom policies",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/custom-policies",
+    "issue": 2032
+  },
+  "ddk-identity-obo": {
+    "title": "Identity: on behalf of a user",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/identity",
+    "issue": 2032
+  },
+  "ddk-hitl-approvals": {
+    "title": "Human-in-the-loop: tool approvals",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/hitl",
+    "issue": 2032
+  },
+  "ddk-gateway-step-up": {
+    "title": "Gateway step-up and challenges",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/hitl/gateway-step-up",
+    "issue": 2032
   }
 }

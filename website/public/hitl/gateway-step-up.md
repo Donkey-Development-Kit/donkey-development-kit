@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video (coming soon): Gateway step-up and challenges
+
 ## Discovered tools Local round-trip
 
 `@donkey.tool` decorates a local function. A governed MCP tool from

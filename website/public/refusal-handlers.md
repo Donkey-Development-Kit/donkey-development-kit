@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video (coming soon): Refusal handlers
+
 A graph with twelve nodes that each call a model needs one answer to "what do
 we do when the gateway blocks PII?", not twelve `try`/`except` blocks.
 `donkey.on(...)` registers that answer once. Every governed data-plane client of

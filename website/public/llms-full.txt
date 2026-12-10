@@ -4604,6 +4604,8 @@ Source: https://docs.donkey-kit.dev/governance/gateway-policies.md
 
 Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
 
+Video (coming soon): Gateway policies: what your code sees
+
 Policies run at the gateway, not in your agent. DDK does not evaluate them. It
 makes the outcome visible in code: a typed exception, a field on the response, a
 span attribute. Each surface has its own page, because the policies, the
@@ -5364,6 +5366,8 @@ Source: https://docs.donkey-kit.dev/errors.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video (coming soon): Typed refusals
+
 The proxy doesn't just pass model calls through — it enforces policy. When it
 rejects a call, DDK turns the response into a **typed exception** so you
 branch on the governance outcome instead of parsing bodies. This page is the
@@ -6065,6 +6069,8 @@ Source: https://docs.donkey-kit.dev/refusal-handlers.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video (coming soon): Refusal handlers
+
 A graph with twelve nodes that each call a model needs one answer to "what do
 we do when the gateway blocks PII?", not twelve `try`/`except` blocks.
 `donkey.on(...)` registers that answer once. Every governed data-plane client of
@@ -6267,6 +6273,8 @@ Source: https://docs.donkey-kit.dev/custom-policies.md
 # Custom policies
 
 Status: Live. Shipped, and verified against a real governed gateway.
+
+Video (coming soon): Custom policies
 
 DDK types the refusals the Omni Gateway's own policies produce (see
 [Typed refusals](https://docs.donkey-kit.dev/errors.md)). A custom policy, such as a PDK policy your team
@@ -6790,6 +6798,8 @@ Source: https://docs.donkey-kit.dev/budget.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video (coming soon): Budget and pacing
+
 Once a token-rate-limit policy is applied, the governed proxy reports your
 token budget on its responses, in **two shapes** depending on the response:
 
@@ -7041,6 +7051,8 @@ Source: https://docs.donkey-kit.dev/identity.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video (coming soon): Identity: on behalf of a user
+
 By default the gateway sees your **service**, not the person the agent is
 acting for. That is fine until policy depends on who is asking.
 `donkey.as_user()` runs a block of agent code on behalf of a user:
@@ -7205,6 +7217,8 @@ Source: https://docs.donkey-kit.dev/hitl.md
 # Human-in-the-loop
 
 Status: Live. Shipped, and verified against a real governed gateway.
+
+Video (coming soon): Human-in-the-loop: tool approvals
 
 Refunds over €100 need a human. Without a shared vocabulary that is bespoke
 code in every team and every framework. With DDK you declare the requirement
@@ -7960,6 +7974,8 @@ Source: https://docs.donkey-kit.dev/hitl/gateway-step-up.md
 # Gateway step-up & challenges
 
 Status: Live. Shipped, and verified against a real governed gateway.
+
+Video (coming soon): Gateway step-up and challenges
 
 ## Discovered tools Local round-trip
 
@@ -17444,6 +17460,17 @@ sits next to the docs page it relates to.
 - [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4): Feature, 1:45. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
 - [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:57. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
 - [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4): Feature, 1:50. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
+
+## Governance
+
+- Gateway policies: what your code sees: Intro, Coming soon. Related docs: [/governance/gateway-policies](https://docs.donkey-kit.dev/governance/gateway-policies.md)
+- Typed refusals: Feature, Coming soon. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
+- Refusal handlers: Feature, Coming soon. Related docs: [/refusal-handlers](https://docs.donkey-kit.dev/refusal-handlers.md)
+- Budget and pacing: Feature, Coming soon. Related docs: [/budget](https://docs.donkey-kit.dev/budget.md)
+- Custom policies: Feature, Coming soon. Related docs: [/custom-policies](https://docs.donkey-kit.dev/custom-policies.md)
+- Identity: on behalf of a user: Feature, Coming soon. Related docs: [/identity](https://docs.donkey-kit.dev/identity.md)
+- Human-in-the-loop: tool approvals: Feature, Coming soon. Related docs: [/hitl](https://docs.donkey-kit.dev/hitl.md)
+- Gateway step-up and challenges: Feature, Coming soon. Related docs: [/hitl/gateway-step-up](https://docs.donkey-kit.dev/hitl/gateway-step-up.md)
 
 ---
 

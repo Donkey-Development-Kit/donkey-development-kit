@@ -33,3 +33,14 @@ sits next to the docs page it relates to.
 - [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4): Feature, 1:45. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
 - [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:57. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
 - [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4): Feature, 1:50. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
+
+## Governance
+
+- Gateway policies: what your code sees: Intro, Coming soon. Related docs: [/governance/gateway-policies](https://docs.donkey-kit.dev/governance/gateway-policies.md)
+- Typed refusals: Feature, Coming soon. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
+- Refusal handlers: Feature, Coming soon. Related docs: [/refusal-handlers](https://docs.donkey-kit.dev/refusal-handlers.md)
+- Budget and pacing: Feature, Coming soon. Related docs: [/budget](https://docs.donkey-kit.dev/budget.md)
+- Custom policies: Feature, Coming soon. Related docs: [/custom-policies](https://docs.donkey-kit.dev/custom-policies.md)
+- Identity: on behalf of a user: Feature, Coming soon. Related docs: [/identity](https://docs.donkey-kit.dev/identity.md)
+- Human-in-the-loop: tool approvals: Feature, Coming soon. Related docs: [/hitl](https://docs.donkey-kit.dev/hitl.md)
+- Gateway step-up and challenges: Feature, Coming soon. Related docs: [/hitl/gateway-step-up](https://docs.donkey-kit.dev/hitl/gateway-step-up.md)
