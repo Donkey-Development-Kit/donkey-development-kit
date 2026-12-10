@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4) (1:45)
+
 ## From code to a publish plan
 
 This walkthrough takes a project from decorated code to a publish plan. Every

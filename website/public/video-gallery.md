@@ -25,3 +25,11 @@ sits next to the docs page it relates to.
 - [Version compatibility and the extras](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-version-compat.mp4): Feature, 1:14. Related docs: [/frameworks/compatibility](https://docs.donkey-kit.dev/frameworks/compatibility.md)
 - [Governed MCP tools](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-tools.mp4): Feature, 1:34. Related docs: [/tool-access](https://docs.donkey-kit.dev/tool-access.md)
 - [Calling other agents](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-call.mp4): Feature, 1:48. Related docs: [/a2a/call](https://docs.donkey-kit.dev/a2a/call.md)
+
+## Registry & catalog
+
+- [Discovery in Exchange](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-discovery.mp4): Feature, 1:08. Related docs: [/registry/discovery/mcp](https://docs.donkey-kit.dev/registry/discovery/mcp.md)
+- [Pinning and donkey.lock](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-lockfile.mp4): Feature, 1:51. Related docs: [/registry/lockfile](https://docs.donkey-kit.dev/registry/lockfile.md)
+- [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4): Feature, 1:45. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
+- [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:57. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
+- [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4): Feature, 1:50. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
