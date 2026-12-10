@@ -122,7 +122,15 @@ def test_the_real_gallery_videos_are_guarded(video_id: str, code: str) -> None:
 
 
 @_needs_tree
-@pytest.mark.parametrize("code", ["cli/new.py", "cli/_starter.py", "cli/__init__.py"])
+@pytest.mark.parametrize(
+    "code",
+    [
+        "cli/new.py",
+        "cli/_starter.py",
+        "cli/__init__.py",
+        "cli/_templates/agent/langgraph/agent.py",
+    ],
+)
 def test_donkey_new_does_not_stale_videos_that_cannot_show_it(code: str) -> None:
     """``donkey new`` (#2184) is not in the init/doctor or scan/scaffold videos."""
     real = json.loads((_ROOT / "website" / "data" / "videos.json").read_text("utf-8"))

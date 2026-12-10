@@ -115,11 +115,14 @@ SURFACES: tuple[Surface, ...] = (
     # `donkey new` (#2184) and the package registry are described by the CLI reference
     # alone: no gallery video shows them, so they must not make the init/doctor or
     # scan/scaffold videos stale. A video of `donkey new` (#2198) moves this row.
-    Surface(("cli/new.py", "cli/_starter.py", "cli/__init__.py"), ("cli/index.mdx",)),
+    Surface(
+        ("cli/new.py", "cli/_starter.py", "cli/__init__.py", "cli/_templates/*"),
+        ("cli/index.mdx",),
+    ),
     Surface(
         ("cli/*.py",),
         ("cli/index.mdx", "cli/setup.mdx", "cli/local.mdx", "cli/ship.mdx"),
-        exclude=("cli/new.py", "cli/_starter.py", "cli/__init__.py"),
+        exclude=("cli/new.py", "cli/_starter.py", "cli/__init__.py", "cli/_templates/*"),
     ),
     Surface(("experimental.py",), ("reference/unsupported-boundary.mdx",)),
     Surface((), ("quickstart.mdx", "index.mdx"), files=("README.md",)),
