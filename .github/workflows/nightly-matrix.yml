@@ -14,6 +14,9 @@
 #                       framework extra at their declared floors and runs
 #                       their suites, so a floor nothing tests fails here
 #                       (ADR 0007 rule 1, #769).
+#   `starter-templates` — generates each `donkey new agent` starter and runs it
+#                       offline, on a fresh resolve and at the declared floors
+#                       (#2190).
 #   `co-installability` — re-resolves every framework extra pair and fails
 #                       when docs/co-installability.md no longer matches (#769).
 #   `pip-audit`       — known vulnerabilities in a fresh base / `[all]` resolve
@@ -407,6 +410,72 @@ jobs:
             python scripts/check_floors.py --extras "$FLOOR_EXTRAS" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
+  starter-templates:
+    # #2190: the `donkey new agent` starters (#2189 gates them per PR against
+    # constraint locks) run nightly against what upstream shipped that day, in
+    # two legs per framework extra. `fresh` is an unconstrained resolve, so a
+    # release that breaks a generated project fails here before it reaches a
+    # user. `floors` installs the extra at its declared floors on the oldest
+    # supported Python (uv --resolution lowest-direct, as `lowest-direct`
+    # above), so a floor the starter cannot run on fails here instead of in a
+    # consumer's project: floors are never ceilings (§8.4), and a floor bump is
+    # what moves them. Each leg runs scripts/check_starter_templates.py <extra>
+    # and reports per framework and per resolution. The pairs mirror the
+    # shipped starters (`test_nightly_starter_legs_match_the_shipped_starters`).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - extra: langgraph
+            resolution: fresh
+            python: "3.12"
+          - extra: langgraph
+            resolution: floors
+            python: "3.10"
+          - extra: openai-agents
+            resolution: fresh
+            python: "3.12"
+          - extra: openai-agents
+            resolution: floors
+            python: "3.10"
+          - extra: adk
+            resolution: fresh
+            python: "3.12"
+          - extra: adk
+            resolution: floors
+            python: "3.10"
+    name: starter-templates (${{ matrix.extra }}, ${{ matrix.resolution }})
+    env:
+      # Bind matrix values to env vars so they are never interpolated directly
+      # into a run: body (injection hardening).
+      STARTER_EXTRA: ${{ matrix.extra }}
+      RESOLUTION: ${{ matrix.resolution }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the SDK + the starter's extras
+        run: |
+          set -euo pipefail
+          target=".[llm,cli,local,a2a,$STARTER_EXTRA]"
+          if [ "$RESOLUTION" = floors ]; then
+            python -m pip install --upgrade pip "uv>=0.12"
+            uv pip install --system --resolution lowest-direct -e "$target" --group dev
+          else
+            python -m pip install --upgrade pip
+            pip install -e "$target" --group dev
+          fi
+      - name: Declared floors equal the installed versions (ADR 0007 rule 1)
+        if: ${{ matrix.resolution == 'floors' }}
+        run: python scripts/check_floors.py --extras "$STARTER_EXTRA" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Generate, check and run the starter offline
+        run: python scripts/check_starter_templates.py "$STARTER_EXTRA"
+
   co-installability:
     # #769: which framework extras install together is an upstream property,
     # so it is generated, not written as prose. scripts/coinstall_matrix.py runs
@@ -475,7 +544,17 @@ jobs:
     # asserts it); `failure()` is true when any of them failed. Open-or-update
     # one tracking issue, the same pattern as live-contract-check.yml (#753).
     if: failure()
-    needs: [gates, all-extra-resolves, matrix, framework-legs, lowest-direct, co-installability, pip-audit]
+    needs:
+      [
+        gates,
+        all-extra-resolves,
+        matrix,
+        framework-legs,
+        lowest-direct,
+        starter-templates,
+        co-installability,
+        pip-audit,
+      ]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -277,3 +277,24 @@ def test_known_limitations_name_roster_adapters_and_match_capabilities() -> None
         assert ("typed_refusal_bridged" in exempt) is (not caps.typed_refusals), attr
         for scenario in _TRANSPORT_SCENARIOS:
             assert (scenario in exempt) is (caps.transport == "framework"), (attr, scenario)
+
+
+def test_nightly_starter_legs_match_the_shipped_starters() -> None:
+    # #2190: every shipped `donkey new agent` starter runs nightly twice, on a
+    # fresh resolve and at the declared floors (oldest supported Python).
+    from donkey_kit.cli import _starter
+
+    job = yaml.safe_load(_NIGHTLY.read_text())["jobs"]["starter-templates"]
+    include = job["strategy"]["matrix"]["include"]
+    legs = {(entry["extra"], entry["resolution"]) for entry in include}
+    assert len(legs) == len(include), "a duplicate starter leg"
+    assert legs == {(e, r) for e in _starter.frameworks() for r in ("fresh", "floors")}
+    floor = _pyproject()["project"]["requires-python"].removeprefix(">=")
+    for entry in include:
+        if entry["resolution"] == "floors":
+            assert entry["python"] == floor
+    assert job["env"]["STARTER_EXTRA"] == "${{ matrix.extra }}"
+    runs = "\n".join(str(step.get("run", "")) for step in job["steps"])
+    assert 'scripts/check_starter_templates.py "$STARTER_EXTRA"' in runs
+    assert "--resolution lowest-direct" in runs
+    assert 'check_floors.py --extras "$STARTER_EXTRA"' in runs
