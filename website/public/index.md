@@ -125,7 +125,7 @@ the gateway.
 
 ## Before and after
 
-Video: [DDK in three minutes](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-three-minutes.mp4) (2:26)
+Video: [DDK in three minutes](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-three-minutes.mp4) (2:25)
 
 Take the most ordinary piece of agent code there is: one model call.
 

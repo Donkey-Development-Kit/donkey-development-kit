@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [Gateway step-up and challenges](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-gateway-step-up.mp4) (3:41)
+
 ## Discovered tools Local round-trip
 
 `@donkey.tool` decorates a local function. A governed MCP tool from
