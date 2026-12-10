@@ -17,9 +17,9 @@ import os
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.messages import AnyMessage, HumanMessage
+from langchain_core.runnables import Runnable
 from langgraph.graph import END, StateGraph
 from langgraph.graph.message import add_messages
-from langgraph.graph.state import CompiledStateGraph
 
 from donkey_kit import Donkey
 from donkey_kit.a2a import A2ATask
@@ -44,11 +44,14 @@ class State(TypedDict):
 class Agent:
     """What the conformance harness drives: an awaitable ``run(text)``."""
 
-    def __init__(self, graph: CompiledStateGraph[State]) -> None:
+    # A `Runnable`, not `CompiledStateGraph[State]`: the compiled graph is only
+    # generic from a later langgraph than this extra's floor.
+    def __init__(self, graph: Runnable[Any, Any]) -> None:
         self._graph = graph
 
     async def run(self, text: str) -> dict[str, Any]:
-        return await self._graph.ainvoke({"messages": [HumanMessage(text)]})
+        result: dict[str, Any] = await self._graph.ainvoke({"messages": [HumanMessage(text)]})
+        return result
 
 
 def build(donkey: Donkey) -> Agent:
