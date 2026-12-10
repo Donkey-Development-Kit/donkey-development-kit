@@ -20,7 +20,7 @@ sits next to the docs page it relates to.
 
 ## Connect
 
-- [Native objects, never wrappers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-native-objects.mp4): Feature, 2:22. Related docs: [/frameworks/langgraph](https://docs.donkey-kit.dev/frameworks/langgraph.md)
+- [Native objects, never wrappers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-native-objects.mp4): Feature, 2:21. Related docs: [/frameworks/langgraph](https://docs.donkey-kit.dev/frameworks/langgraph.md)
 - [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4): Feature, 2:39. Related docs: [/frameworks/routing](https://docs.donkey-kit.dev/frameworks/routing.md)
 - [Version compatibility and the extras](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-version-compat.mp4): Feature, 1:14. Related docs: [/frameworks/compatibility](https://docs.donkey-kit.dev/frameworks/compatibility.md)
 - [Governed MCP tools](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-tools.mp4): Feature, 1:33. Related docs: [/tool-access](https://docs.donkey-kit.dev/tool-access.md)

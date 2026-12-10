@@ -62,8 +62,8 @@
   },
   "ddk-native-objects": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 142.2,
-   "mb": 2.2
+   "dur": 141.2,
+   "mb": 2.1
   },
   "ddk-publish-verify": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
@@ -72,7 +72,7 @@
   },
   "ddk-quickstart": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 136.8,
+   "dur": 137.1,
    "mb": 2.9
   },
   "ddk-refusal-handlers": {

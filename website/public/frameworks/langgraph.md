@@ -18,7 +18,7 @@ adapter runs the full conformance suite in CI.
 in its [chat model integrations](https://docs.langchain.com/oss/python/integrations/chat)
 and on [All providers](https://docs.langchain.com/oss/python/integrations/providers/all_providers).
 
-Video: [Native objects, never wrappers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-native-objects.mp4) (2:22)
+Video: [Native objects, never wrappers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-native-objects.mp4) (2:21)
 
 ## Install
 
