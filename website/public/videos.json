@@ -32,8 +32,8 @@
   },
   "ddk-gateway-step-up": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 221.2,
-   "mb": 3.6
+   "dur": 209.0,
+   "mb": 3.3
   },
   "ddk-hitl-approvals": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
@@ -77,7 +77,7 @@
   },
   "ddk-refusal-handlers": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 216.4,
+   "dur": 214.5,
    "mb": 3.6
   },
   "ddk-routing-fallback": {
