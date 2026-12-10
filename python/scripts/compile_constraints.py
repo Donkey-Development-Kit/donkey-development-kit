@@ -329,6 +329,30 @@ _COMBOS: tuple[Combo, ...] = (
         "adapter-contract(llamaindex)",
         groups=("contract-llamaindex",),
     ),
+    # One combo per starter-templates matrix leg (#2189): that job installs
+    # `.[llm,cli,local,a2a,$STARTER_EXTRA]` plus the dev group. `cli` runs the
+    # `donkey` commands, `a2a` and `local` are what the generated project asks for.
+    Combo(
+        "starter-templates-langgraph",
+        ("llm", "cli", "local", "a2a", "langgraph"),
+        True,
+        ("3.12",),
+        "starter-templates(langgraph)",
+    ),
+    Combo(
+        "starter-templates-openai-agents",
+        ("llm", "cli", "local", "a2a", "openai-agents"),
+        True,
+        ("3.12",),
+        "starter-templates(openai-agents)",
+    ),
+    Combo(
+        "starter-templates-adk",
+        ("llm", "cli", "local", "a2a", "adk"),
+        True,
+        ("3.12",),
+        "starter-templates(adk)",
+    ),
     # Tool-only locks (#763): no extras, no dev group, no donkey-kit deps.
     Combo(
         "release",

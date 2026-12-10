@@ -229,6 +229,28 @@ def test_adapter_contract_matrix_extras_each_have_their_own_combo() -> None:
         )
 
 
+def test_starter_templates_matrix_extras_each_have_their_own_combo() -> None:
+    """Every ci.yml `starter-templates` matrix leg maps to a `Combo` by name (#2189).
+
+    The job's `-c` flag is `constraints/starter-templates-${STARTER_EXTRA}-py3.12.txt`,
+    so each matrix `extra` needs a `starter-templates-<extra>` Combo whose
+    extras are exactly the job's install line, `.[llm,cli,local,a2a,<extra>]`.
+    """
+    ci_yaml = _CI_YAML.read_text(encoding="utf-8")
+    pattern = r"starter-templates:.*?matrix:\s*\n\s*extra:\s*\n((?:\s*-\s*\S+\n)+)"
+    match = re.search(pattern, ci_yaml, re.DOTALL)
+    assert match, "could not find starter-templates' matrix.extra list in ci.yml"
+    matrix_extras = re.findall(r"-\s*(\S+)", match.group(1))
+    assert matrix_extras, "starter-templates' matrix.extra list parsed empty"
+    combos = {combo.name: combo for combo in _COMBOS}
+    for extra in matrix_extras:
+        combo = combos.get(f"starter-templates-{extra}")
+        assert combo is not None, f"no Combo named 'starter-templates-{extra}'"
+        assert combo.extras == ("llm", "cli", "local", "a2a", extra)
+        assert combo.dev_group
+        assert combo.python_versions == ("3.12",)
+
+
 def test_every_constraints_file_a_workflow_names_exists() -> None:
     """A `constraints/<file>.txt` a workflow installs from is committed (#763).
 

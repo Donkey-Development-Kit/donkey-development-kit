@@ -140,6 +140,11 @@ CI_INSTALLS: dict[str, str | None] = {
         '--group "contract-$DONKEY_CONTRACT_EXTRA" '
         '-c "constraints/adapter-contract-${DONKEY_CONTRACT_EXTRA}-py3.12.txt"'
     ),
+    "starter-templates": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,local,a2a,$STARTER_EXTRA]" --group dev '
+        '-c "constraints/starter-templates-${STARTER_EXTRA}-py3.12.txt"'
+    ),
     "benchmark": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,cli,local,otel]" --group dev -c constraints/benchmark-py3.11.txt'
@@ -209,6 +214,10 @@ CONTRACT_EXTRAS = [
 ]
 # pip-audit's matrix `include`: each leg's target (its id) and the spec it resolves.
 AUDIT_SPECS = {"base": ".", "all": ".[all]"}
+# The `donkey new agent` starters (#2189): one leg per template directory, named
+# by its extra. tests/unit/test_starter_templates.py asserts this is exactly the
+# set that ships, so a new starter fails until it has a leg here.
+STARTER_EXTRAS = ["langgraph", "openai-agents", "adk"]
 
 # A wall-clock bound, as CI's `timeout N cmd`, that also works where coreutils'
 # `timeout` does not exist (macOS): run argv[2:] under this interpreter.
@@ -584,6 +593,16 @@ def adapter_contract(session: nox.Session, extra: str) -> None:
     session.run("python", "-m", "pytest", "-q")
     # ADAPTERS keys use underscores where extras use hyphens (openai-agents).
     session.run("python", "scripts/smoke_example.py", extra.replace("-", "_"))
+
+
+@nox.session(name="starter-templates", python="3.12")
+@nox.parametrize("extra", STARTER_EXTRAS, ids=STARTER_EXTRAS)
+def starter_templates(session: nox.Session, extra: str) -> None:
+    """A `donkey new agent` starter renders, type-checks and passes its own tests
+    and conformance against the simulator, with its framework installed from
+    this checkout (#2189, epic #2183)."""
+    _install(session, "starter-templates", STARTER_EXTRA=extra)
+    session.run("python", "scripts/check_starter_templates.py", extra)
 
 
 @nox.session(name="benchmark", python="3.11")
