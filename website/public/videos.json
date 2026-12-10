@@ -25,6 +25,11 @@
    "dur": 67.5,
    "mb": 0.7
   },
+  "ddk-gateway-policies": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 224.2,
+   "mb": 3.4
+  },
   "ddk-gateway-step-up": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 221.2,
@@ -82,7 +87,7 @@
   },
   "ddk-scan-scaffold": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 105.4,
+   "dur": 105.5,
    "mb": 1.4
   },
   "ddk-serve-expose": {
@@ -107,7 +112,7 @@
   },
   "ddk-version-compat": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 73.9,
+   "dur": 74.0,
    "mb": 0.8
   },
   "ddk-why-gateway-aware": {

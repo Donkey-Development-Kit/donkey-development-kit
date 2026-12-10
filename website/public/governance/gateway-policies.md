@@ -2,7 +2,7 @@
 
 Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
 
-Video (coming soon): Gateway policies: what your code sees
+Video: [Gateway policies: what your code sees](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-gateway-policies.mp4) (3:44)
 
 Policies run at the gateway, not in your agent. DDK does not evaluate them. It
 makes the outcome visible in code: a typed exception, a field on the response, a

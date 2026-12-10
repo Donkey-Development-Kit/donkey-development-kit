@@ -30,13 +30,13 @@ sits next to the docs page it relates to.
 
 - [Discovery in Exchange](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-discovery.mp4): Feature, 1:08. Related docs: [/registry/discovery/mcp](https://docs.donkey-kit.dev/registry/discovery/mcp.md)
 - [Pinning and donkey.lock](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-lockfile.mp4): Feature, 1:52. Related docs: [/registry/lockfile](https://docs.donkey-kit.dev/registry/lockfile.md)
-- [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4): Feature, 1:45. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
+- [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4): Feature, 1:46. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
 - [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:57. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
 - [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4): Feature, 1:50. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
 
 ## Governance
 
-- Gateway policies: what your code sees: Intro, Coming soon. Related docs: [/governance/gateway-policies](https://docs.donkey-kit.dev/governance/gateway-policies.md)
+- [Gateway policies: what your code sees](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-gateway-policies.mp4): Intro, 3:44. Related docs: [/governance/gateway-policies](https://docs.donkey-kit.dev/governance/gateway-policies.md)
 - [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4): Feature, 3:47. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
 - [Refusal handlers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-refusal-handlers.mp4): Feature, 3:36. Related docs: [/refusal-handlers](https://docs.donkey-kit.dev/refusal-handlers.md)
 - [Budget and pacing](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-budget-pacing.mp4): Feature, 3:28. Related docs: [/budget](https://docs.donkey-kit.dev/budget.md)
