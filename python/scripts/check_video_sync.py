@@ -18,7 +18,6 @@ soon": nothing is published to go stale, so it never blocks.
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import json
 import os
 import subprocess
@@ -26,7 +25,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from check_docs_sync import _DEFAULT_ROOT, _SRC, SURFACES, changed_files
+from check_docs_sync import _DEFAULT_ROOT, SURFACES, changed_files
 
 _MAP = "website/data/videos.json"
 _MANIFEST = "website/public/videos.json"
@@ -56,10 +55,6 @@ def route_of(page: str) -> str:
     return "/" + "/".join(parts)
 
 
-def _code_matches(code: tuple[str, ...], path: str) -> bool:
-    return any(fnmatch.fnmatchcase(path, _SRC + pattern) for pattern in code)
-
-
 def stale_videos(
     changed: list[str],
     video_map: dict[str, dict[str, object]],
@@ -74,7 +69,7 @@ def stale_videos(
     """
     touched: dict[str, set[str]] = {}
     for surface in SURFACES:
-        code = {path for path in changed if _code_matches(surface.code, path)}
+        code = {path for path in changed if surface.code_matches(path)}
         for page in surface.pages:
             touched.setdefault(route_of(page), set()).update(code)
     found: list[Stale] = []
