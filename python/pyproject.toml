@@ -80,7 +80,7 @@ langgraph = ["langgraph>=0.4", "langchain-openai>=0.3.9", "langchain-core>=0.3.4
 # from 1.106 a request with tools imports `mcp` at module level, which plain
 # litellm does not install, so `model()` with tools fails without it (#1267,
 # BerriAI/litellm#46045).
-adk = ["google-adk>=2.4", "litellm[mcp]>=1.84"]
+adk = ["google-adk>=99.0", "litellm[mcp]>=1.84"]
 # 1.13 is the first whose `OpenAIChatClient(model=...)` call reaches the proxy:
 # 1.12 builds it but sends elsewhere, and 1.11 and earlier lack the class path.
 agent_framework = ["agent-framework>=1.13"]
