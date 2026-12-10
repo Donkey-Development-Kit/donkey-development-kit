@@ -58,6 +58,12 @@ each `__all__`.
 - **`donkey_kit.simulator` and `donkey_kit.conformance`**, outside the stable
   names above. The simulator's `simulate()` and `donkey mock` are shipped
   features, but their module surface is not frozen.
+- **`donkey new agent` and the project it writes.** The command's name, options,
+  exit codes and `--json` document (`new_format` 1) are shipped but not frozen,
+  and neither are the starter files' contents: a release may change them with a
+  migration note. The generated project's own declarations are not a
+  compatibility promise. If project-level commands accumulate, they may move to
+  a `project` group, with `donkey new agent` kept as a documented alias.
 - **Provisional members of stable classes.** A public member of a stable class
   is provisional when its docstring says `Provisional (ADR 0020)` and the
   snapshot test lists it in `PROVISIONAL_MEMBERS`

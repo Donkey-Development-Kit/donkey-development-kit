@@ -26,6 +26,10 @@ Video: [Native objects, never wrappers](https://donkey-development-kit.github.io
 pip install "donkey-kit[langgraph]"
 ```
 
+To start from a working project instead, run
+`donkey new agent my-agent --framework langgraph`
+([Start a new project](https://docs.donkey-kit.dev/cli/new.md)).
+
 ## Quickstart
 
 ```python

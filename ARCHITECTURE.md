@@ -79,8 +79,10 @@ linear stack:
 
 - **The `donkey` CLI** lives in `donkey_kit/cli/` (console script
   `donkey = "donkey_kit.cli:main"`), one module per command: `init`, `doctor`,
-  `mock`, `dev`, `test`, `scan`, `publish`, `verify` and `expose` (whose module
-  also registers `preflight`). It is a front end over the library: it may import
+  `mock`, `dev`, `test`, `scan`, `scaffold`, `publish`, `verify` and `expose`
+  (whose module also registers `preflight`), plus the `new` group (`new agent`,
+  with its packaged starter templates under `cli/_templates/`; local files
+  only, see [CLI architecture](docs/cli-architecture.md)). It is a front end over the library: it may import
   any layer, and an import-linter contract forbids every library module from
   importing it back, so typer (the `[cli]` extra) never reaches the base
   `import donkey_kit` path. It has no hidden command.

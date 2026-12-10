@@ -12,6 +12,9 @@ not 3.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 import typer
 from typer.testing import CliRunner
@@ -46,6 +49,20 @@ def test_no_command_is_hidden() -> None:
     hidden = {name for name, command in commands.items() if command.hidden}
 
     assert hidden == set()
+
+
+@pytest.mark.parametrize("page", ["quickstart.mdx", "feature-overview.mdx"])
+def test_hand_written_command_lists_name_every_command(page: str) -> None:
+    """The two hand-written command lists on the site can't drop or lag a command (#2191)."""
+    text = (Path(__file__).parents[3] / "website" / "content" / page).read_text(encoding="utf-8")
+    commands = typer.main.get_command(app).commands
+    missing = [
+        name
+        for name, command in commands.items()
+        if not command.hidden and not re.search(rf"`(donkey )?{name}[` ]", text)
+    ]
+
+    assert missing == []
 
 
 @pytest.mark.parametrize(

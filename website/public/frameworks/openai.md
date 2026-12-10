@@ -43,6 +43,10 @@ conformance suite in CI.
 pip install "donkey-kit[openai-agents]"
 ```
 
+To start from a working project instead, run
+`donkey new agent my-agent --framework openai-agents`
+([Start a new project](https://docs.donkey-kit.dev/cli/new.md)).
+
 ## Quickstart
 
 ```python
