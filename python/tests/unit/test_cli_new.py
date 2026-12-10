@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from click import unstyle
 from click.testing import Result
 from typer.testing import CliRunner
 
@@ -298,19 +299,24 @@ def test_a_starter_that_does_not_scan_exits_1(templates: Path, tmp_path: Path) -
     assert result.exit_code == 1
 
 
+@pytest.mark.parametrize("force_color", ["0", "1"])
 def test_help_needs_no_extras_or_credentials(
-    templates: Path, monkeypatch: pytest.MonkeyPatch
+    templates: Path, monkeypatch: pytest.MonkeyPatch, force_color: str
 ) -> None:
     for var in ("DONKEY_LLM_PROXY_URL", "DONKEY_LLM_PROXY_CLIENT_ID"):
         monkeypatch.delenv(var, raising=False)
+    env = {"FORCE_COLOR": force_color}
 
-    group = runner.invoke(app, ["new", "--help"])
-    leaf = runner.invoke(app, ["new", "agent", "--help"])
+    group = runner.invoke(app, ["new", "--help"], env=env)
+    leaf = runner.invoke(app, ["new", "agent", "--help"], env=env)
 
     assert group.exit_code == leaf.exit_code == 0
-    assert "local files only" in group.output
-    assert "--framework" in leaf.output
-    assert "--force" in leaf.output
+    # Rich styles and wraps the help with borders; normalize both (as test_cli_dev does).
+    group_text = " ".join(unstyle(group.output).replace("│", " ").split())
+    leaf_text = " ".join(unstyle(leaf.output).replace("│", " ").split())
+    assert "local files only" in group_text
+    assert "--framework" in leaf_text
+    assert "--force" in leaf_text
 
 
 def test_env_flag_is_rejected(templates: Path) -> None:
