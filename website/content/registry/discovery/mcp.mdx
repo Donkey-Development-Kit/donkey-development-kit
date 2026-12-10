@@ -4,7 +4,7 @@ status: live
 ---
 
 import { Callout } from 'nextra/components'
-import { Badge } from '../../../components'
+import { Badge, Watch } from '../../../components'
 
 # Discovery, search & filter
 
@@ -21,6 +21,8 @@ binds only the tools it needs rather than the entire catalog. It returns a
 [`ToolSet`](/tool-access/binding) whose per-framework methods hand back native
 tool objects. Name search and asset type are filters on the lower-level
 [`donkey.registry.search()`](#registry-search).
+
+<Watch id="ddk-discovery" />
 
 ## The two most common calls
 

@@ -82,5 +82,40 @@
     "tag": "Feature",
     "page": "/a2a/call",
     "issue": 2030
+  },
+  "ddk-discovery": {
+    "title": "Discovery in Exchange",
+    "module": "Registry & catalog",
+    "tag": "Feature",
+    "page": "/registry/discovery/mcp",
+    "issue": 2031
+  },
+  "ddk-lockfile": {
+    "title": "Pinning and donkey.lock",
+    "module": "Registry & catalog",
+    "tag": "Feature",
+    "page": "/registry/lockfile",
+    "issue": 2031
+  },
+  "ddk-scan-scaffold": {
+    "title": "Scan and scaffold",
+    "module": "Registry & catalog",
+    "tag": "Feature",
+    "page": "/cli/ship",
+    "issue": 2031
+  },
+  "ddk-publish-verify": {
+    "title": "Publish and verify",
+    "module": "Registry & catalog",
+    "tag": "Feature",
+    "page": "/registry/publish",
+    "issue": 2031
+  },
+  "ddk-serve-expose": {
+    "title": "Serve and expose an agent",
+    "module": "Registry & catalog",
+    "tag": "Feature",
+    "page": "/registry/serve",
+    "issue": 2031
   }
 }

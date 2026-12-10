@@ -4,6 +4,7 @@ status: offline-verified
 ---
 
 import { Callout } from 'nextra/components'
+import { Watch } from '../../components'
 
 # Pinning & lockfile
 
@@ -31,6 +32,8 @@ are **Provisional**: they may change in a minor release, with a migration note.
   prompt, so review it before you lock. A re-lock diff only names the tools
   whose digest changed, so read those tools' text again before you commit it. See [Tool descriptions are untrusted input](/tool-access/binding#tool-descriptions-are-untrusted-input).
 </Callout>
+
+<Watch id="ddk-lockfile" />
 
 ## Write the lock
 
