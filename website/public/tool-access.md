@@ -16,7 +16,7 @@ each policy does and how far that typing reaches per framework.
 Discovery and binding run end to end through the governed gateway, with
 every supported framework; see [Framework binding](https://docs.donkey-kit.dev/tool-access/binding.md).
 
-Video: [Governed MCP tools](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-tools.mp4) (1:34)
+Video: [Governed MCP tools](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-tools.mp4) (1:33)
 
 A tool's description and schema reach the model unchanged, as part of its
 prompt. Governance and the lockfile prove where a tool comes from and that it

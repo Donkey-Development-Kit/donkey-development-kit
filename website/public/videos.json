@@ -2,8 +2,8 @@
  "videos": {
   "ddk-a2a-call": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 107.9,
-   "mb": 1.5
+   "dur": 107.5,
+   "mb": 1.4
   },
   "ddk-budget-pacing": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
@@ -42,17 +42,17 @@
   },
   "ddk-init-doctor": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 130.3,
+   "dur": 130.1,
    "mb": 2.2
   },
   "ddk-lockfile": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 110.6,
-   "mb": 1.5
+   "dur": 111.6,
+   "mb": 1.4
   },
   "ddk-mcp-tools": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 93.6,
+   "dur": 93.4,
    "mb": 1.1
   },
   "ddk-native-objects": {
@@ -77,8 +77,8 @@
   },
   "ddk-routing-fallback": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 158.2,
-   "mb": 2.7
+   "dur": 158.6,
+   "mb": 2.6
   },
   "ddk-scan-scaffold": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
@@ -97,7 +97,7 @@
   },
   "ddk-three-minutes": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 145.7,
+   "dur": 144.5,
    "mb": 2.3
   },
   "ddk-typed-refusals": {

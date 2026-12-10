@@ -23,7 +23,7 @@ are **Provisional**: they may change in a minor release, with a migration note.
   prompt, so review it before you lock. A re-lock diff only names the tools
   whose digest changed, so read those tools' text again before you commit it. See [Tool descriptions are untrusted input](https://docs.donkey-kit.dev/tool-access/binding.md#tool-descriptions-are-untrusted-input).
 
-Video: [Pinning and donkey.lock](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-lockfile.mp4) (1:51)
+Video: [Pinning and donkey.lock](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-lockfile.mp4) (1:52)
 
 ## Write the lock
 
