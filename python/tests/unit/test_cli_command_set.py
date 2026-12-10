@@ -1,7 +1,8 @@
 """The CLI's command set after the legacy quarantine (#730, ADR 0008 in docs/adr/).
 
-Eleven commands are visible: ``init``, ``doctor``, ``mock``, ``dev``, ``test``, ``scan``
-(#217), ``scaffold``, ``publish`` (#218, unhidden by #1260, ``test_cli_publish.py``),
+Twelve commands are visible: ``init``, ``doctor``, ``mock``, ``dev``, ``test``, ``scan``
+(#217), ``scaffold``, ``new`` (#2184, ``test_cli_new.py``), ``publish`` (#218, unhidden by
+#1260, ``test_cli_publish.py``),
 ``verify`` (#1352, ``test_cli_verify.py``), ``expose`` and ``preflight`` (#226, #1279,
 ``test_cli_expose.py``). None is hidden: the verification-blocked ``status`` was
 removed (#1962), because no reachability read behind it was ever verified. It and the
@@ -32,6 +33,7 @@ def test_visible_commands() -> None:
         "test",
         "scan",
         "scaffold",
+        "new",
         "publish",
         "verify",
         "expose",

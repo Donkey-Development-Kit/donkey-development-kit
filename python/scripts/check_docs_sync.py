@@ -43,11 +43,18 @@ class Surface:
     code: tuple[str, ...]
     pages: tuple[str, ...]
     files: tuple[str, ...] = ()
+    #: Code paths a broad ``code`` pattern would take but this surface does not
+    #: describe; another row maps them (a CLI module no video shows, #2184).
+    exclude: tuple[str, ...] = ()
+
+    def code_matches(self, path: str) -> bool:
+        """Whether ``path`` (repo-root relative) is code this surface describes."""
+        if any(fnmatch.fnmatchcase(path, _SRC + pattern) for pattern in self.exclude):
+            return False
+        return any(fnmatch.fnmatchcase(path, _SRC + pattern) for pattern in self.code)
 
     def matches(self, path: str) -> bool:
-        return path in self.files or any(
-            fnmatch.fnmatchcase(path, _SRC + pattern) for pattern in self.code
-        )
+        return path in self.files or self.code_matches(path)
 
     @property
     def page_paths(self) -> tuple[str, ...]:
@@ -105,7 +112,15 @@ SURFACES: tuple[Surface, ...] = (
     Surface(("tools/session.py",), ("tool-access/binding.mdx",)),
     Surface(("a2a/_server.py",), ("registry/serve.mdx",)),
     Surface(("a2a/client.py",), ("a2a/call.mdx",)),
-    Surface(("cli/*.py",), ("cli/index.mdx", "cli/setup.mdx", "cli/local.mdx", "cli/ship.mdx")),
+    # `donkey new` (#2184) and the package registry are described by the CLI reference
+    # alone: no gallery video shows them, so they must not make the init/doctor or
+    # scan/scaffold videos stale. A video of `donkey new` (#2198) moves this row.
+    Surface(("cli/new.py", "cli/_starter.py", "cli/__init__.py"), ("cli/index.mdx",)),
+    Surface(
+        ("cli/*.py",),
+        ("cli/index.mdx", "cli/setup.mdx", "cli/local.mdx", "cli/ship.mdx"),
+        exclude=("cli/new.py", "cli/_starter.py", "cli/__init__.py"),
+    ),
     Surface(("experimental.py",), ("reference/unsupported-boundary.mdx",)),
     Surface((), ("quickstart.mdx", "index.mdx"), files=("README.md",)),
 )

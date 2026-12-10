@@ -349,11 +349,7 @@ def cli_reference() -> str:
         "",
         _table(("Option", "Default", "Meaning"), _option_rows(group.params)),
     ]
-    commands = getattr(group, "commands", {})
-    for name in sorted(commands):
-        command = commands[name]
-        if command.hidden:
-            continue
+    for name, command in _leaf_commands(group, ""):
         parts += ["", f"`donkey {name}`: {_command_summary(command.help)}"]
         rows = _option_rows(command.params)
         if rows:
@@ -361,6 +357,20 @@ def cli_reference() -> str:
         else:
             parts += ["", "No options of its own."]
     return "\n".join(parts)
+
+
+def _leaf_commands(group: Any, prefix: str) -> Iterable[tuple[str, Any]]:  # noqa: ANN401
+    """The visible commands under ``group``, sorted, a sub-group (``donkey new``)
+    replaced by its own commands (``donkey new agent``)."""
+    commands = getattr(group, "commands", {})
+    for name in sorted(commands):
+        command = commands[name]
+        if command.hidden:
+            continue
+        if getattr(command, "commands", None):
+            yield from _leaf_commands(command, f"{prefix}{name} ")
+        else:
+            yield f"{prefix}{name}", command
 
 
 # --- framework adapters ----------------------------------------------------------

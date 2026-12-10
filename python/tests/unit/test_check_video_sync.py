@@ -121,6 +121,15 @@ def test_the_real_gallery_videos_are_guarded(video_id: str, code: str) -> None:
     assert video_id in [s.video for s in found]
 
 
+@_needs_tree
+@pytest.mark.parametrize("code", ["cli/new.py", "cli/_starter.py", "cli/__init__.py"])
+def test_donkey_new_does_not_stale_videos_that_cannot_show_it(code: str) -> None:
+    """``donkey new`` (#2184) is not in the init/doctor or scan/scaffold videos."""
+    real = json.loads((_ROOT / "website" / "data" / "videos.json").read_text("utf-8"))
+    published = {v: {"dur": 1.0, "mb": 1.0} for v in ("ddk-init-doctor", "ddk-scan-scaffold")}
+    assert video.stale_videos([f"{_SRC}{code}"], real, published, published) == []
+
+
 def _git(root: Path, *args: str) -> None:
     subprocess.run(
         ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
