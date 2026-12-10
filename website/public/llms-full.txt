@@ -10690,7 +10690,7 @@ is refused, and the message never shows the URL.
 
 ### Starting a new agent project
 
-`donkey new agent NAME --framework langgraph` writes a small, governed agent into
+`donkey new agent NAME --framework langgraph` (or `openai-agents`) writes a small, governed agent into
 `./NAME`: one tool, one model call, an offline test and a `.donkey-kit.toml` that
 `donkey scaffold` has already filled in. It writes local files only and never
 touches a gateway. The generated project runs with no credentials:
@@ -10703,8 +10703,8 @@ donkey test --agent agent:build   # the conformance scenarios, offline
 donkey dev agent:handle           # serve it over A2A behind a simulated gateway
 ```
 
-LangGraph is the only starter so far. The OpenAI Agents SDK and Google ADK
-follow, and a framework is offered only once its adapter passes conformance. The
+LangGraph and the OpenAI Agents SDK have starters so far. Google ADK follows,
+and a framework is offered only once its adapter passes conformance. The
 command refuses a directory that already has files unless you pass `--force`.
 
 ### Command reference

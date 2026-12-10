@@ -1,11 +1,13 @@
-"""The shipped LangGraph starter (#2186, epic #2183), rendered for real.
+"""The shipped starter templates (#2186, #2187; epic #2183), rendered for real.
 
 ``test_cli_new.py`` pins the command against a fixture tree. This file pins the
-template that ships: it renders through the command with no seam and checks
-what the rest of the CLI needs from it. It imports no framework, since ``donkey
-new`` and ``donkey scan`` read the template as text. Running the generated
-project's own tests needs the ``langgraph`` extra, and is the job of the
-template gate (#2189).
+templates that ship: each renders through the command with no seam and gives
+the rest of the CLI what it needs. It imports no framework, since ``donkey
+new`` and ``donkey scan`` read a template as text. Running a generated
+project's own tests needs its framework extra, and is the job of the template
+gate (#2189).
+
+Add a framework to ``FRAMEWORKS`` when its starter ships.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from donkey_kit import __version__
@@ -27,6 +30,9 @@ else:
 
 runner = CliRunner()
 
+# The starters that ship. Each name is the pyproject extra the template installs.
+FRAMEWORKS = ["langgraph", "openai-agents"]
+
 EXPECTED_FILES = {
     ".donkey-kit.toml",
     ".gitignore",
@@ -37,28 +43,34 @@ EXPECTED_FILES = {
 }
 
 
-def _render(tmp_path: Path) -> tuple[Path, dict[str, object]]:
+def _render(tmp_path: Path, framework: str) -> tuple[Path, dict[str, object]]:
     result = runner.invoke(
         app,
-        ["new", "agent", "my-agent", "-f", "langgraph", "--dir", str(tmp_path), "--json"],
+        ["new", "agent", "my-agent", "-f", framework, "--dir", str(tmp_path), "--json"],
     )
     assert result.exit_code == 0, result.output
     return tmp_path / "my-agent", json.loads(result.stdout)
 
 
-def test_langgraph_is_a_supported_starter() -> None:
-    assert "langgraph" in _starter.frameworks()
+def test_every_listed_framework_is_a_supported_starter() -> None:
+    assert set(FRAMEWORKS) <= set(_starter.frameworks())
 
 
-def test_renders_the_expected_files(tmp_path: Path) -> None:
-    project, document = _render(tmp_path)
+def test_no_shipped_starter_is_missing_from_this_file() -> None:
+    assert set(_starter.frameworks()) == set(FRAMEWORKS)
+
+
+@pytest.mark.parametrize("framework", FRAMEWORKS)
+def test_renders_the_expected_files(tmp_path: Path, framework: str) -> None:
+    project, document = _render(tmp_path, framework)
 
     assert set(document["files"]) == EXPECTED_FILES  # type: ignore[call-overload]
     assert {p.name for p in project.iterdir()} == EXPECTED_FILES
 
 
-def test_the_scan_finds_exactly_one_agent_and_one_tool(tmp_path: Path) -> None:
-    _, document = _render(tmp_path)
+@pytest.mark.parametrize("framework", FRAMEWORKS)
+def test_the_scan_finds_exactly_one_agent_and_one_tool(tmp_path: Path, framework: str) -> None:
+    _, document = _render(tmp_path, framework)
     scaffold = document["scaffold"]
 
     assert isinstance(scaffold, dict)
@@ -72,19 +84,23 @@ def test_the_scan_finds_exactly_one_agent_and_one_tool(tmp_path: Path) -> None:
     assert found == {("agent", "starter-agent"), ("mcp_server", "starter-mcp")}
 
 
-def test_the_project_file_pins_the_extras_and_the_installed_floor(tmp_path: Path) -> None:
-    project, _ = _render(tmp_path)
+@pytest.mark.parametrize("framework", FRAMEWORKS)
+def test_the_project_file_pins_the_extras_and_the_installed_floor(
+    tmp_path: Path, framework: str
+) -> None:
+    project, _ = _render(tmp_path, framework)
 
     metadata = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
     assert metadata["project"]["name"] == "my-agent"
     assert metadata["project"]["dependencies"] == [
-        f"donkey-kit[langgraph,a2a,local]>={__version__}"
+        f"donkey-kit[{framework},a2a,local]>={__version__}"
     ]
     assert any(d.startswith("pytest") for d in metadata["dependency-groups"]["dev"])
 
 
-def test_no_token_survives_and_no_secret_is_written(tmp_path: Path) -> None:
-    project, _ = _render(tmp_path)
+@pytest.mark.parametrize("framework", FRAMEWORKS)
+def test_no_token_survives_and_no_secret_is_written(tmp_path: Path, framework: str) -> None:
+    project, _ = _render(tmp_path, framework)
 
     for path in project.iterdir():
         text = path.read_text(encoding="utf-8")
@@ -94,8 +110,11 @@ def test_no_token_survives_and_no_secret_is_written(tmp_path: Path) -> None:
     assert "/.donkey-kit.local.toml" in (project / ".gitignore").read_text(encoding="utf-8")
 
 
-def test_the_python_files_parse_and_the_agent_has_the_documented_surface(tmp_path: Path) -> None:
-    project, _ = _render(tmp_path)
+@pytest.mark.parametrize("framework", FRAMEWORKS)
+def test_the_python_files_parse_and_the_agent_has_the_documented_surface(
+    tmp_path: Path, framework: str
+) -> None:
+    project, _ = _render(tmp_path, framework)
 
     for name in ("agent.py", "test_agent.py"):
         ast.parse((project / name).read_text(encoding="utf-8"), filename=name)
