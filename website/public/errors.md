@@ -2,7 +2,7 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video (coming soon): Typed refusals
+Video: [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4) (3:47)
 
 The proxy doesn't just pass model calls through — it enforces policy. When it
 rejects a call, DDK turns the response into a **typed exception** so you

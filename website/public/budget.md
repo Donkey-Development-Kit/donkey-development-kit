@@ -2,7 +2,7 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video (coming soon): Budget and pacing
+Video: [Budget and pacing](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-budget-pacing.mp4) (3:28)
 
 Once a token-rate-limit policy is applied, the governed proxy reports your
 token budget on its responses, in **two shapes** depending on the response:

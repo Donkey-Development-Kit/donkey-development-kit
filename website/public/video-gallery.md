@@ -37,10 +37,10 @@ sits next to the docs page it relates to.
 ## Governance
 
 - Gateway policies: what your code sees: Intro, Coming soon. Related docs: [/governance/gateway-policies](https://docs.donkey-kit.dev/governance/gateway-policies.md)
-- Typed refusals: Feature, Coming soon. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
-- Refusal handlers: Feature, Coming soon. Related docs: [/refusal-handlers](https://docs.donkey-kit.dev/refusal-handlers.md)
-- Budget and pacing: Feature, Coming soon. Related docs: [/budget](https://docs.donkey-kit.dev/budget.md)
-- Custom policies: Feature, Coming soon. Related docs: [/custom-policies](https://docs.donkey-kit.dev/custom-policies.md)
-- Identity: on behalf of a user: Feature, Coming soon. Related docs: [/identity](https://docs.donkey-kit.dev/identity.md)
-- Human-in-the-loop: tool approvals: Feature, Coming soon. Related docs: [/hitl](https://docs.donkey-kit.dev/hitl.md)
-- Gateway step-up and challenges: Feature, Coming soon. Related docs: [/hitl/gateway-step-up](https://docs.donkey-kit.dev/hitl/gateway-step-up.md)
+- [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4): Feature, 3:47. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
+- [Refusal handlers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-refusal-handlers.mp4): Feature, 3:36. Related docs: [/refusal-handlers](https://docs.donkey-kit.dev/refusal-handlers.md)
+- [Budget and pacing](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-budget-pacing.mp4): Feature, 3:28. Related docs: [/budget](https://docs.donkey-kit.dev/budget.md)
+- [Custom policies](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-custom-policies.mp4): Feature, 4:20. Related docs: [/custom-policies](https://docs.donkey-kit.dev/custom-policies.md)
+- [Identity: on behalf of a user](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-identity-obo.mp4): Feature, 3:43. Related docs: [/identity](https://docs.donkey-kit.dev/identity.md)
+- [Human-in-the-loop: tool approvals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-hitl-approvals.mp4): Feature, 3:47. Related docs: [/hitl](https://docs.donkey-kit.dev/hitl.md)
+- [Gateway step-up and challenges](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-gateway-step-up.mp4): Feature, 3:41. Related docs: [/hitl/gateway-step-up](https://docs.donkey-kit.dev/hitl/gateway-step-up.md)

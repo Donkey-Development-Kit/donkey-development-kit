@@ -2,7 +2,7 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video (coming soon): Identity: on behalf of a user
+Video: [Identity: on behalf of a user](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-identity-obo.mp4) (3:43)
 
 By default the gateway sees your **service**, not the person the agent is
 acting for. That is fine until policy depends on who is asking.
