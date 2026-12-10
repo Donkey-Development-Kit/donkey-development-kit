@@ -159,6 +159,16 @@ Global options go before the command (`donkey --json init`):
 | `--host` | `127.0.0.1` | Host/interface to bind. |
 | `--scenario` | none | Fault-injection rule, repeatable. e.g. 'pii_block:every=5', 'budget:limit=20000,window=60s', 'request_limit:limit=3,window=60s', 'injection:on-pattern=ignore previous', 'ciba:pending=2,then=approve'. |
 
+`donkey new agent`: Write a starter agent project for a supported framework.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `name` | none | Project name: lowercase letters, digits, hyphens. |
+| `--framework`, `-f` | none | The agent framework to start from (the donkey-kit extra of that name). |
+| `--dir` | `.` | The directory to create NAME in; the project is written to PATH/NAME. |
+| `--force` | off | Write into a non-empty NAME, replacing files the starter provides. |
+| `--json` | off | Emit the result as one JSON document. |
+
 `donkey preflight`: Check, read-only, that a service can be exposed.
 
 | Option | Default | Meaning |

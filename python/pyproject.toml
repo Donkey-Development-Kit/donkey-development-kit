@@ -301,6 +301,9 @@ exclude = ["__pycache__", "*.py[cod]"]
 strict = true
 python_version = "3.10"
 files = ["src/donkey_kit", "tests/typecheck"]
+# The `donkey new` starters import their framework and are checked by their own
+# gate (#2189), not by the SDK's default job (#2185).
+exclude = ["^src/donkey_kit/cli/_templates/"]
 
 [[tool.mypy.overrides]]
 # Optional extras are never followed, installed or not (#763), so `mypy` gives the
@@ -426,6 +429,7 @@ xfail_strict = true
 [tool.coverage.run]
 branch = true
 source = ["donkey_kit"]
+omit = ["*/donkey_kit/cli/_templates/*"]
 # `patch = ["subprocess"]` installs the env var + startup hook coverage.py
 # needs to measure a *subprocess* interpreter — specifically the ones
 # `pytester.runpytest_subprocess()` spawns for the conformance plugin/report
@@ -449,6 +453,8 @@ skip_covered = false
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+# The `donkey new` starters are checked by their own gate (#2189, #2185).
+extend-exclude = ["src/donkey_kit/cli/_templates"]
 
 [tool.ruff.format]
 # #765: `ruff format --check .` runs in the typecheck-and-lint job and as a
@@ -576,6 +582,7 @@ ignore-variadic-names = true
 [tool.vulture]
 paths = ["src", "vulture_whitelist.py"]
 min_confidence = 60
+exclude = ["*/cli/_templates/*"]
 
 # --- import-linter: enforce the layered architecture rule in CI, from day one ---
 [tool.importlinter]
