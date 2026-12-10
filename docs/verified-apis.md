@@ -1623,6 +1623,26 @@ behavior changed, so the mapped MS Agent Framework, configuration and
 behavior changed, so the mapped OpenAI Agents, configuration and
 unsupported-boundary website pages need no update.
 
+### 8.0 Native calls the `donkey new agent` starters make (#2191)
+
+A starter (`cli/_templates/agent/<extra>/agent.py`) may use only a framework
+kwarg this ledger covers. The adapter factory each starter calls has its own row
+above (`donkey.langgraph.chat_model`, `donkey.openai_agents.model`,
+`donkey.adk.model`). These are the framework's own calls the starters add. Each
+is constructed and run offline by `scripts/check_starter_templates.py` against the
+extra's lock on every relevant PR and at its floors and a fresh resolve nightly
+(#2189, #2190), so a rename or removal fails there. That is a signature and
+offline-behaviour check, not a real-sandbox round-trip, so every row reads
+UNVERIFIED under §0.3.
+
+| Framework | Symbol / kwarg | Status | Verified value | Date | Source |
+|---|---|---|---|---|---|
+| LangGraph | `langgraph.graph.StateGraph(State)`, `.add_node`, `.set_entry_point`, `.add_edge(…, END)`, `.compile()` → `Runnable.ainvoke({"messages": [HumanMessage(text)]})`; state `Annotated[list[AnyMessage], add_messages]` | UNVERIFIED (exercised offline by the starter gate; pending maintainer `--live` + sign-off) | The compiled graph is typed as `langchain_core.runnables.Runnable[Any, Any]`, because `CompiledStateGraph` is generic only from a later langgraph than the floor (`0.4`, found by the nightly floors leg, #2190). | 2026-12-10 | `cli/_templates/agent/langgraph/agent.py` |
+| OpenAI Agents SDK | `agents.Agent(name, instructions=<callable(ctx, agent)>, model)`, `agents.Runner.run(agent, text, run_config=agents.RunConfig(tracing_disabled=True))` | UNVERIFIED (exercised offline by the starter gate; pending maintainer `--live` + sign-off) | Tracing is off because the SDK's own exporter posts to OpenAI, not to the gateway. The starter's tool is called from the instructions callable, so the agent takes no `tools`. | 2026-12-10 | `cli/_templates/agent/openai-agents/agent.py` |
+| Google ADK | `google.adk.agents.LlmAgent(name, model, instruction=<callable(ctx)>, on_model_error_callback)`, `google.adk.runners.InMemoryRunner(agent=…, app_name=…)` with `.session_service.create_session(app_name, user_id)` and `.run_async(user_id, session_id, new_message=types.Content(role="user", parts=[types.Part(text=…)]))` | UNVERIFIED (exercised offline by the starter gate; pending maintainer `--live` + sign-off) | The callback `(callback_context, llm_request, error)` raises the typed refusal when `typed_refusals().resolve(error)` finds one and returns `None` otherwise, so a gateway refusal reaches the caller typed. | 2026-12-10 | `cli/_templates/agent/adk/agent.py` |
+
+Before adding a starter for another framework (#2195), add its native calls here.
+
 ### 8.1 Known upstream incompatibilities (floors, not ceilings)
 
 Per the floors-never-ceilings rule the extras declare **floors and no ceilings**, so a fresh resolve always

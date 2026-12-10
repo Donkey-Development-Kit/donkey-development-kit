@@ -83,6 +83,7 @@ flowchart TD
 | Python lock | 7-day cutoff | `--exclude-newer` in `python/scripts/compile_constraints.py` | In place |
 | Python lock | bot merge of the auto lane's patches and 14-day minors | `compile_constraints.py --auto-lane`, `python/scripts/classify_lock_refresh.py --allow-minor` and the lock bot GitHub App in `lock-refresh.yml` | In place (#1925, #1941). The app is configured and its token step runs; the arming path has not yet run on a real eligible diff |
 | Framework releases | "cooling down" until 7 days old, kept out of the lock | `python/scripts/check_framework_releases.py` | In place |
+| `donkey new agent` starters | every starter is generated and run offline against each lock bump or floor change that reaches its extra: a bump PR's `starter-templates` legs (locks `constraints/starter-templates-<extra>-py3.12.txt`, moved by the same lock refresh) and the nightly's fresh and floor legs | `python/scripts/check_starter_templates.py`, `ci.yml` and `nightly-matrix.yml` (#2189, #2190) | In place |
 | Nightly canary and the fresh-resolve jobs | none, on purpose | [ADR 0007](adr/0007-dependency-policy.md) rule 4 | In place |
 | Bot PRs still open after 10 days | a weekly report, one `stale-bot-pr` issue listing each stuck PR and its likely cause | `.github/workflows/stale-bot-prs.yml` and `python/scripts/check_stale_bot_prs.py` (#1951) | In place |
 

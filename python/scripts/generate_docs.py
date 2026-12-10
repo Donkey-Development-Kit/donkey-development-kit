@@ -1472,6 +1472,20 @@ def framework_support_md() -> str:
                     "`scripts/check_floors.py` fails a floor the resolver could not reach.",
                 ),
                 (
+                    "`starter-templates (<extra>)`",
+                    "`ci.yml`",
+                    "PRs that touch the adapters, the CLI, the templates or a lock",
+                    "the extra at its lock, then generates the `donkey new agent` starter "
+                    "for it and runs the project offline (#2189). Only the frameworks "
+                    "with a starter have a leg.",
+                ),
+                (
+                    "`starter-templates (<extra>, fresh \\| floors)`",
+                    "`nightly-matrix.yml`",
+                    "daily",
+                    "the same starter check on a fresh resolve and at the extra's floors (#2190)",
+                ),
+                (
                     "`co-installability`",
                     "`nightly-matrix.yml`",
                     "daily",

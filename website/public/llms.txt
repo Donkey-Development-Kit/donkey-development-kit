@@ -104,6 +104,7 @@
 ## CLI
 
 - [Overview & reference](https://docs.donkey-kit.dev/cli.md): (status: live) The donkey CLI, with global flags, exit codes, JSON output and the generated command reference. Each command is on the page for its workflow stage.
+- [Start a project](https://docs.donkey-kit.dev/cli/new.md): (status: live) donkey new agent writes a small, governed agent project for LangGraph, the OpenAI Agents SDK or Google ADK that runs offline, with no credentials.
 - [Set up](https://docs.donkey-kit.dev/cli/setup.md): (status: live) donkey init and donkey doctor set up a project's connection and configuration, and check that the setup is right.
 - [Develop locally](https://docs.donkey-kit.dev/cli/local.md): (status: live) donkey mock, donkey dev and donkey test run your agent against the local simulator, a dev card and the offline test suite.
 - [Ship](https://docs.donkey-kit.dev/cli/ship.md): (status: live) From code to a publish plan, then donkey scan, scaffold, publish, verify and expose, the commands that take an agent from code to Exchange.

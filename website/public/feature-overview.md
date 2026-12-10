@@ -183,7 +183,7 @@ The A2A policies the gateway enforces are on
     **Advantage:** the PII branch is tested before production, not in it.
   
   
-    **Purpose:** `donkey init`, `doctor`, `mock`, `dev`, `test`, `scan`,
+    **Purpose:** `donkey init`, `new`, `doctor`, `mock`, `dev`, `test`, `scan`,
     `publish`, `verify`, `preflight` and `expose`, plus
     `@donkey.governed`, `@donkey.tool` and `@donkey.agent`. **Advantage:** `doctor` tells wrong
     credentials from wrong URL from model-not-allowed; one decorator gives a

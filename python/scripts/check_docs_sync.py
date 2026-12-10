@@ -117,7 +117,7 @@ SURFACES: tuple[Surface, ...] = (
     # scan/scaffold videos stale. A video of `donkey new` (#2198) moves this row.
     Surface(
         ("cli/new.py", "cli/_starter.py", "cli/__init__.py", "cli/_templates/*"),
-        ("cli/index.mdx",),
+        ("cli/index.mdx", "cli/new.mdx"),
     ),
     Surface(
         ("cli/*.py",),

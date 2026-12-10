@@ -319,6 +319,20 @@ two are human.
 | Required reviewer | `pypi` environment | A maintainer doesn't approve the production deployment. This is a repository setting (see [One-time human setup](#one-time-human-setup-register-the-trusted-publisher)); the workflow can't enforce it. |
 | Acceptance run | `publish-testpypi.yml`'s `acceptance` job for the offline groups; by hand for the live groups, before the promotion PR | The `acceptance (published)` status on the published commit isn't green, or the live run fails. See below. |
 
+### The `donkey new agent` starters at a release
+
+The starters ship in the wheel (`cli/_templates/`), so a template fix needs a
+release. Each one is rendered with `$donkey_kit_version` set to the installed
+`__version__` and written as the generated project's floor
+(`donkey-kit[...]>=<version>`): a project made by `0.5.0` asks for at least
+`0.5.0`, never a ceiling, so bumping `__version__` needs no template edit. The
+release commit already passed the `starter-templates` legs in `ci.yml` (every
+PR that could affect a starter) and the nightly's fresh and floor legs, and the
+unit suite pins the packaging config (`test_the_wheel_ships_the_template_tree`:
+the wheel packages all of `src/donkey_kit`, no `exclude` drops the template
+tree, and the sdist includes `/src`). Running `donkey new agent` from the
+published package is the sibling acceptance harness's job (#2192).
+
 ### The acceptance run
 
 Every gate above tests the source tree or a freshly built wheel. The
