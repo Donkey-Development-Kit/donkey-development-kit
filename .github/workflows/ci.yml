@@ -580,6 +580,74 @@ jobs:
       - name: whole suite and strict example smoke
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s "adapter-contract($DONKEY_CONTRACT_EXTRA)"
 
+  starter-templates:
+    # #2189, epic #2183: each `donkey new agent` starter still works. The
+    # templates are real code against third-party frameworks, so a framework or
+    # dependency bump can break one without touching a line here. One leg per
+    # template directory; the framework's extra is installed from this checkout
+    # (the same extras the generated project asks for), then the starter is
+    # rendered with the real command and run offline: ruff, mypy --strict, its
+    # own tests, `donkey test --agent agent:build`, `donkey scan`, and the
+    # handler import `donkey dev` does (scripts/check_starter_templates.py).
+    # The matrix must list exactly the shipped starters: test_starter_templates.py
+    # asserts it.
+    #
+    # Job-level path filter, like renovate-config: a workflow-level `paths:`
+    # would skip the required `ci-ok` aggregate, so the job always starts and its
+    # steps no-op when the PR leaves the starters, their adapters and their
+    # locks alone. Dependency-bot PRs change python/constraints/ or pyproject.toml
+    # and so run it. On pushes to main and develop it always runs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        extra:
+          - langgraph
+          - openai-agents
+          - adk
+    name: starter-templates (${{ matrix.extra }})
+    env:
+      # Bind the matrix value to an env var so it is never interpolated into a
+      # run: body directly (injection hardening).
+      STARTER_EXTRA: ${{ matrix.extra }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Two commits, so HEAD^1 (the base tip of a PR merge commit) exists.
+          fetch-depth: 2
+      - name: does this change touch a starter or what it runs on?
+        id: scope
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only HEAD^1 HEAD | grep -qE '^(python/(pyproject\.toml|noxfile\.py|constraints/|src/donkey_kit/(integrations|simulator|conformance|registry)/|src/donkey_kit/cli/(_templates/|_starter\.py|new\.py|scaffold\.py|scan\.py|dev\.py|test\.py))|.*check_starter_templates\.py$|\.github/workflows/ci\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No starter changes; skipping the template gate."
+          fi
+      - if: steps.scope.outputs.run == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Dev tooling is the `dev` dependency group (#943), not an extra. -c locks
+      # the resolve (ADR 0007 rule 3, #948), one file per matrix leg (combo
+      # "starter-templates-<extra>"); refresh with scripts/compile_constraints.py.
+      - if: steps.scope.outputs.run == 'true'
+        working-directory: python
+        run: >-
+          python -m pip install --upgrade pip &&
+          pip install -e ".[llm,cli,local,a2a,$STARTER_EXTRA]" --group dev
+          -c "constraints/starter-templates-${STARTER_EXTRA}-py3.12.txt"
+      - name: render, type-check and run the starter (nox -s starter-templates)
+        if: steps.scope.outputs.run == 'true'
+        working-directory: python
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s "starter-templates($STARTER_EXTRA)"
+
   benchmark:
     # #234: the whole request path has a latency budget, not only the span. The
     # benchmarks in tests/benchmark/ (transport, classify(), budget parsing, span
@@ -596,9 +664,9 @@ jobs:
     # #753: the fixed 1ms budget has ~55x headroom over the ~18us/call
     # measured, so it would not catch a 10x regression on its own. Every run
     # writes the measured result to a JSON file; on a `main` push only (never
-    # a PR) it is uploaded as an artifact and compared against the most recent
-    # earlier successful `main` run's artifact by
-    # scripts/compare_benchmark_trend.py, which fails this job on a regression
+    # a PR) it is uploaded as an artifact and compared against the median of the
+    # last 5 earlier successful `main` runs' artifacts (#2168: one outlier run must
+    # not be the baseline) by scripts/compare_benchmark_trend.py, which fails this job on a regression
     # at or past `--alert-threshold`. No gh-pages branch, no new third-party
     # action.
     runs-on: ubuntu-latest
@@ -644,7 +712,7 @@ jobs:
           path: ${{ env.DONKEY_BENCHMARK_JSON }}
           if-no-files-found: error
           retention-days: 90
-      - name: Alert on a relative regression vs. the previous main run (#753)
+      - name: Alert on a relative regression vs. the median of recent main runs (#753)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1308,6 +1376,7 @@ jobs:
       - llamaindex-transport
       - agents-strands-last-call
       - adapter-contract
+      - starter-templates
       - benchmark
       - quickstart
       - langgraph-demo

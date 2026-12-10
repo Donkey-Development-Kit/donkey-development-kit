@@ -34,13 +34,13 @@ install takes each framework's newest release.
 |  |  |  | `langchain-openai` | 0.3.9 | 1.8.5 |  |
 |  |  |  | `langchain-core` | 0.3.45 | 1.8.5 |  |
 | Google ADK | **Conformance-tested** | `[adk]` | `google-adk` | 2.4 | 2.15.1 | None known |
-|  |  |  | `litellm` | 1.84 | 1.111.1 |  |
+|  |  |  | `litellm` | 1.84 | 1.112.1 |  |
 | Strands | **Conformance-tested** | `[strands]` | `strands-agents` | 1.57.1 | 1.68.0 | None known |
 | MS Agent Framework | **Conformance-tested** | `[agent_framework]` | `agent-framework` | 1.13 | 1.26.0 | None known |
 | OpenAI Agents SDK | **Conformance-tested** | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.2 | None known |
-|  |  |  | `openai` | 2.45 | 3.61.0 |  |
+|  |  |  | `openai` | 2.45 | 3.62.2 |  |
 | Anthropic SDK | **Conformance-tested** | `[anthropic]` | `anthropic` | 0.116 | 2.16.0 | None known |
-| CrewAI | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.47 | None known; not conformance-tested (`connection_kwargs()` only) |
+| CrewAI | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.48 | None known; not conformance-tested (`connection_kwargs()` only) |
 | LlamaIndex | **Conformance-tested** | `[llamaindex]` | `llama-index-llms-openai-like` | 0.8 | 0.9.0 | None known |
 
 ## Where each column comes from
@@ -60,6 +60,8 @@ install takes each framework's newest release.
 | `adapter-contract (<extra>)` | `ci.yml` | every PR | the extra at its lock, on Python 3.12: the *Tested* column |
 | `framework-legs (<framework>)` | `nightly-matrix.yml` | daily | the extra resolved fresh: each framework's newest release |
 | `lowest-direct (<extra>)` | `nightly-matrix.yml` | daily | the extra at its floors (`uv --resolution lowest-direct`), on the oldest supported Python: the *Minimum* column. `scripts/check_floors.py` fails a floor the resolver could not reach. |
+| `starter-templates (<extra>)` | `ci.yml` | PRs that touch the adapters, the CLI, the templates or a lock | the extra at its lock, then generates the `donkey new agent` starter for it and runs the project offline (#2189). Only the frameworks with a starter have a leg. |
+| `starter-templates (<extra>, fresh \\| floors)` | `nightly-matrix.yml` | daily | the same starter check on a fresh resolve and at the extra's floors (#2190) |
 | `co-installability` | `nightly-matrix.yml` | daily | every pair of extras; see [`co-installability.md`](co-installability.md) |
 
 A red nightly opens or updates one issue labelled `nightly-failure`.

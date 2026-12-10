@@ -564,6 +564,44 @@ Wire the adapter by these rules:
   `donkey.last_call` sees the adapter's calls. It holds for every factory and is
   never changed on an instance.
 
+### Adding a `donkey new agent` starter for a framework
+
+A conformance-tested adapter gets a starter so a user can go from an empty
+folder to a governed agent in one command (epic #2183). The framework set is
+derived, not listed: `donkey new agent` offers exactly the directories under
+`python/src/donkey_kit/cli/_templates/agent/` whose name is a
+`conformance_tested` adapter's extra. Adding a starter is one PR:
+
+1. **The template directory** `_templates/agent/<extra>/` with `agent.py`,
+   `test_agent.py`, `pyproject.toml`, `.donkey-kit.toml` (a stub: never
+   hand-write declaration tables, `donkey new` appends them through
+   `build_scaffold`), `.gitignore` and `README.md`. Copy the closest existing
+   starter. Only non-code files carry tokens (`$project_name`,
+   `$donkey_kit_version`, `$framework`); a literal `$` is `$$`. `agent.py` needs
+   one `@Donkey.tool`, one `@Donkey.agent`, `build(donkey)` returning an object
+   with an awaitable `run(text)`, the model from the adapter's own factory (never
+   hand-built, and never a hard-coded model id), and typed refusals. It must run
+   offline against the simulator with no credential.
+2. **The gate.** Add the extra to `STARTER_EXTRAS` in `python/noxfile.py` and to
+   the `starter-templates` matrices in `ci.yml` and `nightly-matrix.yml` (fresh
+   and floors legs), add its `starter-templates-<extra>` combo to
+   `scripts/compile_constraints.py`, and compile that lock. The tests
+   (`test_noxfile.py`, `test_constraints_lock.py`, `test_adapter_roster.py`) fail
+   until each of those agrees.
+3. **The roster.** Remove the extra from `_NO_STARTER_YET` in
+   `tests/unit/test_adapter_roster.py`, and add it to `FRAMEWORKS` in
+   `tests/unit/test_starter_templates.py`.
+4. **The ledger and the docs.** Record every framework call the template makes
+   that no existing row covers in `docs/verified-apis.md` §8.0 (a template never
+   uses a kwarg the ledger doesn't cover, BG §0.3); name the starter on the
+   framework's `website/content/frameworks/` page and in
+   `website/content/cli/new.mdx`.
+
+Run `python scripts/check_starter_templates.py <extra>` in an environment with
+the extra installed, or `nox -s "starter-templates(<extra>)"`, before opening
+the PR. Starters stay minimal (one tool, one model call): the demos in
+`examples/` are where depth belongs.
+
 ### Fixture-driven tests — captures, not conveniences
 
 `tests/fixtures/anypoint/` (test-only captures) and
@@ -1034,6 +1072,7 @@ rule, add its row; a rule that nothing can check is a review note, not a rule.
 | Three ergonomic forms per adapter | `tests/unit/test_adapter_ergonomics.py`, `tests/unit/test_adapter_capabilities.py` (every declared factory over the whole roster) | `pytest` |
 | One adapter contract, one roster (#726) | `tests/unit/test_adapter_capabilities.py` (`AdapterProtocol`, frozen per-factory capabilities that match the governed kwargs, every `connection_kwargs()` through `_connection()`, token-mode refusals); `tests/unit/test_adapter_roster.py` (`ADAPTERS` against the extras, import-linter, mypy overrides, `Donkey` annotations, exemptions, nightly matrix, examples, `verify_frameworks.py`) | `pytest` |
 | No classification in an adapter (#724) | `tests/unit/test_refusal_bridge.py` (no adapter module calls `classify(`; every adapter exposes the shared bridge) | `pytest` |
+| Every `donkey new agent` starter runs, offline, on the current and the oldest supported frameworks (#2189, #2190) | `scripts/check_starter_templates.py <extra>` (the written tree equals the template, ruff and `mypy --strict`, the project's tests, `donkey test --agent agent:build`, `donkey scan` finds one agent and one tool, no credential in the environment); `tests/unit/test_noxfile.py`, `test_constraints_lock.py` and `test_adapter_roster.py` keep the legs, locks and roster in step with the shipped starters | `starter-templates (<extra>)`; nightly `starter-templates (<extra>, fresh \| floors)` |
 | Citation habit | Review-only: no tool can tell whether a comment should cite a spec section | review |
 | Trademark-descriptive language | Review-only | review |
 | Never commit secrets | `.gitignore` entries; the committed-file secret warning in `tests/unit/test_config_endpoint_trust.py`; gitleaks (`.gitleaks.toml`, with the seeded-credential check in `tests/unit/test_gitleaks_config.py` and the `secret-scan` job, #2096); GitHub push protection | `pytest`, `secret-scan`, pre-commit hook, `git push` |
@@ -1161,7 +1200,8 @@ start with `docs/` or are `README.md`, pages under `website/content/`):
 | `tools/session.py` | `tool-access/binding.mdx` |
 | `a2a/_server.py` (the `donkey.serve()` listener) | `registry/serve.mdx` |
 | `a2a/client.py` (`donkey.a2a.send()` / `stream()`) | `a2a/call.mdx` |
-| `cli/*` (`init`, `doctor`, `mock`, `dev`, `test`, `scan`, `publish`, `verify`, `expose`, `preflight`, the blocked `status`) | `cli/index.mdx`, `cli/setup.mdx`, `cli/local.mdx`, `cli/ship.mdx` (the site has no provisioning section; don't add one, the control plane is refused, ADR 0008 in `docs/adr/`) |
+| `cli/*` (`init`, `doctor`, `mock`, `dev`, `test`, `scan`, `publish`, `verify`, `expose`, `preflight`, the blocked `status`), except `cli/new.py`, `cli/_starter.py`, `cli/__init__.py` and `cli/_templates/*` | `cli/index.mdx`, `cli/setup.mdx`, `cli/local.mdx`, `cli/ship.mdx` (the site has no provisioning section; don't add one, the control plane is refused, ADR 0008 in `docs/adr/`) |
+| `cli/new.py`, `cli/_starter.py`, `cli/__init__.py`, `cli/_templates/*` (`donkey new` and its starters, #2184, #2186; no gallery video shows it yet, #2198) | `cli/index.mdx`, `cli/new.mdx` |
 | `experimental.py` | `reference/unsupported-boundary.mdx`, plus the page of the surface whose types moved (`registry/publish/publication.mdx`, `registry/discovery/mcp.mdx`) |
 | `README.md` (install/status/extras) | `quickstart.mdx`, `index.mdx` |
 

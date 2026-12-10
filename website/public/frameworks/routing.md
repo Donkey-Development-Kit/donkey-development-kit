@@ -52,7 +52,7 @@ instance served it), and the token counts including cached and reasoning
 tokens. The [gateway identity example](https://docs.donkey-kit.dev/examples/general/gateway-identity.md) walks
 through every field.
 
-Video: [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4) (2:43)
+Video: [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4) (2:39)
 
 ## When `last_call` is unavailable
 
@@ -88,11 +88,13 @@ routing, fallback, and usage. If multiple non-observing adapters were resolved,
 An agent runner that sends the model call from a task of its own leaves its
 caller reading `UNOBSERVED`, even though the SDK observed the call: the record
 lands in that task. The OpenAI Agents SDK's `Runner` sends a run's first turn
-that way (and every turn of `run_streamed`), and ADK's `Runner` runs the whole
-agent that way. Read `last_call` in the framework's model hook, which runs in the
-call's own task: `RunHooks.on_llm_end` for the
-[OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md#donkeylast_call), `after_model_callback`
-for [ADK](https://docs.donkey-kit.dev/frameworks/adk.md#native-gemini). Calling the model directly (Strands'
+that way (and every turn of `run_streamed`), ADK's `Runner` runs the whole
+agent that way, and so does LlamaIndex's `FunctionAgent`. Read `last_call` in the
+framework's model hook, which runs in the call's own task: `RunHooks.on_llm_end`
+for the [OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md#donkeylast_call),
+`after_model_callback` for [ADK](https://docs.donkey-kit.dev/frameworks/adk.md#native-gemini), an
+instrumentation event handler for
+[LlamaIndex](https://docs.donkey-kit.dev/frameworks/llamaindex.md#donkeylast_call-after-an-agent-run). Calling the model directly (Strands'
 `Agent.invoke_async`, `AsyncAnthropic.messages.create`, a model's own async
 method) records in the caller's context.
 

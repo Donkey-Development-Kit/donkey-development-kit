@@ -1,5 +1,5 @@
 """The ``donkey`` CLI: ``init``, ``doctor``, ``mock``, ``dev``, ``test``, ``scan``,
-``scaffold``, ``publish``, ``verify``, ``expose`` and ``preflight``.
+``scaffold``, ``new``, ``publish``, ``verify``, ``expose`` and ``preflight``.
 
 The console script is ``donkey = "donkey_kit.cli:main"``. Each command lives in
 its own module (:mod:`.init`, :mod:`.doctor`, :mod:`.mock`, :mod:`.dev`, :mod:`.test`,
@@ -18,6 +18,9 @@ to your own sink with no SDK-specific env var; opt out entirely with
 ``scaffold`` (#1747, #1748) adds the ``.donkey-kit.toml`` tables the scanned
 services still need, offline and from the committed project file alone; it
 appends to that file and never rewrites what is there.
+``new agent`` (#2184, epic #2183) writes a governed starter project for one
+framework into a new directory, local files only, then runs the same scaffold
+step on it; the starters are package data under ``_templates/`` (:mod:`._starter`).
 ``publish`` (#218, #1291) registers a repository's MCP servers and agents in
 Exchange from CI, and ``verify`` (#1352) checks each published MCP server
 against its live tools. ``expose`` (#226) puts one of them behind an existing
@@ -37,6 +40,6 @@ from __future__ import annotations
 # `import typer` raises a bare one. The command modules are then imported for
 # their registration side effect.
 from ._app import app, main  # isort: skip
-from . import dev, doctor, expose, init, mock, publish, scaffold, scan, test, verify  # noqa: F401  # isort: skip
+from . import dev, doctor, expose, init, mock, new, publish, scaffold, scan, test, verify  # noqa: F401  # isort: skip
 
 __all__ = ["app", "main"]

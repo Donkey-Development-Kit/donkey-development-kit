@@ -7,6 +7,8 @@ through the gateway": **serve** it, **expose** it, and **develop** against a
 gateway locally. `donkey.serve()`, `donkey expose` and `donkey dev` (with a
 simulated gateway) ship today.
 
+Video: [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4) (1:50)
+
 ## The setup it replaces
 
 Today, accepting a task from a partner agent means:

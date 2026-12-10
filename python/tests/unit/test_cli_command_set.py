@@ -1,7 +1,8 @@
 """The CLI's command set after the legacy quarantine (#730, ADR 0008 in docs/adr/).
 
-Eleven commands are visible: ``init``, ``doctor``, ``mock``, ``dev``, ``test``, ``scan``
-(#217), ``scaffold``, ``publish`` (#218, unhidden by #1260, ``test_cli_publish.py``),
+Twelve commands are visible: ``init``, ``doctor``, ``mock``, ``dev``, ``test``, ``scan``
+(#217), ``scaffold``, ``new`` (#2184, ``test_cli_new.py``), ``publish`` (#218, unhidden by
+#1260, ``test_cli_publish.py``),
 ``verify`` (#1352, ``test_cli_verify.py``), ``expose`` and ``preflight`` (#226, #1279,
 ``test_cli_expose.py``). None is hidden: the verification-blocked ``status`` was
 removed (#1962), because no reachability read behind it was ever verified. It and the
@@ -10,6 +11,9 @@ not 3.
 """
 
 from __future__ import annotations
+
+import re
+from pathlib import Path
 
 import pytest
 import typer
@@ -32,6 +36,7 @@ def test_visible_commands() -> None:
         "test",
         "scan",
         "scaffold",
+        "new",
         "publish",
         "verify",
         "expose",
@@ -44,6 +49,20 @@ def test_no_command_is_hidden() -> None:
     hidden = {name for name, command in commands.items() if command.hidden}
 
     assert hidden == set()
+
+
+@pytest.mark.parametrize("page", ["quickstart.mdx", "feature-overview.mdx"])
+def test_hand_written_command_lists_name_every_command(page: str) -> None:
+    """The two hand-written command lists on the site can't drop or lag a command (#2191)."""
+    text = (Path(__file__).parents[3] / "website" / "content" / page).read_text(encoding="utf-8")
+    commands = typer.main.get_command(app).commands
+    missing = [
+        name
+        for name, command in commands.items()
+        if not command.hidden and not re.search(rf"`(donkey )?{name}[` ]", text)
+    ]
+
+    assert missing == []
 
 
 @pytest.mark.parametrize(

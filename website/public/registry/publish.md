@@ -26,6 +26,8 @@ Action, every merge updates it.
   today, and is planned to feed the platform's self-managed scanner too, so the
   platform stays the system of record.
 
+Video: [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4) (0:57)
+
 ## `donkey scan` — the model of your code Live
 
 ```bash

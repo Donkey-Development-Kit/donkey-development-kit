@@ -44,6 +44,42 @@ generation must never import overlay values into output. Tests need independent
 sentinels in environment, project, overlay and user configuration. Named-secret
 exclusion alone does not protect passwords or tokens embedded in URLs.
 
+## Generating A New Project
+
+`donkey new` (#2184) is the one command whose input is no existing code. The
+rules above still apply, plus these:
+
+- **Local files only.** It never creates a remote resource, reads a credential
+  or opens a connection; `expose` stays the one control-plane write path
+  (ADR 0015). The help text says "writes local files only", and help and a run
+  need nothing beyond `[cli]`: generating a project never imports the framework
+  it targets.
+- **Deterministic.** Templates are plain files rendered with `string.Template`
+  over a fixed token set, in sorted order, with no timestamp, absolute path or
+  environment value. The same command on the same SDK version writes the same
+  bytes, which is what lets the gate compare the written tree with an
+  independent render.
+- **No secret, no guess.** A starter holds no credential and no deployment fact.
+  Placeholders stay unfilled and the README names `donkey scaffold --set`.
+  `.donkey-kit.local.toml` is ignored by the starter's `.gitignore`.
+- **Name is data, not code.** NAME is validated (lowercase letters, digits and
+  single hyphens, not `donkey` or `donkey-kit`) and reaches only
+  `pyproject.toml`, `README.md` and the application name, so it needs no
+  escaping and no identifier depends on it.
+- **No clobber, no delete.** A non-empty target is refused unless `--force`,
+  which replaces files the starter provides and leaves the rest alone. Every
+  destination is checked before the first write, and writes go through
+  `cli/_files.py`.
+- **One generator for declarations.** The starter's tables come from
+  `build_scaffold`, never from hand-written TOML in a template.
+- **Exit codes and channels.** 2 for a usage error, 1 for a refusal, with nothing
+  on stdout; the summary and next command go to stderr; `--json` prints one
+  document.
+- **A starter is code, so it is tested as code.** It must run offline with no
+  credential, and a change to an adapter, a floor or the CLI path that it uses
+  must fail CI before a user finds it: the `starter-templates` gate on each PR
+  and nightly (see [CI](ci.md)).
+
 ## File Safety Is More Than Atomic Rename
 
 [Python `os.replace`](https://docs.python.org/3.10/library/os.html#os.replace)
@@ -99,6 +135,7 @@ stronger verdict. Define readiness exit semantics in its issue before coding.
 | JSON/terminal | Exactly the documented JSON or documented no-document error path; no ANSI/progress/prompt pollution when redirected or `NO_COLOR` is set. |
 | Readiness | Separate workflow states, per-service missing fields, no unrelated credential requirement and no network; unknown facts remain unknown. |
 | Doctor | Routing refusals, generic errors, auth/network failures and supported route fallback; observed evidence matches verdict and exit status. |
+| New project | Invalid and reserved NAME, path traversal, unsupported framework (exit 2); non-empty, symlink, directory and secret-holder targets (exit 1, nothing written); `--force` replaces only what the starter provides; two runs write identical bytes; no credential or absolute path in the files or either stream; the generated tree, scan, offline tests and conformance pass per framework (`check_starter_templates.py`). |
 | Installed package | Console script outside the checkout with minimal supported extras, generated files, JSON, reruns and the onboarding walkthrough. |
 
 Use isolated files and fake transports for SDK tests; published-package acceptance
@@ -119,8 +156,11 @@ explanation. Apply that distinction without multiplying pages unnecessarily:
   Its example output comes from a clean install outside the checkout, and the
   sibling acceptance harness runs the same journey against the published
   package.
+- `website/content/cli/new.mdx`: the how-to for `donkey new agent` (what it
+  writes, running the starter offline, the path to a gateway). Its example
+  output comes from a real run.
 - `website/content/quickstart.mdx`: short entry path; it links to that
-  walkthrough.
+  walkthrough and to the starter.
 - `docs/cli-architecture.md`: contributor explanation of modules, dependencies,
   configuration and execution boundaries.
 - This file: sourced design guidance and the reusable regression checklist.

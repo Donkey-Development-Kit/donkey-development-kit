@@ -8,7 +8,7 @@ minutes, on your laptop. You start against DDK's **local gateway simulator**,
 so you need no Anypoint account and no credentials. Switching to your real
 Omni Gateway later is an environment change, not a code change.
 
-Video: [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4) (2:09)
+Video: [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4) (2:17)
 
 ## What you can use
 
@@ -21,7 +21,7 @@ Video: [Quickstart](https://donkey-development-kit.github.io/donkey-development-
 | OpenTelemetry spans & cost attribution | Live | [Telemetry & cost](https://docs.donkey-kit.dev/telemetry.md) |
 | Local simulator & `simulate()` | Live | [Local simulator](https://docs.donkey-kit.dev/simulator.md) |
 | Conformance testing with pytest | Live | [Testing & conformance](https://docs.donkey-kit.dev/testing.md) |
-| CLI (`init`, `doctor`, `mock`, `dev`, `test`, `scan`, `scaffold`, `publish`, `verify`, `preflight`, `expose`) & decorators | Live | [CLI](https://docs.donkey-kit.dev/cli.md) and [decorators](https://docs.donkey-kit.dev/decorators.md) |
+| CLI (`init`, `new`, `doctor`, `mock`, `dev`, `test`, `scan`, `scaffold`, `publish`, `verify`, `preflight`, `expose`) & decorators | Live | [CLI](https://docs.donkey-kit.dev/cli.md) and [decorators](https://docs.donkey-kit.dev/decorators.md) |
 | Governed tool access (MCP) | Live | [Tool access](https://docs.donkey-kit.dev/tool-access.md) |
 | A2A agents: `donkey.serve()`, `donkey dev` | Offline-verified | [A2A agents](https://docs.donkey-kit.dev/registry/serve.md) |
 | A2A agents: `donkey expose` | Live | [A2A agents](https://docs.donkey-kit.dev/registry/serve.md) |

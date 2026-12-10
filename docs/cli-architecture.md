@@ -22,7 +22,7 @@ This is eager command registration, not dynamic plugin discovery.
 ```mermaid
 flowchart TD
     Entry[donkey console script] --> App[Typer parsing and command dispatch]
-    App --> Local[init, scan and scaffold]
+    App --> Local[init, new, scan and scaffold]
     App --> Plans[publish and exposure planning]
     App --> Runtime[doctor and local runtime commands]
     Local --> Config[core config and static registry scan]
@@ -60,6 +60,9 @@ Paths below are relative to `python/src/donkey_kit/`.
 | `registry/scan.py`: `scan`, `ScanResult` | AST discovery with lexical receiver resolution, literal argument validation and project service metadata. `local_overlay=False` reads the project file alone. |
 | `cli/scaffold.py`: `scaffold` | Write `registry.scaffold.build_scaffold`'s candidates through `cli/_files.py`, or render them as a TOML preview, a summary and versioned JSON. |
 | `registry/scaffold.py`: `build_scaffold`, `Scaffold` | Overlay-free candidate declaration tables for scanned services, with commented placeholders for deployment facts; `Scaffold.apply` appends them to the project text and proves the result parses to the old tables plus the new. |
+| `cli/new.py`: `new_app`, `agent`, `NEW_FORMAT` | `donkey new agent` (#2184, epic #2183): validate NAME and framework, render a starter, write it through `cli/_files.py` (every destination checked before the first write), then call `build_scaffold` on the new folder and write its tables with `scaffold`'s own writer and summary. Registers the `new` Typer sub-group, so a future `new mcp` is a sibling command. |
+| `cli/_starter.py`: `render`, `frameworks`, `validate_name`, `template_root` | Locate and render the packaged templates (#2185). `string.Template` over three tokens (`$project_name`, `$donkey_kit_version`, `$framework`); a token outside the set is a `TemplateError`. The framework set is the template directories restricted to conformance-tested `ADAPTERS` extras. No framework import. |
+| `cli/_templates/agent/<extra>/` | Package data, one directory per framework extra: `agent.py`, `test_agent.py`, `pyproject.toml`, `.donkey-kit.toml` (a stub; `build_scaffold` appends the declaration tables), `.gitignore`, `README.md`. Real, valid files with default values, excluded from mypy, ruff, vulture and coverage, and checked by `scripts/check_starter_templates.py` instead. |
 | `registry/readiness.py`: `assess`, `Readiness` | Offline, overlay-free readiness per workflow: scan validity, publication and per-service exposure status, with missing values named by table and key. |
 | `registry/remedy.py`: `scaffold_command`, `set_argument`, `table_name` | One wording for a missing declaration (#1750): the table header and an executable, shell-quoted `donkey scaffold [--expose] [--set ...] [PATH]` command. Planners add the command only when the responsible table is absent. |
 | `core/toml_text.py`: `basic_string`, `key`, `comment` | Hand-written TOML text for generated files; callers parse the result back. |
@@ -124,6 +127,7 @@ reads no environment variable or user file.
 | Command | Network | Writes or executes |
 | --- | --- | --- |
 | `init` | No | Creates missing destination parent directories and writes a connection config file; resolves existing config sources only on the write path. An existing target without `--force` returns before resolution; an unsafe destination is refused first. |
+| `new agent` | No | Creates `PATH/NAME` and the starter's files through `cli/_files.py` (no symlink, directory or secret-holder destination, no-clobber creation, a non-empty target refused unless `--force`, which replaces files the starter provides and deletes nothing), then appends the declaration tables to its `.donkey-kit.toml`. Reads no credential, resolves no connection config and never imports the target framework. |
 | `scan` | No | No writes; AST parsing and declaration reads only. |
 | `scaffold --dry-run` | No | No writes; AST parsing and a project-file read only. |
 | `scaffold` | No | Creates the scanned root's `.donkey-kit.toml` or appends missing tables to it, through `cli/_files.py`: no symlink or secret destination, no-clobber creation, and a refusal if the file changed while the write was staged. Never touches the local overlay. |
@@ -176,6 +180,30 @@ exists. Other failures carry no scaffold advice. Endpoint and provider URLs
 are checked for credentials (`core/endpoints.url_credential_problem`) before
 any other rule that would quote them.
 
+`new agent` (#2184) reuses `scaffold` rather than add a second declaration
+generator. The starter's `.donkey-kit.toml` is a non-secret stub (application
+name, no connection values); `new` then runs `build_scaffold` on the folder it
+just wrote and applies the result with `cli/scaffold.py`'s writer, so the agent
+and tool tables are the ones `donkey scaffold` would propose for that code, and
+`donkey scan` finding exactly one agent and one tool is true by construction.
+Its summary is the same offline readiness: version and endpoint placeholders
+stay unfilled and the README points to `donkey scaffold --set`. `scaffold`'s own
+behavior, output and exit codes are unchanged. `new` is the only command whose
+input is no existing code, so the writer's refusals run on a target the command
+itself is about to create: the whole file set is checked before the first write.
+
+A starter is only useful while it keeps running, so the same files are checked
+as code. `scripts/check_starter_templates.py <extra>` (the `starter-templates`
+nox session and `ci.yml` job, path-filtered, one leg per extra, #2189)
+generates the project into a temporary directory and fails unless the written
+tree equals an independent render of the template, ruff and `mypy --strict`
+pass on it, its own pytest passes, `donkey test --agent agent:build` passes,
+the handler imports and `donkey scan` reports one agent and one tool, with the
+environment stripped of credentials. The nightly `starter-templates` job runs
+the same script on a fresh resolve and at the declared floors (#2190).
+`tests/unit/test_adapter_roster.py` ties the template directories to the
+conformance-tested adapters, with `_NO_STARTER_YET` recording each exemption.
+
 `doctor` confirms only what a typed refusal proves (#1749):
 `ModelNotRoutable` and `UpstreamModelError` fail the model, a
 `PolicyViolation` stays INFO (exit 0) and names the model as routed only from
@@ -185,8 +213,10 @@ with credentials and model not confirmed.
 ## Output And Failure Contracts
 
 Commands already have distinct machine contracts: `scan_format`,
-`scaffold_format`, `plan_format`, `publish_format`, `verify_format` and
-`expose_format`, currently version 1.
+`scaffold_format`, `new_format`, `plan_format`, `publish_format`,
+`verify_format` and `expose_format`, currently version 1. `new --json` prints one
+document (`project`, `framework`, `files`, `forced` and the nested `scaffold`
+result); the summary and the next command go to stderr.
 `init` and `doctor` do not carry those format keys. Do not silently wrap all
 existing documents in a new envelope.
 
@@ -205,6 +235,12 @@ no exit-2 path: write failures and refused destinations or values exit 1 to stde
 bodies run. The precise command contract wins over a proposed global rule.
 `test` forwards pytest's exit status. `_app.main` handles otherwise
 escaping `DonkeyError` as stderr plus exit 1, not a universal JSON error handler.
+
+`new agent` exits 2 for a usage error (an invalid NAME, a framework with no
+starter, a missing option) and 1 for a refusal (an unsafe or non-empty target, a
+write conflict), with nothing on stdout in either case. A starter whose
+scaffold reports issues also exits 1, but it was written, so `--json` still
+prints its document.
 
 The 2026-11-14 review found gaps, not new supported behavior: `init` string
 escaping and destination protection (closed by #1746, which also refuses

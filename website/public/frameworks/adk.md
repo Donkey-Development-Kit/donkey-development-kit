@@ -35,6 +35,10 @@ of two ways, depending on the proxy's ingress **Format**:
 pip install "donkey-kit[adk]"
 ```
 
+To start from a working project instead, run
+`donkey new agent my-agent --framework adk`
+([Start a new project](https://docs.donkey-kit.dev/cli/new.md)).
+
 ## Quickstart
 
 ```python

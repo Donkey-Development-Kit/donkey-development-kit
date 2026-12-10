@@ -202,6 +202,43 @@ def test_nightly_matrix_is_the_conformance_tested_set() -> None:
     assert pairs == {(attr, s.extra) for attr, s in ADAPTERS.items() if s.conformance_tested}
 
 
+# Conformance-tested adapters with no `donkey new agent` starter yet (#2189, epic
+# #2183), by extra, each with why. Epic #2193 adds them one per PR (#2195); the
+# PR that ships one moves it out of this table and into ``cli/_templates/agent``.
+_NO_STARTER_YET = {
+    "strands": "after the MVP three (#2195)",
+    "agent_framework": "after the MVP three (#2195)",
+    "anthropic": "after the MVP three (#2195)",
+    "llamaindex": "after the MVP three (#2195)",
+}
+
+
+def test_every_starter_is_a_conformance_tested_adapter() -> None:
+    # `_starter.frameworks()` already hides a directory for any other name, so
+    # read the directory itself: a misnamed or untested one is flagged here.
+    from donkey_kit.cli import _starter
+
+    root = Path(str(_starter.template_root()))
+    shipped = {entry.name for entry in root.iterdir() if entry.is_dir()}
+    gated = {s.extra for s in ADAPTERS.values() if s.conformance_tested}
+    assert shipped <= gated, (
+        f"starter directories with no conformance-tested adapter: {shipped - gated}"
+    )
+
+
+def test_every_conformance_tested_adapter_has_a_starter_or_a_recorded_exemption() -> None:
+    from donkey_kit.cli import _starter
+
+    gated = {s.extra for s in ADAPTERS.values() if s.conformance_tested}
+    shipped = set(_starter.frameworks())
+    assert not (shipped & set(_NO_STARTER_YET)), "a shipped starter is still listed as missing"
+    assert gated == shipped | set(_NO_STARTER_YET), (
+        "an adapter has neither a starter nor an entry in _NO_STARTER_YET: "
+        f"{gated - shipped - set(_NO_STARTER_YET)}; stale entries: "
+        f"{set(_NO_STARTER_YET) - gated}"
+    )
+
+
 def test_nightly_framework_legs_match_adapters() -> None:
     # #748: one framework-legs entry per ADAPTERS key, pair for pair against
     # the registry's own (attr, extra) — not just the attr set — because the
@@ -240,3 +277,24 @@ def test_known_limitations_name_roster_adapters_and_match_capabilities() -> None
         assert ("typed_refusal_bridged" in exempt) is (not caps.typed_refusals), attr
         for scenario in _TRANSPORT_SCENARIOS:
             assert (scenario in exempt) is (caps.transport == "framework"), (attr, scenario)
+
+
+def test_nightly_starter_legs_match_the_shipped_starters() -> None:
+    # #2190: every shipped `donkey new agent` starter runs nightly twice, on a
+    # fresh resolve and at the declared floors (oldest supported Python).
+    from donkey_kit.cli import _starter
+
+    job = yaml.safe_load(_NIGHTLY.read_text())["jobs"]["starter-templates"]
+    include = job["strategy"]["matrix"]["include"]
+    legs = {(entry["extra"], entry["resolution"]) for entry in include}
+    assert len(legs) == len(include), "a duplicate starter leg"
+    assert legs == {(e, r) for e in _starter.frameworks() for r in ("fresh", "floors")}
+    floor = _pyproject()["project"]["requires-python"].removeprefix(">=")
+    for entry in include:
+        if entry["resolution"] == "floors":
+            assert entry["python"] == floor
+    assert job["env"]["STARTER_EXTRA"] == "${{ matrix.extra }}"
+    runs = "\n".join(str(step.get("run", "")) for step in job["steps"])
+    assert 'scripts/check_starter_templates.py "$STARTER_EXTRA"' in runs
+    assert "--resolution lowest-direct" in runs
+    assert 'check_floors.py --extras "$STARTER_EXTRA"' in runs

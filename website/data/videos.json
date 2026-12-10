@@ -1,4 +1,11 @@
 {
+  "ddk-three-minutes": {
+    "title": "DDK in three minutes",
+    "module": "Get started",
+    "tag": "Intro",
+    "page": "/",
+    "issue": 2028
+  },
   "ddk-coding-agent": {
     "title": "Use DDK with your coding agent",
     "module": "Get started",
@@ -54,5 +61,117 @@
     "tag": "Feature",
     "page": "/frameworks/routing",
     "issue": 2030
+  },
+  "ddk-version-compat": {
+    "title": "Version compatibility and the extras",
+    "module": "Connect",
+    "tag": "Feature",
+    "page": "/frameworks/compatibility",
+    "issue": 2030
+  },
+  "ddk-mcp-tools": {
+    "title": "Governed MCP tools",
+    "module": "Connect",
+    "tag": "Feature",
+    "page": "/tool-access",
+    "issue": 2030
+  },
+  "ddk-a2a-call": {
+    "title": "Calling other agents",
+    "module": "Connect",
+    "tag": "Feature",
+    "page": "/a2a/call",
+    "issue": 2030
+  },
+  "ddk-discovery": {
+    "title": "Discovery in Exchange",
+    "module": "Registry & catalog",
+    "tag": "Feature",
+    "page": "/registry/discovery/mcp",
+    "issue": 2031
+  },
+  "ddk-lockfile": {
+    "title": "Pinning and donkey.lock",
+    "module": "Registry & catalog",
+    "tag": "Feature",
+    "page": "/registry/lockfile",
+    "issue": 2031
+  },
+  "ddk-scan-scaffold": {
+    "title": "Scan and scaffold",
+    "module": "Registry & catalog",
+    "tag": "Feature",
+    "page": "/cli/ship",
+    "issue": 2031
+  },
+  "ddk-publish-verify": {
+    "title": "Publish and verify",
+    "module": "Registry & catalog",
+    "tag": "Feature",
+    "page": "/registry/publish",
+    "issue": 2031
+  },
+  "ddk-serve-expose": {
+    "title": "Serve and expose an agent",
+    "module": "Registry & catalog",
+    "tag": "Feature",
+    "page": "/registry/serve",
+    "issue": 2031
+  },
+  "ddk-gateway-policies": {
+    "title": "Gateway policies: what your code sees",
+    "module": "Governance",
+    "tag": "Intro",
+    "page": "/governance/gateway-policies",
+    "issue": 2032
+  },
+  "ddk-typed-refusals": {
+    "title": "Typed refusals",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/errors",
+    "issue": 2032
+  },
+  "ddk-refusal-handlers": {
+    "title": "Refusal handlers",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/refusal-handlers",
+    "issue": 2032
+  },
+  "ddk-budget-pacing": {
+    "title": "Budget and pacing",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/budget",
+    "issue": 2032
+  },
+  "ddk-custom-policies": {
+    "title": "Custom policies",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/custom-policies",
+    "issue": 2032
+  },
+  "ddk-identity-obo": {
+    "title": "Identity: on behalf of a user",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/identity",
+    "issue": 2032
+  },
+  "ddk-hitl-approvals": {
+    "title": "Human-in-the-loop: tool approvals",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/hitl",
+    "issue": 2032
+  },
+  "ddk-gateway-step-up": {
+    "title": "Gateway step-up and challenges",
+    "module": "Governance",
+    "tag": "Feature",
+    "page": "/hitl/gateway-step-up",
+    "issue": 2032
   }
 }

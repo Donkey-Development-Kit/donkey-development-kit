@@ -102,6 +102,27 @@ get no scaffold advice. An endpoint or provider URL that carries a credential
 (a user name or password, or a query or fragment parameter such as `api_key`)
 is refused, and the message never shows the URL.
 
+### Starting a new agent project
+
+`donkey new agent NAME --framework langgraph` (or `openai-agents` or `adk`) writes a small, governed agent into
+`./NAME`: one tool, one model call, an offline test and a `.donkey-kit.toml` that
+`donkey scaffold` has already filled in. It writes local files only and never
+touches a gateway. The generated project runs with no credentials:
+
+```bash
+donkey new agent my-agent --framework langgraph
+cd my-agent
+pip install -e . --group dev
+donkey test --agent agent:build   # the conformance scenarios, offline
+donkey dev agent:handle           # serve it over A2A behind a simulated gateway
+```
+
+LangGraph, the OpenAI Agents SDK and Google ADK have starters. A framework is
+offered only once its adapter passes conformance, so others follow one at a time. The
+command refuses a directory that already has files unless you pass `--force`.
+[Start a new project](https://docs.donkey-kit.dev/cli/new.md) has the generated files, the options and the
+refusals.
+
 ### Command reference
 
 Generated from the CLI itself; `donkey <command> --help` prints the same.
@@ -158,6 +179,16 @@ Global options go before the command (`donkey --json init`):
 | `--port` | `8080` | TCP port to bind. |
 | `--host` | `127.0.0.1` | Host/interface to bind. |
 | `--scenario` | none | Fault-injection rule, repeatable. e.g. 'pii_block:every=5', 'budget:limit=20000,window=60s', 'request_limit:limit=3,window=60s', 'injection:on-pattern=ignore previous', 'ciba:pending=2,then=approve'. |
+
+`donkey new agent`: Write a starter agent project for a supported framework.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `name` | none | Project name: lowercase letters, digits, hyphens. |
+| `--framework`, `-f` | none | The agent framework to start from (the donkey-kit extra of that name). |
+| `--dir` | `.` | The directory to create NAME in; the project is written to PATH/NAME. |
+| `--force` | off | Write into a non-empty NAME, replacing files the starter provides. |
+| `--json` | off | Emit the result as one JSON document. |
 
 `donkey preflight`: Check, read-only, that a service can be exposed.
 

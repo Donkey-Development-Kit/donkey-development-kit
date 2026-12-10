@@ -51,7 +51,11 @@ class LlamaIndexAdapter(Adapter):
     returns the same governed settings for building the ``OpenAILike`` yourself.
 
     Sync and async calls send through the SDK's shared clients, so they carry the
-    run's correlation id and populate ``donkey.last_call`` (#740).
+    run's correlation id and populate ``donkey.last_call`` (#740). A direct call
+    (``acomplete``) records in the caller's context. An agent run does not:
+    ``FunctionAgent.run`` sends each model call from a task its workflow spawns,
+    so the caller reads ``UNOBSERVED``. Read it in a LlamaIndex instrumentation
+    event handler, which runs in that task (#2169).
     ``typed_refusals()`` re-raises a gateway refusal as the typed
     :class:`~donkey_kit.core.errors.DonkeyError` subclass.
 

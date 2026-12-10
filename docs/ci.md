@@ -92,7 +92,19 @@ The jobs, grouped by what they protect:
   with its real framework installed (#742). The framework-specific jobs
   (`anthropic-stacks`, `adk-stacks`, `agent-framework-middleware`,
   `llamaindex-transport`, `agents-strands-last-call`) cover tests that only
-  mean something with that framework present.
+  mean something with that framework present. `starter-templates` runs one leg
+  per `donkey new agent` starter (LangGraph, the OpenAI Agents SDK, Google ADK,
+  #2189): it installs the extra at its own lock
+  (`constraints/starter-templates-<extra>-py3.12.txt`), generates the project
+  into a temporary directory and runs `scripts/check_starter_templates.py`,
+  which fails unless the written tree equals the template, ruff and
+  `mypy --strict` pass on it, its tests and `donkey test --agent agent:build`
+  pass offline and `donkey scan` finds one agent and one tool. A scope step
+  skips the legs unless the PR touches the adapters, the simulator, the
+  conformance kit, the registry, the CLI files a starter uses, the templates, a
+  lock, `pyproject.toml` or the workflow itself, and `ci-ok` counts the skip as
+  a pass. `tests/unit/test_noxfile.py` and `test_adapter_roster.py` fail when the
+  legs and the shipped starters drift apart.
 - **Promises made in the docs.** `benchmark` enforces a fixed latency budget for
   the transport, `classify()`, budget parsing and the span (BG §1.6, #234), against the
   local simulator, prints the numbers on the job summary, and trends them across runs. `quickstart`, `langgraph-demo`,
@@ -126,7 +138,11 @@ extras and each framework extra at their declared floors (`uv pip install
 whose installed versions are not its declared floors
 (`scripts/check_floors.py`, ADR 0007 rule 1). `co-installability` re-resolves
 every framework extra pair and fails when `docs/co-installability.md` no longer
-matches (#769). `pip-audit` repeats the PR job's vulnerability audit, so an
+matches (#769). `starter-templates` runs the same starter check as the PR job
+twice per starter, on a fresh resolve (Python 3.12) and at the extra's floors
+(`uv --resolution lowest-direct`, Python 3.10, then `check_floors.py`), so an
+upstream release or a floor that breaks a generated project fails here before a
+user finds it (#2190). `pip-audit` repeats the PR job's vulnerability audit, so an
 advisory published between PRs still reaches a human (#757). A live proxy
 round-trip is available only through
 `workflow_dispatch` with `live: true`. A red nightly is an upstream signal: fix
@@ -619,8 +635,8 @@ calls it, installs what the session's `CI_INSTALLS` entry says, and runs no
 check inline (a check tool, a repo script, npm, node or `timeout`). The
 exceptions are named in that test and in the noxfile's docstring:
 
-- **CI-only steps.** The benchmark's trend alert reads the previous `main`
-  run's artifact, and `workflow-lint` downloads actionlint and zizmor (each
+- **CI-only steps.** The benchmark's trend alert reads the artifacts of the last
+  five `main` runs and compares with their median (#2168), and `workflow-lint` downloads actionlint and zizmor (each
   verified by sha256) onto the Linux runner. Locally the session takes both
   linters from `PATH`.
 - **`uses:` actions stay steps.** `pip-audit`'s session writes the exact pin

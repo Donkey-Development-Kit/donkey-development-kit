@@ -21,6 +21,14 @@ adapters that hand the framework the SDK's shared client (``BG §1.1``,
   ``after_model_callback``). The ``UNOBSERVED`` assertions below pin that
   documented behaviour: if one starts failing, the framework changed where it
   sends the call, and the page needs updating.
+* LlamaIndex's ``acomplete`` awaits the request in the caller's task, so the
+  caller reads ``OBSERVED``. A ``FunctionAgent`` run sends each model call from
+  a task its workflow spawns, and the LLM is never called in the caller's
+  context, so there is nowhere to open a bridge for the caller (#2169). The gap
+  is documented with the in-task read, an instrumentation event handler. The
+  ``UNOBSERVED`` assertion pins that documented behaviour.
+* Microsoft Agent Framework's ``Agent.run`` awaits the call in the caller's
+  task, so the caller reads ``OBSERVED`` after a run (#2169).
 * From google-adk 2.13.0, ADK's flow iterates the model's response generator in
   a copy of its own context, so both ADK factories return a model subclass that
   bridges each model call back to the flow, where ``after_model_callback`` runs
@@ -186,6 +194,63 @@ async def test_openai_agents_streamed_run_is_unobserved() -> None:
             pass
         # Documented gap: run_streamed runs the whole loop in a task of its own.
         assert donkey.last_call.status is LastCallStatus.UNOBSERVED
+
+
+# --- LlamaIndex -----------------------------------------------------------------
+
+
+async def test_llamaindex_acomplete_is_observed() -> None:
+    pytest.importorskip("llama_index.llms.openai_like")
+
+    donkey = _donkey()
+    async with donkey:
+        await donkey.llamaindex.llm("gpt-4o").acomplete("hi")
+        assert donkey.last_call.status is LastCallStatus.OBSERVED
+        assert donkey.last_call.request_id == "rid-answer"
+
+
+async def test_llamaindex_agent_run_is_unobserved_but_an_event_handler_sees_it() -> None:
+    pytest.importorskip("llama_index.llms.openai_like")
+    from llama_index.core.agent.workflow import FunctionAgent
+    from llama_index.core.instrumentation import get_dispatcher
+    from llama_index.core.instrumentation.event_handlers import BaseEventHandler
+    from llama_index.core.instrumentation.events.llm import LLMChatEndEvent
+
+    donkey = _donkey()
+    in_handler: list[str | None] = []
+
+    class Handler(BaseEventHandler):
+        def handle(self, event: Any, **kwargs: Any) -> None:
+            if isinstance(event, LLMChatEndEvent):
+                in_handler.append(donkey.last_call.request_id)
+
+    dispatcher = get_dispatcher()
+    handler = Handler()
+    dispatcher.add_event_handler(handler)
+    try:
+        async with donkey:
+            agent = FunctionAgent(tools=[], llm=donkey.llamaindex.llm("gpt-4o"))
+            await agent.run(user_msg="hi")
+            # Documented gap: the workflow sends the call from a task it spawns.
+            assert donkey.last_call.status is LastCallStatus.UNOBSERVED
+    finally:
+        dispatcher.event_handlers.remove(handler)
+    assert in_handler == ["rid-answer"]
+
+
+# --- Microsoft Agent Framework ---------------------------------------------------
+
+
+async def test_agent_framework_agent_run_is_observed() -> None:
+    agent_framework = pytest.importorskip("agent_framework")
+
+    donkey = _donkey()
+    async with donkey:
+        client = donkey.agent_framework.chat_client("gpt-4o")
+        agent = agent_framework.Agent(client=client, name="a", instructions="x")
+        await agent.run("hi")
+        # Unlike LlamaIndex's FunctionAgent, the run awaits the call in the caller's task.
+        assert donkey.last_call.status is LastCallStatus.OBSERVED
 
 
 # --- Strands --------------------------------------------------------------------

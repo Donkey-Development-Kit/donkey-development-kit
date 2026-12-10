@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [Refusal handlers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-refusal-handlers.mp4) (3:35)
+
 A graph with twelve nodes that each call a model needs one answer to "what do
 we do when the gateway blocks PII?", not twelve `try`/`except` blocks.
 `donkey.on(...)` registers that answer once. Every governed data-plane client of

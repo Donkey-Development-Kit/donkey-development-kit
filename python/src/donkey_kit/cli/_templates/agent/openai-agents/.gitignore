@@ -1,0 +1,4 @@
+/.donkey-kit.local.toml
+.venv/
+__pycache__/
+*.egg-info/
