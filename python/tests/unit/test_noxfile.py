@@ -83,6 +83,7 @@ _LEG_VARS = {
     "anthropic-stacks": "$ANTHROPIC_SPEC",
     "adk-stacks": "$ADK_SPEC",
     "adapter-contract": "$DONKEY_CONTRACT_EXTRA",
+    "starter-templates": "$STARTER_EXTRA",
     "pip-audit": "$TARGET",
 }
 
@@ -266,9 +267,19 @@ def test_session_matrices_are_the_ci_matrices() -> None:
     )
     assert jobs["adk-stacks"]["strategy"]["matrix"]["adk"] == _literal("ADK_SPECS")
     assert jobs["adapter-contract"]["strategy"]["matrix"]["extra"] == _literal("CONTRACT_EXTRAS")
+    assert jobs["starter-templates"]["strategy"]["matrix"]["extra"] == _literal("STARTER_EXTRAS")
+    assert jobs["starter-templates"]["env"]["STARTER_EXTRA"] == "${{ matrix.extra }}"
     audit = jobs["pip-audit"]["strategy"]["matrix"]["include"]
     assert {leg["target"]: leg["spec"] for leg in audit} == _literal("AUDIT_SPECS")
     assert jobs["pip-audit"]["env"]["TARGET"] == "${{ matrix.target }}"
+
+
+def test_the_starter_gate_covers_every_shipped_starter() -> None:
+    # A new template directory fails here until it has a leg in the noxfile
+    # (and so, by the matrix test above, in ci.yml and in compile_constraints).
+    from donkey_kit.cli import _starter
+
+    assert sorted(_literal("STARTER_EXTRAS")) == list(_starter.frameworks())
 
 
 def test_ci_pins_the_nox_version_the_noxfile_needs() -> None:

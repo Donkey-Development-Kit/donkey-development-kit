@@ -202,6 +202,43 @@ def test_nightly_matrix_is_the_conformance_tested_set() -> None:
     assert pairs == {(attr, s.extra) for attr, s in ADAPTERS.items() if s.conformance_tested}
 
 
+# Conformance-tested adapters with no `donkey new agent` starter yet (#2189, epic
+# #2183), by extra, each with why. Epic #2193 adds them one per PR (#2195); the
+# PR that ships one moves it out of this table and into ``cli/_templates/agent``.
+_NO_STARTER_YET = {
+    "strands": "after the MVP three (#2195)",
+    "agent_framework": "after the MVP three (#2195)",
+    "anthropic": "after the MVP three (#2195)",
+    "llamaindex": "after the MVP three (#2195)",
+}
+
+
+def test_every_starter_is_a_conformance_tested_adapter() -> None:
+    # `_starter.frameworks()` already hides a directory for any other name, so
+    # read the directory itself: a misnamed or untested one is flagged here.
+    from donkey_kit.cli import _starter
+
+    root = Path(str(_starter.template_root()))
+    shipped = {entry.name for entry in root.iterdir() if entry.is_dir()}
+    gated = {s.extra for s in ADAPTERS.values() if s.conformance_tested}
+    assert shipped <= gated, (
+        f"starter directories with no conformance-tested adapter: {shipped - gated}"
+    )
+
+
+def test_every_conformance_tested_adapter_has_a_starter_or_a_recorded_exemption() -> None:
+    from donkey_kit.cli import _starter
+
+    gated = {s.extra for s in ADAPTERS.values() if s.conformance_tested}
+    shipped = set(_starter.frameworks())
+    assert not (shipped & set(_NO_STARTER_YET)), "a shipped starter is still listed as missing"
+    assert gated == shipped | set(_NO_STARTER_YET), (
+        "an adapter has neither a starter nor an entry in _NO_STARTER_YET: "
+        f"{gated - shipped - set(_NO_STARTER_YET)}; stale entries: "
+        f"{set(_NO_STARTER_YET) - gated}"
+    )
+
+
 def test_nightly_framework_legs_match_adapters() -> None:
     # #748: one framework-legs entry per ADAPTERS key, pair for pair against
     # the registry's own (attr, extra) — not just the attr set — because the
