@@ -1161,8 +1161,8 @@ start with `docs/` or are `README.md`, pages under `website/content/`):
 | `tools/session.py` | `tool-access/binding.mdx` |
 | `a2a/_server.py` (the `donkey.serve()` listener) | `registry/serve.mdx` |
 | `a2a/client.py` (`donkey.a2a.send()` / `stream()`) | `a2a/call.mdx` |
-| `cli/*` (`init`, `doctor`, `mock`, `dev`, `test`, `scan`, `publish`, `verify`, `expose`, `preflight`, the blocked `status`), except `cli/new.py`, `cli/_starter.py` and `cli/__init__.py` | `cli/index.mdx`, `cli/setup.mdx`, `cli/local.mdx`, `cli/ship.mdx` (the site has no provisioning section; don't add one, the control plane is refused, ADR 0008 in `docs/adr/`) |
-| `cli/new.py`, `cli/_starter.py`, `cli/__init__.py` (`donkey new`, #2184; no gallery video shows it yet, #2198) | `cli/index.mdx` |
+| `cli/*` (`init`, `doctor`, `mock`, `dev`, `test`, `scan`, `publish`, `verify`, `expose`, `preflight`, the blocked `status`), except `cli/new.py`, `cli/_starter.py`, `cli/__init__.py` and `cli/_templates/*` | `cli/index.mdx`, `cli/setup.mdx`, `cli/local.mdx`, `cli/ship.mdx` (the site has no provisioning section; don't add one, the control plane is refused, ADR 0008 in `docs/adr/`) |
+| `cli/new.py`, `cli/_starter.py`, `cli/__init__.py`, `cli/_templates/*` (`donkey new` and its starters, #2184, #2186; no gallery video shows it yet, #2198) | `cli/index.mdx` |
 | `experimental.py` | `reference/unsupported-boundary.mdx`, plus the page of the surface whose types moved (`registry/publish/publication.mdx`, `registry/discovery/mcp.mdx`) |
 | `README.md` (install/status/extras) | `quickstart.mdx`, `index.mdx` |
 
