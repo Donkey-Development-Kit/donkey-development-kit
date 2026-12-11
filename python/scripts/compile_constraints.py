@@ -387,6 +387,13 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.12",),
         "starter-templates(llamaindex)",
     ),
+    Combo(
+        "starter-templates-anthropic",
+        ("llm", "cli", "local", "a2a", "anthropic"),
+        True,
+        ("3.12",),
+        "starter-templates(anthropic)",
+    ),
     # Tool-only locks (#763): no extras, no dev group, no donkey-kit deps.
     Combo(
         "release",

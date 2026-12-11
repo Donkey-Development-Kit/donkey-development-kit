@@ -32,7 +32,15 @@ else:
 runner = CliRunner()
 
 # The starters that ship. Each name is the pyproject extra the template installs.
-FRAMEWORKS = ["adk", "agent_framework", "langgraph", "llamaindex", "openai-agents", "strands"]
+FRAMEWORKS = [
+    "adk",
+    "agent_framework",
+    "anthropic",
+    "langgraph",
+    "llamaindex",
+    "openai-agents",
+    "strands",
+]
 
 EXPECTED_FILES = {
     ".donkey-kit.toml",

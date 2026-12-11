@@ -205,9 +205,7 @@ def test_nightly_matrix_is_the_conformance_tested_set() -> None:
 # Conformance-tested adapters with no `donkey new agent` starter yet (#2189, epic
 # #2183), by extra, each with why. Epic #2193 adds them one per PR (#2195); the
 # PR that ships one moves it out of this table and into ``cli/_templates/agent``.
-_NO_STARTER_YET = {
-    "anthropic": "after the MVP three (#2195)",
-}
+_NO_STARTER_YET: dict[str, str] = {}
 
 
 def test_every_starter_is_a_conformance_tested_adapter() -> None:
