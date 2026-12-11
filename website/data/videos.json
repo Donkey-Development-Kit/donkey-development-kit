@@ -181,9 +181,6 @@
     "page": "/cli/new",
     "issue": 2198,
     "code": [
-      "cli/new.py",
-      "cli/_starter.py",
-      "cli/__init__.py",
       "cli/_templates/agent/langgraph/*"
     ]
   },

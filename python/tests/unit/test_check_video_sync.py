@@ -145,10 +145,17 @@ def test_donkey_new_does_not_stale_videos_that_cannot_show_it(code: str) -> None
         "cli/_templates/agent/anthropic/agent.py",
         "cli/_templates/agent/adk/README.md",
         "cli/_templates/mcp/server.py",
+        "cli/new.py",
+        "cli/_starter.py",
+        "cli/__init__.py",
     ],
 )
 def test_another_starter_does_not_stale_the_new_agent_video(code: str) -> None:
-    """The published video shows the LangGraph starter only (#2231)."""
+    """The published video shows the LangGraph starter only (#2231).
+
+    The shared command and renderer are not listed: a new starter kind (``mcp``)
+    adds code paths to them without changing what ``new agent`` writes (#2239).
+    """
     real = json.loads((_ROOT / "website" / "data" / "videos.json").read_text("utf-8"))
     published = {"ddk-new-agent": {"dur": 1.0, "mb": 1.0}}
     assert video.stale_videos([f"{_SRC}{code}"], real, published, published) == []
@@ -158,10 +165,8 @@ def test_another_starter_does_not_stale_the_new_agent_video(code: str) -> None:
 @pytest.mark.parametrize(
     "code",
     [
-        "cli/new.py",
-        "cli/_starter.py",
-        "cli/__init__.py",
         "cli/_templates/agent/langgraph/agent.py",
+        "cli/_templates/agent/langgraph/README.md",
     ],
 )
 def test_what_the_new_agent_video_shows_still_stales_it(code: str) -> None:
