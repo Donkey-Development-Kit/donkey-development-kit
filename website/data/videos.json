@@ -18,7 +18,13 @@
     "module": "Get started",
     "tag": "Feature",
     "page": "/cli/setup",
-    "issue": 2029
+    "issue": 2029,
+    "code": [
+      "cli/init.py",
+      "cli/_app.py",
+      "cli/_common.py",
+      "cli/_files.py"
+    ]
   },
   "ddk-quickstart": {
     "title": "Quickstart",
@@ -102,7 +108,14 @@
     "module": "Registry & catalog",
     "tag": "Feature",
     "page": "/cli/ship",
-    "issue": 2031
+    "issue": 2031,
+    "code": [
+      "cli/scan.py",
+      "cli/scaffold.py",
+      "cli/_app.py",
+      "cli/_common.py",
+      "cli/_files.py"
+    ]
   },
   "ddk-publish-verify": {
     "title": "Publish and verify",
