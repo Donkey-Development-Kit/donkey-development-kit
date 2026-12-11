@@ -606,6 +606,7 @@ jobs:
           - langgraph
           - openai-agents
           - adk
+          - strands
     name: starter-templates (${{ matrix.extra }})
     env:
       # Bind the matrix value to an env var so it is never interpolated into a

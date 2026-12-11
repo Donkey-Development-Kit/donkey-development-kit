@@ -446,6 +446,12 @@ jobs:
           - extra: adk
             resolution: floors
             python: "3.10"
+          - extra: strands
+            resolution: fresh
+            python: "3.12"
+          - extra: strands
+            resolution: floors
+            python: "3.10"
     name: starter-templates (${{ matrix.extra }}, ${{ matrix.resolution }})
     env:
       # Bind matrix values to env vars so they are never interpolated directly

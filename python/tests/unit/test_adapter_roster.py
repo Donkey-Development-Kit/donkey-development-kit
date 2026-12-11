@@ -206,7 +206,6 @@ def test_nightly_matrix_is_the_conformance_tested_set() -> None:
 # #2183), by extra, each with why. Epic #2193 adds them one per PR (#2195); the
 # PR that ships one moves it out of this table and into ``cli/_templates/agent``.
 _NO_STARTER_YET = {
-    "strands": "after the MVP three (#2195)",
     "agent_framework": "after the MVP three (#2195)",
     "anthropic": "after the MVP three (#2195)",
     "llamaindex": "after the MVP three (#2195)",
