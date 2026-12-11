@@ -7,7 +7,8 @@ new`` and ``donkey scan`` read a template as text. Running a generated
 project's own tests needs its framework extra, and is the job of the template
 gate (#2189).
 
-Add a framework to ``FRAMEWORKS`` when its starter ships.
+Add a framework to ``FRAMEWORKS`` when its starter ships. The ``donkey new mcp``
+server starter (#2194) is pinned at the end of the file.
 """
 
 from __future__ import annotations
@@ -125,3 +126,91 @@ def test_the_python_files_parse_and_the_agent_has_the_documented_surface(
     }
     # `donkey test --agent agent:build` and `donkey dev agent:handle` import these.
     assert {"build", "handle", "lookup_order"} <= names
+
+
+# --- the `donkey new mcp` server starter (#2194) ---------------------------------
+
+MCP_FILES = {
+    ".donkey-kit.toml",
+    ".gitignore",
+    "README.md",
+    "pyproject.toml",
+    "server.py",
+    "test_server.py",
+}
+
+
+def _render_mcp(tmp_path: Path) -> tuple[Path, dict[str, object]]:
+    result = runner.invoke(app, ["new", "mcp", "my-server", "--dir", str(tmp_path), "--json"])
+    assert result.exit_code == 0, result.output
+    return tmp_path / "my-server", json.loads(result.stdout)
+
+
+def test_the_mcp_starter_renders_the_expected_files(tmp_path: Path) -> None:
+    project, document = _render_mcp(tmp_path)
+
+    assert set(document["files"]) == MCP_FILES  # type: ignore[call-overload]
+    assert {p.name for p in project.iterdir()} == MCP_FILES
+
+
+def test_the_scan_finds_the_mcp_server_and_no_agent(tmp_path: Path) -> None:
+    _, document = _render_mcp(tmp_path)
+    scaffold = document["scaffold"]
+
+    assert isinstance(scaffold, dict)
+    assert scaffold["issues"] == []
+    assert scaffold["unattributed"] == []
+    found = {
+        (c["kind"], c["service_id"])
+        for c in scaffold["candidates"]
+        if c["kind"] in ("agent", "mcp_server")
+    }
+    assert found == {("mcp_server", "starter-mcp")}
+    (server,) = (c for c in scaffold["candidates"] if c["kind"] == "mcp_server")
+    assert server["notes"] == ["MCP server with tools: lookup_order"]
+
+
+def test_the_mcp_project_file_floors_the_sdk_and_mcp_2(tmp_path: Path) -> None:
+    project, _ = _render_mcp(tmp_path)
+
+    metadata = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
+    assert metadata["project"]["name"] == "my-server"
+    # Floors, never ceilings: mcp 2.0 is the first release with MCPServer (ADR 0042).
+    assert metadata["project"]["dependencies"] == [f"donkey-kit>={__version__}", "mcp>=2.0"]
+    assert any(d.startswith("pytest") for d in metadata["dependency-groups"]["dev"])
+
+
+def test_no_token_survives_in_the_mcp_starter(tmp_path: Path) -> None:
+    project, _ = _render_mcp(tmp_path)
+
+    for path in project.iterdir():
+        text = path.read_text(encoding="utf-8")
+        assert "$project_name" not in text, path.name
+        assert "$donkey_kit_version" not in text, path.name
+        assert "$framework" not in text, path.name
+    assert "/.donkey-kit.local.toml" in (project / ".gitignore").read_text(encoding="utf-8")
+
+
+def test_the_mcp_server_has_the_documented_surface(tmp_path: Path) -> None:
+    project, _ = _render_mcp(tmp_path)
+
+    for name in ("server.py", "test_server.py"):
+        ast.parse((project / name).read_text(encoding="utf-8"), filename=name)
+    tree = ast.parse((project / "server.py").read_text(encoding="utf-8"))
+    functions = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+    assigned = {
+        target.id
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+    # The gate's `derive_descriptor("server:server")` and the tests import these.
+    assert "lookup_order" in functions
+    assert "server" in assigned
+    imports = {
+        node.module for node in tree.body if isinstance(node, ast.ImportFrom) and node.module
+    }
+    # The official SDK's 2.x server, no Donkey-owned server API (ADR 0042).
+    assert "mcp.server.mcpserver" in imports
+    assert "fastmcp" not in imports

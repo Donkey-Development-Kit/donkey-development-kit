@@ -1,8 +1,9 @@
 """The CLI's command set after the legacy quarantine (#730, ADR 0008 in docs/adr/).
 
 Twelve commands are visible: ``init``, ``doctor``, ``mock``, ``dev``, ``test``, ``scan``
-(#217), ``scaffold``, ``new`` (#2184, ``test_cli_new.py``), ``publish`` (#218, unhidden by
-#1260, ``test_cli_publish.py``),
+(#217), ``scaffold``, ``new`` (#2184, ``test_cli_new.py``, with the ``agent`` and
+``mcp`` (#2194) sub-commands), ``publish`` (#218, unhidden by #1260,
+``test_cli_publish.py``),
 ``verify`` (#1352, ``test_cli_verify.py``), ``expose`` and ``preflight`` (#226, #1279,
 ``test_cli_expose.py``). None is hidden: the verification-blocked ``status`` was
 removed (#1962), because no reachability read behind it was ever verified. It and the
@@ -42,6 +43,13 @@ def test_visible_commands() -> None:
         "expose",
         "preflight",
     }
+
+
+def test_new_has_the_agent_and_mcp_starters() -> None:
+    new = typer.main.get_command(app).commands["new"]
+
+    assert set(new.commands) == {"agent", "mcp"}  # type: ignore[attr-defined]
+    assert not [name for name, command in new.commands.items() if command.hidden]  # type: ignore[attr-defined]
 
 
 def test_no_command_is_hidden() -> None:

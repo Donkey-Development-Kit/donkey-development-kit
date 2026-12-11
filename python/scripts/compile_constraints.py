@@ -353,6 +353,17 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.12",),
         "starter-templates(adk)",
     ),
+    # The `donkey new mcp` server starter (#2194): `[cli]` plus the generated
+    # project's own `mcp>=2.0` floor (ADR 0042). The SDK's `[mcp]` extra is the
+    # 1.x-compatible client binding, so the starter names its floor itself.
+    Combo(
+        "mcp-starter-template",
+        ("cli",),
+        True,
+        ("3.12",),
+        "mcp-starter-template",
+        requirements=("mcp>=2.0",),
+    ),
     # Tool-only locks (#763): no extras, no dev group, no donkey-kit deps.
     Combo(
         "release",

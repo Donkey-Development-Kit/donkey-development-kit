@@ -1643,6 +1643,27 @@ UNVERIFIED under §0.3.
 
 Before adding a starter for another framework (#2195), add its native calls here.
 
+#### Native calls the `donkey new mcp` starter makes (#2194)
+
+The MCP server starter (`cli/_templates/mcp/server.py`, `test_server.py`) runs
+on the official MCP SDK's 2.x server class, not on the standalone `fastmcp`
+package (ADR 0042), and declares `mcp>=2.0`. These are the SDK calls it adds;
+the `MCPServer` and `mcp.Client(server)` introspection rows in §10 cover the
+same classes for `derive_descriptor`. Each is run by
+`scripts/check_starter_templates.py mcp` against the `mcp-starter-template`
+lock on every relevant PR, and at the `mcp` 2.0 floor (Python 3.10) and a fresh
+resolve nightly. Checked by hand on 2026-12-11 on mcp 2.0.0 and 2.3.0 (Python
+3.12) and 2.0.0 (Python 3.10): the generated tests pass and `mypy --strict`
+passes. On mcp 1.30.0 the import fails, which is why the floor is 2.0. That is
+an offline check against a local server, so the rows read UNVERIFIED under
+§0.3, as §8.0's do.
+
+| Library | Symbol / kwarg | Status | Verified value | Date | Source |
+|---|---|---|---|---|---|
+| mcp 2.x | `mcp.server.mcpserver.MCPServer(name)`, `@server.tool()` on a typed function | UNVERIFIED (exercised offline by the starter gate; pending maintainer sign-off) | The module and class are 2.x only: mcp 1.x ships `mcp.server.fastmcp.FastMCP`, and 2.x has no `mcp.server.fastmcp`. `@server.tool()` returns the function unchanged and typed, so `mypy --strict` passes. It is stacked over `@Donkey.tool(server="starter-mcp")`, which only records the marker `donkey scan` reads. A `dict[str, str]` return becomes the tool's structured output. | 2026-12-11 | `cli/_templates/mcp/server.py` |
+| mcp 2.x | `server.run(transport="streamable-http")` | UNVERIFIED (exercised by hand; pending maintainer sign-off) | Serves at `http://127.0.0.1:8000/mcp` by default (uvicorn). A `mcp.Client("http://127.0.0.1:8000/mcp")` listed `lookup_order` and called it. This call is not run by the gate, because the gate stays offline. | 2026-12-11 | `cli/_templates/mcp/server.py` (`__main__`) |
+| mcp 2.x | `async with mcp.Client(server) as client`, `await client.list_tools()` → `.tools[].name`, `await client.call_tool(name, arguments)` → `CallToolResult.is_error`, `.structured_content` | UNVERIFIED (exercised offline by the starter gate; pending maintainer sign-off) | An in-memory connection to the server object, over the MCP protocol with no network. `structured_content` is the tool's dict return (`{"order_id": "A-1001", "status": "shipped"}`). | 2026-12-11 | `cli/_templates/mcp/test_server.py` |
+
 ### 8.1 Known upstream incompatibilities (floors, not ceilings)
 
 Per the floors-never-ceilings rule the extras declare **floors and no ceilings**, so a fresh resolve always

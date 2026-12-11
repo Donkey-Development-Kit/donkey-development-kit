@@ -648,6 +648,58 @@ jobs:
         working-directory: python
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s "starter-templates($STARTER_EXTRA)"
 
+  mcp-starter-template:
+    # #2194: the `donkey new mcp` server starter still works. It is real code
+    # against the official MCP SDK (`mcp` 2.x, ADR 0042), so an `mcp` release
+    # can break it without touching a line here. `mcp>=2.0` is the generated
+    # project's own floor, installed next to `[cli]` (the SDK has no MCP server
+    # extra: `[mcp]` is the 1.x-compatible client binding). The starter is
+    # rendered with the real command and run offline: ruff, mypy --strict, its
+    # own tests (in-memory list_tools/call_tool), `donkey scan`, the SDK's own
+    # descriptor introspection over the MCP protocol, and the offline
+    # `donkey scaffold --expose` readiness (scripts/check_starter_templates.py mcp).
+    #
+    # Job-level path filter, as starter-templates: the job always starts so
+    # `ci-ok` reports, and its steps no-op when the PR leaves the starter and
+    # what it runs on alone. On pushes to main and develop it always runs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Two commits, so HEAD^1 (the base tip of a PR merge commit) exists.
+          fetch-depth: 2
+      - name: does this change touch the MCP starter or what it runs on?
+        id: scope
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only HEAD^1 HEAD | grep -qE '^(python/(pyproject\.toml|noxfile\.py|constraints/|src/donkey_kit/(registry|tools)/|src/donkey_kit/cli/(_templates/|_starter\.py|new\.py|scaffold\.py|scan\.py|expose\.py))|.*check_starter_templates\.py$|\.github/workflows/ci\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No MCP starter changes; skipping the template gate."
+          fi
+      - if: steps.scope.outputs.run == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # -c locks the resolve (ADR 0007 rule 3), combo "mcp-starter-template";
+      # refresh with scripts/compile_constraints.py.
+      - if: steps.scope.outputs.run == 'true'
+        working-directory: python
+        run: >-
+          python -m pip install --upgrade pip &&
+          pip install -e ".[cli]" --group dev "mcp>=2.0"
+          -c constraints/mcp-starter-template-py3.12.txt
+      - name: render, type-check and run the MCP starter (nox -s mcp-starter-template)
+        if: steps.scope.outputs.run == 'true'
+        working-directory: python
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s mcp-starter-template
+
   benchmark:
     # #234: the whole request path has a latency budget, not only the span. The
     # benchmarks in tests/benchmark/ (transport, classify(), budget parsing, span
@@ -1377,6 +1429,7 @@ jobs:
       - agents-strands-last-call
       - adapter-contract
       - starter-templates
+      - mcp-starter-template
       - benchmark
       - quickstart
       - langgraph-demo

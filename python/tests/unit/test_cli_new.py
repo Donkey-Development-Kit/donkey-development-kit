@@ -1,8 +1,9 @@
-"""``donkey new agent`` (#2184) and its starter renderer (#2185).
+"""``donkey new agent`` (#2184), ``donkey new mcp`` (#2194) and their renderer (#2185).
 
 The real starters arrive with their framework issues (#2186-#2188); these tests
-render a fixture template tree through the same seam (``_starter.template_root``),
-so the command's contract is pinned without any framework installed.
+render a fixture template tree through the same seams (``_starter.template_root``,
+``_starter.mcp_template_root``), so the commands' contract is pinned without any
+framework installed.
 """
 
 from __future__ import annotations
@@ -340,3 +341,164 @@ def test_the_wheel_ships_the_template_tree() -> None:
     assert targets["wheel"]["packages"] == ["src/donkey_kit"]
     assert not [p for p in targets["wheel"]["exclude"] if "_templates" in p]
     assert "/src" in targets["sdist"]["include"]
+
+
+# --- donkey new mcp (#2194) -------------------------------------------------------
+
+SERVER_PY = '''\
+"""A fixture MCP starter: one tool on one server."""
+
+from donkey_kit import Donkey
+
+
+@Donkey.tool(server="demo-mcp")
+def lookup(sku: str) -> dict:
+    """Look up a SKU."""
+    return {"sku": sku}
+'''
+
+MCP_FILES = {
+    "server.py": SERVER_PY,
+    "pyproject.toml": (
+        '[project]\nname = "$project_name"\nversion = "0.1.0"\n'
+        'dependencies = ["donkey-kit>=$donkey_kit_version", "mcp>=2.0"]\n'
+    ),
+    "README.md": "# $project_name\n\nCosts $$5.\n",
+    ".gitignore": "/.donkey-kit.local.toml\n",
+    ".donkey-kit.toml": "# connection stub, no secrets\n",
+}
+
+
+@pytest.fixture
+def mcp_templates(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    root = tmp_path / "_templates" / "mcp"
+    for relative, text in MCP_FILES.items():
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(_starter, "mcp_template_root", lambda: root)
+    yield root
+
+
+def _new_mcp(tmp_path: Path, *args: str, name: str = "my-server") -> Result:
+    return runner.invoke(app, ["new", "mcp", name, "--dir", str(tmp_path / "out"), *args])
+
+
+def test_mcp_writes_a_rendered_starter(mcp_templates: Path, tmp_path: Path) -> None:
+    result = _new_mcp(tmp_path)
+
+    assert result.exit_code == 0, result.output
+    tree = _tree(tmp_path / "out" / "my-server")
+    assert set(tree) == set(MCP_FILES)
+    assert 'name = "my-server"' in tree["pyproject.toml"]
+    assert f"donkey-kit>={__version__}" in tree["pyproject.toml"]
+    assert "Costs $5." in tree["README.md"]
+    assert "(mcp): 5 files" in result.output
+    assert "next: cd " in result.output
+    assert "pip install -e . --group dev && pytest" in result.output
+
+
+def test_mcp_declaration_tables_come_from_scaffold(mcp_templates: Path, tmp_path: Path) -> None:
+    _new_mcp(tmp_path)
+
+    toml = (tmp_path / "out" / "my-server" / ".donkey-kit.toml").read_text(encoding="utf-8")
+    assert toml.startswith("# connection stub, no secrets\n")
+    assert "demo-mcp" in tomllib.loads(toml)["donkey"]["mcp_servers"]
+
+
+def test_mcp_json_document_has_no_framework_key(mcp_templates: Path, tmp_path: Path) -> None:
+    result = _new_mcp(tmp_path, "--json")
+
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.stdout)
+    assert sorted(document) == ["files", "forced", "new_format", "project", "scaffold"]
+    assert document["new_format"] == 1
+    assert document["files"] == sorted(MCP_FILES)
+    assert document["forced"] is False
+    assert document["scaffold"]["written"] is True
+    assert "next:" not in result.stdout
+
+
+def test_the_agent_json_document_keeps_its_keys(templates: Path, tmp_path: Path) -> None:
+    # #2194 shares the write-and-report path; `new agent`'s document is unchanged.
+    document = json.loads(_new(tmp_path, "--json").stdout)
+
+    assert sorted(document) == ["files", "forced", "framework", "new_format", "project", "scaffold"]
+
+
+def test_mcp_global_json_flag_is_honoured(mcp_templates: Path, tmp_path: Path) -> None:
+    result = runner.invoke(app, ["--json", "new", "mcp", "x", "--dir", str(tmp_path / "out")])
+
+    assert json.loads(result.stdout)["new_format"] == 1
+
+
+@pytest.mark.parametrize("name", ["", "My-Server", "my_server", "a/b", "../x", "donkey-kit"])
+def test_mcp_invalid_names_are_usage_errors(mcp_templates: Path, tmp_path: Path, name: str) -> None:
+    result = _new_mcp(tmp_path, name=name)
+
+    assert result.exit_code == 2
+    assert not (tmp_path / "out").exists()
+
+
+def test_mcp_has_no_framework_option(mcp_templates: Path, tmp_path: Path) -> None:
+    result = _new_mcp(tmp_path, "--framework", "langgraph")
+
+    assert result.exit_code == 2
+    assert not (tmp_path / "out").exists()
+
+
+def test_mcp_non_empty_target_is_refused_without_force(mcp_templates: Path, tmp_path: Path) -> None:
+    target = tmp_path / "out" / "my-server"
+    target.mkdir(parents=True)
+    (target / "keep.txt").write_text("mine")
+
+    refused = _new_mcp(tmp_path)
+    forced = _new_mcp(tmp_path, "--force")
+
+    assert refused.exit_code == 1
+    assert "not empty" in refused.output
+    assert forced.exit_code == 0, forced.output
+    assert _tree(target)["keep.txt"] == "mine"
+
+
+def test_mcp_a_missing_template_is_a_broken_starter(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(_starter, "mcp_template_root", lambda: tmp_path / "missing")
+
+    result = _new_mcp(tmp_path)
+
+    assert result.exit_code == 1
+    assert "MCP server starter is broken" in result.output
+    assert not (tmp_path / "out").exists()
+
+
+def test_mcp_secret_holder_in_the_template_is_refused(mcp_templates: Path, tmp_path: Path) -> None:
+    (mcp_templates / ".env").write_text("TOKEN=x\n")
+
+    result = _new_mcp(tmp_path)
+
+    assert result.exit_code == 1
+    assert "secrets are kept" in result.output
+    assert not (tmp_path / "out" / "my-server" / "server.py").exists()
+
+
+def test_mcp_a_starter_that_does_not_scan_exits_1(mcp_templates: Path, tmp_path: Path) -> None:
+    (mcp_templates / "server.py").write_text(
+        "from donkey_kit import Donkey\n\n\n@Donkey.tool\ndef lookup() -> None:\n    pass\n"
+    )
+
+    result = _new_mcp(tmp_path)
+
+    assert result.exit_code == 1
+
+
+def test_mcp_help_names_its_options(mcp_templates: Path) -> None:
+    result = runner.invoke(app, ["new", "mcp", "--help"], env={"FORCE_COLOR": "0"})
+
+    assert result.exit_code == 0
+    text = " ".join(unstyle(result.output).replace("│", " ").split())
+    assert "MCP SDK" in text
+    for option in ("--dir", "--force", "--json"):
+        assert option in text
+    assert "--framework" not in text

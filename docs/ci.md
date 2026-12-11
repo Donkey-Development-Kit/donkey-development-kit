@@ -106,7 +106,13 @@ The jobs, grouped by what they protect:
   conformance kit, the registry, the CLI files a starter uses, the templates, a
   lock, `pyproject.toml` or the workflow itself, and `ci-ok` counts the skip as
   a pass. `tests/unit/test_noxfile.py` and `test_adapter_roster.py` fail when the
-  legs and the shipped starters drift apart.
+  legs and the shipped starters drift apart. `mcp-starter-template` does the
+  same for the `donkey new mcp` server starter (#2194): it installs `[cli]` and
+  the starter's own `mcp>=2.0` floor at
+  `constraints/mcp-starter-template-py3.12.txt` and runs
+  `check_starter_templates.py mcp`, which also requires the SDK's descriptor
+  introspection to list the tool and `donkey scaffold --expose` to report it
+  ready once its placeholders are filled.
 - **Promises made in the docs.** `benchmark` enforces a fixed latency budget for
   the transport, `classify()`, budget parsing and the span (BG §1.6, #234), against the
   local simulator, prints the numbers on the job summary, and trends them across runs. `quickstart`, `langgraph-demo`,
@@ -144,7 +150,9 @@ matches (#769). `starter-templates` runs the same starter check as the PR job
 twice per starter, on a fresh resolve (Python 3.12) and at the extra's floors
 (`uv --resolution lowest-direct`, Python 3.10, then `check_floors.py`), so an
 upstream release or a floor that breaks a generated project fails here before a
-user finds it (#2190). `pip-audit` repeats the PR job's vulnerability audit, so an
+user finds it (#2190). `mcp-starter-template` does the same for the MCP server
+starter, and its floors leg requires `mcp` at exactly 2.0 (ADR 0042).
+`pip-audit` repeats the PR job's vulnerability audit, so an
 advisory published between PRs still reaches a human (#757). A live proxy
 round-trip is available only through
 `workflow_dispatch` with `live: true`. A red nightly is an upstream signal: fix

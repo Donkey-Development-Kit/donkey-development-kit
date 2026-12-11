@@ -60,7 +60,7 @@ Paths below are relative to `python/src/donkey_kit/`.
 | `registry/scan.py`: `scan`, `ScanResult` | AST discovery with lexical receiver resolution, literal argument validation and project service metadata. `local_overlay=False` reads the project file alone. |
 | `cli/scaffold.py`: `scaffold` | Write `registry.scaffold.build_scaffold`'s candidates through `cli/_files.py`, or render them as a TOML preview, a summary and versioned JSON. |
 | `registry/scaffold.py`: `build_scaffold`, `Scaffold` | Overlay-free candidate declaration tables for scanned services, with commented placeholders for deployment facts; `Scaffold.apply` appends them to the project text and proves the result parses to the old tables plus the new. |
-| `cli/new.py`: `new_app`, `agent`, `NEW_FORMAT` | `donkey new agent` (#2184, epic #2183): validate NAME and framework, render a starter, write it through `cli/_files.py` (every destination checked before the first write), then call `build_scaffold` on the new folder and write its tables with `scaffold`'s own writer and summary. Registers the `new` Typer sub-group, so a future `new mcp` is a sibling command. |
+| `cli/new.py`: `new_app`, `agent`, `mcp`, `NEW_FORMAT` | `donkey new agent` (#2184, epic #2183) and `donkey new mcp` (#2194): validate NAME (and, for `agent`, the framework), render a starter (`cli/_starter.py`: `_templates/agent/<extra>/` or `_templates/mcp/`), write it through `cli/_files.py` (every destination checked before the first write), then call `build_scaffold` on the new folder and write its tables with `scaffold`'s own writer and summary. Both commands share that write-and-report path, so their refusals, exit codes and `--json` document are the same; only `agent`'s document has a `framework` key. |
 | `cli/_starter.py`: `render`, `frameworks`, `validate_name`, `template_root` | Locate and render the packaged templates (#2185). `string.Template` over three tokens (`$project_name`, `$donkey_kit_version`, `$framework`); a token outside the set is a `TemplateError`. The framework set is the template directories restricted to conformance-tested `ADAPTERS` extras. No framework import. |
 | `cli/_templates/agent/<extra>/` | Package data, one directory per framework extra: `agent.py`, `test_agent.py`, `pyproject.toml`, `.donkey-kit.toml` (a stub; `build_scaffold` appends the declaration tables), `.gitignore`, `README.md`. Real, valid files with default values, excluded from mypy, ruff, vulture and coverage, and checked by `scripts/check_starter_templates.py` instead. |
 | `registry/readiness.py`: `assess`, `Readiness` | Offline, overlay-free readiness per workflow: scan validity, publication and per-service exposure status, with missing values named by table and key. |
@@ -127,7 +127,7 @@ reads no environment variable or user file.
 | Command | Network | Writes or executes |
 | --- | --- | --- |
 | `init` | No | Creates missing destination parent directories and writes a connection config file; resolves existing config sources only on the write path. An existing target without `--force` returns before resolution; an unsafe destination is refused first. |
-| `new agent` | No | Creates `PATH/NAME` and the starter's files through `cli/_files.py` (no symlink, directory or secret-holder destination, no-clobber creation, a non-empty target refused unless `--force`, which replaces files the starter provides and deletes nothing), then appends the declaration tables to its `.donkey-kit.toml`. Reads no credential, resolves no connection config and never imports the target framework. |
+| `new agent`, `new mcp` | No | Creates `PATH/NAME` and the starter's files through `cli/_files.py` (no symlink, directory or secret-holder destination, no-clobber creation, a non-empty target refused unless `--force`, which replaces files the starter provides and deletes nothing), then appends the declaration tables to its `.donkey-kit.toml`. Reads no credential, resolves no connection config and never imports the target framework or the MCP SDK. |
 | `scan` | No | No writes; AST parsing and declaration reads only. |
 | `scaffold --dry-run` | No | No writes; AST parsing and a project-file read only. |
 | `scaffold` | No | Creates the scanned root's `.donkey-kit.toml` or appends missing tables to it, through `cli/_files.py`: no symlink or secret destination, no-clobber creation, and a refusal if the file changed while the write was staged. Never touches the local overlay. |
@@ -203,6 +203,17 @@ environment stripped of credentials. The nightly `starter-templates` job runs
 the same script on a fresh resolve and at the declared floors (#2190).
 `tests/unit/test_adapter_roster.py` ties the template directories to the
 conformance-tested adapters, with `_NO_STARTER_YET` recording each exemption.
+`check_starter_templates.py mcp` (the `mcp-starter-template` session and job,
+#2194) checks the MCP server starter the same way, with `[cli]` and the
+starter's own `mcp>=2.0` floor installed. It requires the tree, ruff,
+`mypy --strict`, the project's own tests (an in-memory `list_tools` and
+`call_tool`), a scan of no agent and one tool on the one MCP server,
+`derive_descriptor("server:server", mode="auto:live")` listing the tool, and,
+once the placeholders are filled, `donkey scaffold --expose` reporting it ready
+to expose. That is the offline half of `donkey expose --dry-run`, whose plan
+against a fake control plane `tests/unit/test_cli_expose.py` pins. The nightly
+`mcp-starter-template` job adds `--floors`, which requires `mcp` at exactly
+2.0.
 
 `doctor` confirms only what a typed refusal proves (#1749):
 `ModelNotRoutable` and `UpstreamModelError` fail the model, a
@@ -236,8 +247,8 @@ bodies run. The precise command contract wins over a proposed global rule.
 `test` forwards pytest's exit status. `_app.main` handles otherwise
 escaping `DonkeyError` as stderr plus exit 1, not a universal JSON error handler.
 
-`new agent` exits 2 for a usage error (an invalid NAME, a framework with no
-starter, a missing option) and 1 for a refusal (an unsafe or non-empty target, a
+`new agent` and `new mcp` exit 2 for a usage error (an invalid NAME, a
+framework with no starter, a missing option) and 1 for a refusal (an unsafe or non-empty target, a
 write conflict), with nothing on stdout in either case. A starter whose
 scaffold reports issues also exits 1, but it was written, so `--json` still
 prints its document.

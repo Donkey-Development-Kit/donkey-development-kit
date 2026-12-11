@@ -78,7 +78,13 @@ rules above still apply, plus these:
 - **A starter is code, so it is tested as code.** It must run offline with no
   credential, and a change to an adapter, a floor or the CLI path that it uses
   must fail CI before a user finds it: the `starter-templates` gate on each PR
-  and nightly (see [CI](ci.md)).
+  and nightly (see [CI](ci.md)), and `mcp-starter-template` for the MCP server
+  starter.
+- **A starter is the user's code on a library they pick.** `donkey new mcp`
+  (#2194) writes a server on the official MCP SDK's own `MCPServer`, with no
+  Donkey-owned server API, no deploy file and no new SDK dependency. Governing
+  it is `donkey expose`'s job, and the starter's README shows that path only as
+  a dry run (ADR 0015, ADR 0042).
 
 ## File Safety Is More Than Atomic Rename
 
@@ -156,8 +162,9 @@ explanation. Apply that distinction without multiplying pages unnecessarily:
   Its example output comes from a clean install outside the checkout, and the
   sibling acceptance harness runs the same journey against the published
   package.
-- `website/content/cli/new.mdx`: the how-to for `donkey new agent` (what it
-  writes, running the starter offline, the path to a gateway). Its example
+- `website/content/cli/new.mdx`: the how-to for `donkey new agent` and
+  `donkey new mcp` (what each writes, running the starter offline, the path to
+  a gateway). Its example
   output comes from a real run.
 - `website/content/quickstart.mdx`: short entry path; it links to that
   walkthrough and to the starter.

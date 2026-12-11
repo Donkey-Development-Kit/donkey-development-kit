@@ -476,6 +476,58 @@ jobs:
       - name: Generate, check and run the starter offline
         run: python scripts/check_starter_templates.py "$STARTER_EXTRA"
 
+  mcp-starter-template:
+    # #2194: the `donkey new mcp` server starter (ci.yml `mcp-starter-template`
+    # gates it per PR against a constraint lock) runs nightly against what
+    # upstream shipped that day, in the same two legs as starter-templates.
+    # `fresh` resolves `[cli]` and the generated project's `mcp>=2.0` floor
+    # unconstrained, so an `mcp` release that breaks a generated server fails
+    # here before it reaches a user. `floors` resolves them with uv
+    # --resolution lowest-direct on the oldest supported Python, and
+    # `--floors` then requires mcp at exactly 2.0 (ADR 0042: floors, never
+    # ceilings), next to check_floors.py for `[cli]`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - resolution: fresh
+            python: "3.12"
+          - resolution: floors
+            python: "3.10"
+    name: mcp-starter-template (${{ matrix.resolution }})
+    env:
+      RESOLUTION: ${{ matrix.resolution }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the SDK's CLI + the starter's MCP SDK floor
+        run: |
+          set -euo pipefail
+          if [ "$RESOLUTION" = floors ]; then
+            python -m pip install --upgrade pip "uv>=0.12"
+            uv pip install --system --resolution lowest-direct -e ".[cli]" --group dev "mcp>=2.0"
+          else
+            python -m pip install --upgrade pip
+            pip install -e ".[cli]" --group dev "mcp>=2.0"
+          fi
+      - name: Declared floors equal the installed versions (ADR 0007 rule 1)
+        if: ${{ matrix.resolution == 'floors' }}
+        run: python scripts/check_floors.py --extras cli | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Generate, check and run the MCP starter offline
+        run: |
+          set -euo pipefail
+          if [ "$RESOLUTION" = floors ]; then
+            python scripts/check_starter_templates.py mcp --floors
+          else
+            python scripts/check_starter_templates.py mcp
+          fi
+
   co-installability:
     # #769: which framework extras install together is an upstream property,
     # so it is generated, not written as prose. scripts/coinstall_matrix.py runs
@@ -552,6 +604,7 @@ jobs:
         framework-legs,
         lowest-direct,
         starter-templates,
+        mcp-starter-template,
         co-installability,
         pip-audit,
       ]
