@@ -607,6 +607,7 @@ jobs:
           - openai-agents
           - adk
           - strands
+          - agent_framework
     name: starter-templates (${{ matrix.extra }})
     env:
       # Bind the matrix value to an env var so it is never interpolated into a

@@ -96,7 +96,7 @@ The jobs, grouped by what they protect:
   `llamaindex-transport`, `agents-strands-last-call`) cover tests that only
   mean something with that framework present. `starter-templates` runs one leg
   per `donkey new agent` starter (LangGraph, the OpenAI Agents SDK, Google ADK,
-  Strands Agents, #2189): it installs the extra at its own lock
+  Strands Agents, Microsoft Agent Framework, #2189): it installs the extra at its own lock
   (`constraints/starter-templates-<extra>-py3.12.txt`), generates the project
   into a temporary directory and runs `scripts/check_starter_templates.py`,
   which fails unless the written tree equals the template, ruff and
