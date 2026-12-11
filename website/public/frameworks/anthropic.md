@@ -33,6 +33,11 @@ This installs the newest `anthropic` release. `anthropic` 0.x works too, from
 the extra's minimum (see [Version compatibility](https://docs.donkey-kit.dev/frameworks/compatibility.md)),
 so a project that holds it below 1.0 needs no change.
 
+To start from a working project instead, run
+`donkey new agent my-agent --framework anthropic`
+([Start a new project](https://docs.donkey-kit.dev/cli/new.md)). It calls the native Messages route, so
+point it at a `Format=Anthropic` proxy.
+
 ## Quickstart
 
 ```python
