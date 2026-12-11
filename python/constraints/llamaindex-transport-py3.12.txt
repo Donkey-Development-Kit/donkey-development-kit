@@ -59,7 +59,7 @@ nest-asyncio==1.6.0
 networkx==3.7
 nltk==3.10.4
 numpy==2.5.5
-openai==3.62.2
+openai==3.63.0
 packaging==26.4
 pathspec==1.1.1
 pillow==13.0.0
