@@ -298,3 +298,20 @@ def test_nightly_starter_legs_match_the_shipped_starters() -> None:
     assert 'scripts/check_starter_templates.py "$STARTER_EXTRA"' in runs
     assert "--resolution lowest-direct" in runs
     assert 'check_floors.py --extras "$STARTER_EXTRA"' in runs
+
+
+def test_nightly_mcp_starter_legs_run_fresh_and_at_the_mcp_2_floor() -> None:
+    # #2194: the `donkey new mcp` server starter runs nightly twice, as the
+    # agent starters do; the floors leg pins its own `mcp>=2.0` floor (ADR 0042).
+    job = yaml.safe_load(_NIGHTLY.read_text())["jobs"]["mcp-starter-template"]
+    include = job["strategy"]["matrix"]["include"]
+    assert sorted(entry["resolution"] for entry in include) == ["floors", "fresh"]
+    floor = _pyproject()["project"]["requires-python"].removeprefix(">=")
+    for entry in include:
+        if entry["resolution"] == "floors":
+            assert entry["python"] == floor
+    runs = "\n".join(str(step.get("run", "")) for step in job["steps"])
+    assert "--resolution lowest-direct" in runs
+    assert '"mcp>=2.0"' in runs
+    assert "scripts/check_starter_templates.py mcp --floors" in runs
+    assert "check_floors.py --extras cli" in runs

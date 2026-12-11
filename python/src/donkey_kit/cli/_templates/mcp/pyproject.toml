@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "$project_name"
+version = "0.1.0"
+description = "A governed MCP server on the official MCP SDK."
+requires-python = ">=3.10"
+# mcp 2.0 is the first release with `mcp.server.mcpserver.MCPServer` and the
+# in-memory `mcp.Client(server)` the test uses. A floor, never a ceiling.
+dependencies = ["donkey-kit>=$donkey_kit_version", "mcp>=2.0"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.hatch.build.targets.wheel]
+include = ["server.py"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["."]

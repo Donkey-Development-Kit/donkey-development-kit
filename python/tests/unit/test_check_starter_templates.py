@@ -99,6 +99,7 @@ def test_an_unshipped_framework_fails_without_running_anything(
 
     assert len(problems) == 1
     assert "no starter template" in problems[0]
+    assert "mcp" in problems[0]
     assert list(tmp_path.iterdir()) == []
 
 
@@ -112,3 +113,93 @@ def test_credentials_never_reach_the_starter(
 
     assert "PATH" in env
     assert not [key for key in env if key.startswith(("DONKEY_", "ANYPOINT_", "OPENAI_"))]
+
+
+# --- the `donkey new mcp` server starter (#2194) ---------------------------------
+
+
+def test_the_gates_mcp_tree_is_what_the_command_renders(gate: ModuleType) -> None:
+    assert gate.expected_tree("mcp", "my-server") == _starter.render_mcp("my-server")
+
+
+def test_a_faithful_mcp_project_has_no_differences(gate: ModuleType, tmp_path: Path) -> None:
+    expected = gate.expected_tree("mcp")
+    stub = expected[".donkey-kit.toml"] + "\n[donkey.mcp_servers.starter-mcp]\n"
+    _write(tmp_path, {**expected, ".donkey-kit.toml": stub})
+
+    assert gate.tree_differences(expected, tmp_path) == []
+
+
+def test_placeholders_are_filled_line_by_line(gate: ModuleType) -> None:
+    stub = '[t]\n# transport = "<stdio or sse>"\n# endpoint = "<url>"\nname = "x"\n'
+
+    filled = gate.fill_placeholders(stub, {"transport": "streamable-http", "endpoint": "https://e"})
+
+    assert filled == '[t]\ntransport = "streamable-http"\nendpoint = "https://e"\nname = "x"\n'
+
+
+def test_a_missing_placeholder_is_named(gate: ModuleType) -> None:
+    with pytest.raises(ValueError, match="'version'"):
+        gate.fill_placeholders("[t]\n", {"version": "0.1.0"})
+
+
+@pytest.mark.parametrize(
+    ("document", "problems"),
+    [
+        ({"agents": [], "tools": [{}], "mcp_servers": [{"id": "starter-mcp"}]}, 0),
+        ({"agents": [{}], "tools": [{}], "mcp_servers": [{"id": "starter-mcp"}]}, 1),
+        ({"agents": [], "tools": [{}], "mcp_servers": []}, 1),
+        ({"agents": [], "tools": [{}]}, 1),  # no MCP server key never passes
+        ({"agents": [], "tools": [], "mcp_servers": [{"id": "other"}]}, 2),
+    ],
+)
+def test_the_mcp_scan_needs_one_tool_on_the_one_server(
+    gate: ModuleType, document: dict[str, object], problems: int
+) -> None:
+    assert len(gate._mcp_scan_problems(document)) == problems
+
+
+@pytest.mark.parametrize(
+    ("exposure", "ok"),
+    [
+        ([{"service": "starter-mcp", "status": "ready"}], True),
+        ([{"service": "starter-mcp", "status": "incomplete"}], False),
+        ([], False),
+    ],
+)
+def test_the_expose_plan_must_be_ready(
+    gate: ModuleType, exposure: list[dict[str, str]], ok: bool
+) -> None:
+    problems = gate._expose_readiness_problems({"readiness": {"exposure": exposure}})
+
+    assert (problems == []) is ok
+
+
+def test_floors_must_be_installed_exactly(gate: ModuleType) -> None:
+    declared = ["donkey-kit>=0.1", "mcp>=2.0", "rich>=13", "httpx", "pydantic>=2,<3"]
+    installed = {"mcp": "2.0.0", "rich": "13.9.0", "httpx": "0.28.0", "pydantic": "2.0"}
+
+    assert gate.floor_problems(declared, installed) == [
+        "rich 13.9.0 is installed, not its floor 13",
+        "'httpx' is not a single >= floor",
+        "'pydantic>=2,<3' is not a single >= floor",
+    ]
+
+
+def test_an_uninstalled_floor_is_named(gate: ModuleType) -> None:
+    assert gate.floor_problems(["mcp>=2.0"], {"mcp": None}) == ["mcp is not installed (floor 2.0)"]
+
+
+def test_the_mcp_starters_own_floors_are_single_floors(gate: ModuleType, tmp_path: Path) -> None:
+    _write(tmp_path, {"pyproject.toml": gate.expected_tree("mcp")["pyproject.toml"]})
+    declared = gate._project_dependencies(tmp_path / "pyproject.toml")
+
+    assert [p for p in gate.floor_problems(declared, {}) if "not a single" in p] == []
+
+
+def test_floors_is_refused_for_a_framework_starter(gate: ModuleType, tmp_path: Path) -> None:
+    problems = gate.check(_starter.frameworks()[0], tmp_path, floors=True)
+
+    assert len(problems) == 1
+    assert "mcp starter only" in problems[0]
+    assert list(tmp_path.iterdir()) == []

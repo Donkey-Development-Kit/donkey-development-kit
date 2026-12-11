@@ -17,6 +17,7 @@ pip install "donkey-kit[cli]"
 ```bash
 donkey init          # writes a commented .donkey-kit.toml, names every missing env var at once
 donkey new agent     # writes a small, governed starter agent that runs offline, with no credentials
+donkey new mcp       # writes a starter MCP server on the official MCP SDK, tested offline
 donkey doctor        # checks creds, reaches the gateway, reports budget state
 donkey mock          # the local simulator — --scenario scripts failures
 donkey dev my:agent  # serves an @donkey.agent behind a simulated A2A ingress
@@ -130,6 +131,12 @@ command refuses a directory that already has files unless you pass `--force`.
 [Start a new project](/cli/new) has the generated files, the options and the
 refusals.
 
+`donkey new mcp NAME` writes a starter MCP server instead: one tool on the
+official MCP SDK's `MCPServer` (`mcp>=2.0`), an offline test that lists and
+calls it in memory, and the `.donkey-kit.toml` tables `donkey scan` and
+`donkey expose` read. It takes no `--framework`. See
+[Start an MCP server](/cli/new#start-an-mcp-server).
+
 ### Command reference
 
 {/* BEGIN GENERATED: cli-reference (edit python/scripts/generate_docs.py, then run it) */}
@@ -194,6 +201,15 @@ Global options go before the command (`donkey --json init`):
 |---|---|---|
 | `name` | none | Project name: lowercase letters, digits, hyphens. |
 | `--framework`, `-f` | none | The agent framework to start from (the donkey-kit extra of that name). |
+| `--dir` | `.` | The directory to create NAME in; the project is written to PATH/NAME. |
+| `--force` | off | Write into a non-empty NAME, replacing files the starter provides. |
+| `--json` | off | Emit the result as one JSON document. |
+
+`donkey new mcp`: Write a starter MCP server project on the official MCP SDK.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `name` | none | Project name: lowercase letters, digits, hyphens. |
 | `--dir` | `.` | The directory to create NAME in; the project is written to PATH/NAME. |
 | `--force` | off | Write into a non-empty NAME, replacing files the starter provides. |
 | `--json` | off | Emit the result as one JSON document. |
