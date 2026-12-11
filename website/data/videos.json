@@ -179,7 +179,13 @@
     "module": "Get started",
     "tag": "Feature",
     "page": "/cli/new",
-    "issue": 2198
+    "issue": 2198,
+    "code": [
+      "cli/new.py",
+      "cli/_starter.py",
+      "cli/__init__.py",
+      "cli/_templates/agent/langgraph/*"
+    ]
   },
   "ddk-otel-spans": {
     "title": "OpenTelemetry spans",

@@ -83,6 +83,8 @@ The jobs, grouped by what they protect:
   carry a placeholder git identity such as `x <x@x>` (#1048). `video-sync`
   fails a PR that changes code a published gallery video shows until the PR
   also carries that video's refreshed entry in `website/public/videos.json`.
+  A video's map entry may list the code it shows (`code` globs), so code its page
+  describes but it does not show leaves it alone (#2231).
 - **Static checks.** `typecheck-and-lint` runs `mypy`, `ruff check`,
   `lint-imports`, the verification-claim and doc-link checkers, the fixture
   scrub check and `vulture`.
