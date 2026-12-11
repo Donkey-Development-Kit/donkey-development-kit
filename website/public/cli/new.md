@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4) (2:39)
+
 `donkey new agent` writes a small agent project into a new folder, so you can go
 from nothing to a governed agent that runs, tests and serves locally. It writes
 local files only: it never contacts a gateway and needs no credentials.
