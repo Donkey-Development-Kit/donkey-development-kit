@@ -371,6 +371,15 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.12",),
         "starter-templates(strands)",
     ),
+    Combo(
+        "starter-templates-agent_framework",
+        ("llm", "cli", "local", "a2a", "agent_framework"),
+        True,
+        ("3.12",),
+        "starter-templates(agent_framework)",
+        # Compile-only cap, same as agent-framework-middleware above (#2080).
+        requirements=("httpx<0.29",),
+    ),
     # Tool-only locks (#763): no extras, no dev group, no donkey-kit deps.
     Combo(
         "release",
