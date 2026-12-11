@@ -608,6 +608,7 @@ jobs:
           - adk
           - strands
           - agent_framework
+          - llamaindex
     name: starter-templates (${{ matrix.extra }})
     env:
       # Bind the matrix value to an env var so it is never interpolated into a

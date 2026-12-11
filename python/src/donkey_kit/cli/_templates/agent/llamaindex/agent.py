@@ -1,0 +1,61 @@
+"""A governed LlamaIndex agent: one tool, one model call.
+
+Every model call goes through ``donkey.llamaindex``, so the gateway's policies
+reach this agent and a refusal comes back as a typed error, not a generic one.
+
+* ``build(donkey)`` returns the agent. ``donkey test --agent agent:build`` and
+  the tests in ``test_agent.py`` drive it.
+* ``handle`` is the A2A entry point. ``donkey dev agent:handle`` serves it.
+* ``lookup_order`` is the one tool. ``donkey scan`` finds it and the agent
+  without importing this file.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+
+from llama_index.core.base.llms.types import CompletionResponse
+from llama_index.core.llms import LLM
+
+from donkey_kit import Donkey, typed_refusals
+from donkey_kit.a2a import A2ATask
+from donkey_kit.core.telemetry import current_correlation_id
+
+logger = logging.getLogger("agent")
+
+
+@Donkey.tool(server="starter-mcp")
+def lookup_order(order_id: str) -> dict[str, str]:
+    """Look up an order by its ID. A stand-in: replace it with your own tool."""
+    return {"order_id": order_id, "status": "shipped"}
+
+
+class StarterAgent:
+    """What the conformance harness drives: an awaitable ``run(text)``."""
+
+    def __init__(self, model: LLM) -> None:
+        self._model = model
+
+    async def run(self, text: str) -> CompletionResponse:
+        # The run's correlation id reaches this code without being passed in;
+        # logging it ties your logs to the gateway's and the spans'.
+        logger.info("answering", extra={"correlation_id": current_correlation_id()})
+        order = lookup_order("A-1001")
+        prompt = f"You answer questions about an order, briefly. Order data: {order}\n\n{text}"
+        # A proxy refusal raised here is typed (PIIDetected, BudgetExceeded, ...).
+        with typed_refusals():
+            return await self._model.acomplete(prompt)
+
+
+def build(donkey: Donkey) -> StarterAgent:
+    """Hand the governed ``OpenAILike`` to the agent and return it."""
+    return StarterAgent(donkey.llamaindex.llm(os.environ.get("AGENT_MODEL", "gpt-4o")))
+
+
+@Donkey.agent(name="starter-agent", skills=["answer"])
+async def handle(task: A2ATask) -> str:
+    """Answer a question about an order."""
+    with Donkey.from_env() as donkey:
+        response = await build(donkey).run(task.input)
+    return response.text

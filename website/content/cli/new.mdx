@@ -1,5 +1,5 @@
 ---
-description: donkey new agent writes a small, governed agent project for LangGraph, the OpenAI Agents SDK, Google ADK, Strands Agents or Microsoft Agent Framework, and donkey new mcp a starter MCP server on the official MCP SDK. Both run offline, with no credentials.
+description: donkey new agent writes a small, governed agent project for LangGraph, the OpenAI Agents SDK, Google ADK, Strands Agents, Microsoft Agent Framework or LlamaIndex, and donkey new mcp a starter MCP server on the official MCP SDK. Both run offline, with no credentials.
 status: live
 ---
 
@@ -19,7 +19,7 @@ pip install "donkey-kit[cli]"
 donkey new agent my-agent --framework langgraph
 ```
 
-`--framework` is `langgraph`, `openai-agents`, `adk`, `strands` or `agent_framework`. Other frameworks follow
+`--framework` is `langgraph`, `openai-agents`, `adk`, `strands`, `agent_framework` or `llamaindex`. Other frameworks follow
 one at a time, once their adapter passes conformance; asking for one without a
 starter exits with code `2` and lists the supported set.
 
