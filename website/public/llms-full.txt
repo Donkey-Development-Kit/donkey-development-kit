@@ -10616,6 +10616,7 @@ pip install "donkey-kit[cli]"
 
 ```bash
 donkey init          # writes a commented .donkey-kit.toml, names every missing env var at once
+donkey new agent     # writes a small, governed starter agent that runs offline, with no credentials
 donkey doctor        # checks creds, reaches the gateway, reports budget state
 donkey mock          # the local simulator — --scenario scripts failures
 donkey dev my:agent  # serves an @donkey.agent behind a simulated A2A ingress
