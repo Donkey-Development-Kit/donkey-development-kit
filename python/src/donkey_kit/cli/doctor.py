@@ -51,12 +51,23 @@ shape yet, and enumerating the allowed alternatives needs the discovery
 endpoint (upstream gap #3, out of scope per #202). So the model line diagnoses
 the verified ``model_not_found`` passthrough and prints its remediation, but
 does not list which other models are permitted.
+
+A project that ``donkey new`` generated (or any project that declares a
+``donkey-kit[<framework>]`` floor next to a ``.donkey-kit.toml``) also gets its
+own lines (#2196), read from the files in the project directory with no network
+call: the declared floor against the installed ``donkey-kit``, the ``.gitignore``
+entry that keeps ``.donkey-kit.local.toml`` out of git, and what ``scan``,
+``publish`` and ``expose`` still need (the offline readiness of
+``donkey scaffold``). A workflow that is not ready is an INFO line, not a
+failure: a fresh starter is not ready to publish by design.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -67,8 +78,9 @@ from urllib.parse import urlsplit
 
 import typer
 
+from .. import __version__
 from ..core._wire import LLM_PROVIDER_HEADER, LLM_PROXY_HEADER_PREFIX
-from ..core.config import ConfigSource, DonkeyConfig
+from ..core.config import TOML_NAME, ConfigSource, DonkeyConfig
 from ..core.endpoints import allow_http_enabled, allow_http_setting, host_of
 from ..core.errors import (
     AuthError,
@@ -80,7 +92,13 @@ from ..core.errors import (
     UpstreamModelError,
     UpstreamRequestError,
 )
+from ..integrations import ADAPTERS
 from ._app import app
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:  # 3.10 has no stdlib tomllib; the [core] dep ``tomli`` backfills it.
+    import tomli as tomllib
 
 if TYPE_CHECKING:
     import httpx
@@ -575,6 +593,137 @@ def _unusable_host(cfg: DonkeyConfig) -> GatewayUnavailable:
     )
 
 
+_DEPENDENCY = re.compile(
+    r"^\s*donkey-kit\s*\[(?P<extras>[^\]]*)\]\s*(?P<spec>[^;]*)", re.IGNORECASE
+)
+_FLOOR = re.compile(r">=\s*(?P<version>\d+(?:\.\d+)*)")
+#: ``.gitignore`` lines that keep the local overlay (it holds credentials) out of git.
+_OVERLAY_IGNORES = frozenset(
+    {".donkey-kit.local.toml", "/.donkey-kit.local.toml", "*.local.toml", "/*.local.toml"}
+)
+
+
+@dataclass(frozen=True)
+class _Project:
+    """A directory that depends on ``donkey-kit[<framework>]``: the distribution
+    name, the framework extra and the declared floor (``None`` if it has none)."""
+
+    name: str
+    framework: str
+    floor: str | None
+
+
+def _read_project(directory: Path) -> _Project | None:
+    """The project in ``directory``, or ``None`` when it is not one.
+
+    A project is a ``pyproject.toml`` with a ``donkey-kit[...]`` dependency that
+    names a conformance-tested framework extra, beside a ``.donkey-kit.toml``.
+    Anything unreadable is not a project: doctor never fails on a file it was
+    not asked about."""
+    try:
+        data = tomllib.loads((directory / "pyproject.toml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return None
+    if not (directory / TOML_NAME).is_file():
+        return None
+    project = data.get("project")
+    if not isinstance(project, dict):
+        return None
+    frameworks = {spec.extra for spec in ADAPTERS.values() if spec.conformance_tested}
+    for requirement in project.get("dependencies") or ():
+        match = _DEPENDENCY.match(requirement) if isinstance(requirement, str) else None
+        if match is None:
+            continue
+        extras = {e.strip().lower() for e in match["extras"].split(",")}
+        found = sorted(extras & frameworks)
+        if found:
+            floor = _FLOOR.search(match["spec"])
+            name = str(project.get("name") or directory.name)
+            return _Project(name, found[0], floor["version"] if floor else None)
+    return None
+
+
+def _release(version: str) -> tuple[int, ...] | None:
+    """The numeric release segment of ``version`` (``0.5.1rc1`` is ``(0, 5, 1)``)."""
+    match = re.match(r"\d+(?:\.\d+)*", version)
+    return tuple(int(part) for part in match[0].split(".")) if match else None
+
+
+def _floor_check(project: _Project) -> DoctorCheck:
+    if project.floor is None:
+        return DoctorCheck("floor", Level.INFO, "the project declares no donkey-kit version floor")
+    floor, installed = _release(project.floor), _release(__version__)
+    if floor is None or installed is None:  # pragma: no cover - the regex guarantees digits
+        return DoctorCheck(
+            "floor", Level.INFO, f"donkey-kit>={project.floor}, installed {__version__}"
+        )
+    width = max(len(floor), len(installed))
+    pad = (0,) * width
+    if (installed + pad)[:width] < (floor + pad)[:width]:
+        return DoctorCheck(
+            "floor",
+            Level.FAIL,
+            f"installed donkey-kit {__version__} is older than the project's floor {project.floor}",
+            f'upgrade it: pip install -U "donkey-kit[{project.framework}]>={project.floor}"',
+        )
+    return DoctorCheck(
+        "floor", Level.OK, f"installed donkey-kit {__version__} meets >={project.floor}"
+    )
+
+
+def _gitignore_check(directory: Path) -> DoctorCheck:
+    try:
+        lines = (directory / ".gitignore").read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        lines = []
+    if _OVERLAY_IGNORES & {line.strip() for line in lines}:
+        return DoctorCheck("gitignore", Level.OK, ".donkey-kit.local.toml is ignored by git")
+    return DoctorCheck(
+        "gitignore",
+        Level.FAIL,
+        ".donkey-kit.local.toml is not in .gitignore, so credentials kept there could be committed",
+        f"add the line /.donkey-kit.local.toml to {directory / '.gitignore'}",
+    )
+
+
+def _readiness_checks(directory: Path) -> list[DoctorCheck]:
+    from ..registry.scaffold import build_scaffold
+
+    result = build_scaffold(directory)
+    readiness = result.readiness
+    if not readiness.scan_valid or result.issues:
+        count = len(result.issues)
+        issue = result.issues[0] if result.issues else None
+        detail = f"{count} issue{'s' * (count != 1)}" + (
+            f", first {issue.path}:{issue.line} {issue.kind}: {issue.detail}" if issue else ""
+        )
+        return [DoctorCheck("scan", Level.FAIL, detail, "run `donkey scan` for the full list")]
+    checks = [DoctorCheck("scan", Level.OK, "valid")]
+    if readiness.publication is None:
+        return [*checks, DoctorCheck("publish", Level.INFO, "no agent or MCP server found")]
+    workflows = [("publish", readiness.publication)]
+    workflows += [(f"expose {e.service}", e) for e in readiness.exposure]
+    for name, entry in workflows:
+        needs = ", ".join(f"[{m.table}] {m.key}" for m in entry.missing if m.required)
+        detail = entry.status + (f", missing {needs}" if needs else "")
+        level = Level.OK if entry.status == "ready" else Level.INFO
+        checks.append(DoctorCheck(name, level, detail))
+    return checks
+
+
+def _project_checks(directory: Path) -> list[DoctorCheck]:
+    """The generated-project lines for ``directory``; none when it is no project."""
+    project = _read_project(directory)
+    if project is None:
+        return []
+    return [
+        DoctorCheck("project", Level.INFO, f"{project.name} ({project.framework}), read offline"),
+        _floor_check(project),
+        _gitignore_check(directory),
+        *_readiness_checks(directory),
+    ]
+
+
 def run_diagnostics(
     model: str,
     *,
@@ -592,6 +741,7 @@ def run_diagnostics(
     cfg = DonkeyConfig.resolve(path=path)
     config_check, can_probe = _config_check(cfg)
     checks = [config_check, *_endpoint_checks(cfg)]
+    checks += _project_checks(path.parent if path is not None else Path.cwd())
     if offline:
         nc = "not checked — offline mode makes no network call"
         checks += [DoctorCheck(n, Level.SKIP, nc) for n in ("credentials", "gateway", "model")]

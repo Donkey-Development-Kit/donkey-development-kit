@@ -37,6 +37,10 @@ next: cd my-agent && pip install -e . && donkey test --agent agent:build
 The summary and the next step go to stderr, so `--json` leaves stdout as one
 document.
 
+Run [`donkey doctor`](https://docs.donkey-kit.dev/cli/setup.md#in-a-generated-project) inside the project
+to check its `donkey-kit` floor, its `.gitignore` and what `publish` and
+`expose` still need, offline.
+
 ## What you get
 
 | File | What it is |
