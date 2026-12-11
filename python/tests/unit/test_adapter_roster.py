@@ -207,7 +207,6 @@ def test_nightly_matrix_is_the_conformance_tested_set() -> None:
 # PR that ships one moves it out of this table and into ``cli/_templates/agent``.
 _NO_STARTER_YET = {
     "anthropic": "after the MVP three (#2195)",
-    "llamaindex": "after the MVP three (#2195)",
 }
 
 

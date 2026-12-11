@@ -380,6 +380,13 @@ _COMBOS: tuple[Combo, ...] = (
         # Compile-only cap, same as agent-framework-middleware above (#2080).
         requirements=("httpx<0.29",),
     ),
+    Combo(
+        "starter-templates-llamaindex",
+        ("llm", "cli", "local", "a2a", "llamaindex"),
+        True,
+        ("3.12",),
+        "starter-templates(llamaindex)",
+    ),
     # Tool-only locks (#763): no extras, no dev group, no donkey-kit deps.
     Combo(
         "release",
