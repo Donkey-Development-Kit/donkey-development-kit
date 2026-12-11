@@ -1162,6 +1162,11 @@ discipline with two automated backstops (#797):
   video's entry in `website/public/videos.json` changes in the same diff (its
   `dur` and `mb` move on a re-publish). A video with no manifest entry is
   "coming soon" and never blocks; docs, tests and the ledger are not code.
+  A video entry in `website/data/videos.json` may carry a `code` list of globs
+  (relative to `python/src/donkey_kit/`) naming the code it actually shows; it is
+  then stale only when a changed file matches one. `ddk-new-agent` lists the
+  command and the LangGraph starter, so another framework's starter or a
+  `new mcp` template does not stale it (#2231).
   Run it locally with `nox -s video-sync` (or
   `python scripts/check_video_sync.py --base origin/develop`).
   There is no waiver: a refactor that truly leaves the picture unchanged still

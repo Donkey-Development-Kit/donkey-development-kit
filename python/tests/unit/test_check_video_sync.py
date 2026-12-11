@@ -138,6 +138,48 @@ def test_donkey_new_does_not_stale_videos_that_cannot_show_it(code: str) -> None
     assert video.stale_videos([f"{_SRC}{code}"], real, published, published) == []
 
 
+@_needs_tree
+@pytest.mark.parametrize(
+    "code",
+    [
+        "cli/_templates/agent/anthropic/agent.py",
+        "cli/_templates/agent/adk/README.md",
+        "cli/_templates/mcp/server.py",
+    ],
+)
+def test_another_starter_does_not_stale_the_new_agent_video(code: str) -> None:
+    """The published video shows the LangGraph starter only (#2231)."""
+    real = json.loads((_ROOT / "website" / "data" / "videos.json").read_text("utf-8"))
+    published = {"ddk-new-agent": {"dur": 1.0, "mb": 1.0}}
+    assert video.stale_videos([f"{_SRC}{code}"], real, published, published) == []
+
+
+@_needs_tree
+@pytest.mark.parametrize(
+    "code",
+    [
+        "cli/new.py",
+        "cli/_starter.py",
+        "cli/__init__.py",
+        "cli/_templates/agent/langgraph/agent.py",
+    ],
+)
+def test_what_the_new_agent_video_shows_still_stales_it(code: str) -> None:
+    real = json.loads((_ROOT / "website" / "data" / "videos.json").read_text("utf-8"))
+    published = {"ddk-new-agent": {"dur": 1.0, "mb": 1.0}}
+    found = video.stale_videos([f"{_SRC}{code}"], real, published, published)
+    assert [s.video for s in found] == ["ddk-new-agent"]
+
+
+def test_a_code_list_narrows_a_video_to_the_code_it_shows() -> None:
+    narrowed = {"ddk-x": {"title": "X", "page": "/cli/new", "code": ["cli/new.py"]}}
+    published = {"ddk-x": {"dur": 1.0, "mb": 1.0}}
+    other = f"{_SRC}cli/_templates/agent/adk/agent.py"
+    assert video.stale_videos([other], narrowed, published, published) == []
+    (stale,) = video.stale_videos([f"{_SRC}cli/new.py", other], narrowed, published, published)
+    assert stale.changed == (f"{_SRC}cli/new.py",)
+
+
 def _git(root: Path, *args: str) -> None:
     subprocess.run(
         ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
