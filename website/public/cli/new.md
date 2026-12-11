@@ -13,7 +13,7 @@ pip install "donkey-kit[cli]"
 donkey new agent my-agent --framework langgraph
 ```
 
-`--framework` is `langgraph`, `openai-agents` or `adk`. Other frameworks follow
+`--framework` is `langgraph`, `openai-agents`, `adk` or `strands`. Other frameworks follow
 one at a time, once their adapter passes conformance; asking for one without a
 starter exits with code `2` and lists the supported set.
 

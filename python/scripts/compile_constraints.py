@@ -364,6 +364,13 @@ _COMBOS: tuple[Combo, ...] = (
         "mcp-starter-template",
         requirements=("mcp>=2.0",),
     ),
+    Combo(
+        "starter-templates-strands",
+        ("llm", "cli", "local", "a2a", "strands"),
+        True,
+        ("3.12",),
+        "starter-templates(strands)",
+    ),
     # Tool-only locks (#763): no extras, no dev group, no donkey-kit deps.
     Combo(
         "release",

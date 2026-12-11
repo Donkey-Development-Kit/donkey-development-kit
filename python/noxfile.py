@@ -222,7 +222,7 @@ AUDIT_SPECS = {"base": ".", "all": ".[all]"}
 # The `donkey new agent` starters (#2189): one leg per template directory, named
 # by its extra. tests/unit/test_starter_templates.py asserts this is exactly the
 # set that ships, so a new starter fails until it has a leg here.
-STARTER_EXTRAS = ["langgraph", "openai-agents", "adk"]
+STARTER_EXTRAS = ["langgraph", "openai-agents", "adk", "strands"]
 
 # A wall-clock bound, as CI's `timeout N cmd`, that also works where coreutils'
 # `timeout` does not exist (macOS): run argv[2:] under this interpreter.
