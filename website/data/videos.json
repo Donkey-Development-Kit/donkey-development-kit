@@ -173,5 +173,12 @@
     "tag": "Feature",
     "page": "/hitl/gateway-step-up",
     "issue": 2032
+  },
+  "ddk-new-agent": {
+    "title": "Start a new agent",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/cli/new",
+    "issue": 2198
   }
 }

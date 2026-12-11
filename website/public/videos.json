@@ -65,6 +65,11 @@
    "dur": 141.2,
    "mb": 2.1
   },
+  "ddk-new-agent": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 158.6,
+   "mb": 3.0
+  },
   "ddk-publish-verify": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 56.7,
