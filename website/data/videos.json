@@ -180,5 +180,26 @@
     "tag": "Feature",
     "page": "/cli/new",
     "issue": 2198
+  },
+  "ddk-otel-spans": {
+    "title": "OpenTelemetry spans",
+    "module": "Observability",
+    "tag": "Feature",
+    "page": "/telemetry",
+    "issue": 2033
+  },
+  "ddk-correlation-ids": {
+    "title": "Correlation IDs",
+    "module": "Observability",
+    "tag": "Feature",
+    "page": "/correlation",
+    "issue": 2033
+  },
+  "ddk-cost-attribution": {
+    "title": "Cost attribution",
+    "module": "Observability",
+    "tag": "Feature",
+    "page": "/cost-attribution",
+    "issue": 2033
   }
 }

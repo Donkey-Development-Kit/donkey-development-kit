@@ -4,6 +4,8 @@ Status: Live. Shipped, and verified against a real governed gateway.
 
 <span id="cost-attribution-tags" />
 
+Video: [Cost attribution](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-cost-attribution.mp4) (2:05)
+
 A small, fixed set of tags (`team`, `project`, `env`, `enduser.id`) set once
 and recorded on every model call's span:
 

@@ -15,6 +15,16 @@
    "dur": 73.3,
    "mb": 1.2
   },
+  "ddk-correlation-ids": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 99.0,
+   "mb": 1.4
+  },
+  "ddk-cost-attribution": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 125.4,
+   "mb": 2.2
+  },
   "ddk-custom-policies": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 259.7,
@@ -69,6 +79,11 @@
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 158.6,
    "mb": 3.0
+  },
+  "ddk-otel-spans": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 125.4,
+   "mb": 2.2
   },
   "ddk-publish-verify": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",

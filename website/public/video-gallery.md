@@ -45,3 +45,9 @@ sits next to the docs page it relates to.
 - [Identity: on behalf of a user](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-identity-obo.mp4): Feature, 3:43. Related docs: [/identity](https://docs.donkey-kit.dev/identity.md)
 - [Human-in-the-loop: tool approvals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-hitl-approvals.mp4): Feature, 3:47. Related docs: [/hitl](https://docs.donkey-kit.dev/hitl.md)
 - [Gateway step-up and challenges](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-gateway-step-up.mp4): Feature, 3:29. Related docs: [/hitl/gateway-step-up](https://docs.donkey-kit.dev/hitl/gateway-step-up.md)
+
+## Observability
+
+- [OpenTelemetry spans](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-otel-spans.mp4): Feature, 2:05. Related docs: [/telemetry](https://docs.donkey-kit.dev/telemetry.md)
+- [Correlation IDs](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-correlation-ids.mp4): Feature, 1:39. Related docs: [/correlation](https://docs.donkey-kit.dev/correlation.md)
+- [Cost attribution](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-cost-attribution.mp4): Feature, 2:05. Related docs: [/cost-attribution](https://docs.donkey-kit.dev/cost-attribution.md)
