@@ -108,7 +108,7 @@ def test_docs_tests_and_ledger_changes_are_not_code() -> None:
     ("video_id", "code"),
     [
         ("ddk-quickstart", "llm/client.py"),
-        ("ddk-init-doctor", "cli/doctor.py"),
+        ("ddk-init-doctor", "cli/init.py"),
         ("ddk-native-objects", "integrations/langgraph.py"),
         ("ddk-routing-fallback", "core/lastcall.py"),
         ("ddk-site-tour", "llm/catalog.py"),
@@ -174,6 +174,19 @@ def test_what_the_new_agent_video_shows_still_stales_it(code: str) -> None:
     published = {"ddk-new-agent": {"dur": 1.0, "mb": 1.0}}
     found = video.stale_videos([f"{_SRC}{code}"], real, published, published)
     assert [s.video for s in found] == ["ddk-new-agent"]
+
+
+@_needs_tree
+def test_doctor_project_checks_do_not_stale_the_init_doctor_or_scan_videos() -> None:
+    """Waiver for #2196: the checks run only inside a generated project.
+
+    The ``donkey init`` and scan demos never enter one, so their output is
+    unchanged. A later change to what ``donkey doctor`` prints for the init demo
+    needs a hand-made decision: re-record, or list ``cli/doctor.py`` again.
+    """
+    real = json.loads((_ROOT / "website" / "data" / "videos.json").read_text("utf-8"))
+    published = {v: {"dur": 1.0, "mb": 1.0} for v in ("ddk-init-doctor", "ddk-scan-scaffold")}
+    assert video.stale_videos([f"{_SRC}cli/doctor.py"], real, published, published) == []
 
 
 def test_a_code_list_narrows_a_video_to_the_code_it_shows() -> None:

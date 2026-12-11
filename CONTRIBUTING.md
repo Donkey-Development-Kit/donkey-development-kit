@@ -1168,7 +1168,10 @@ discipline with two automated backstops (#797):
   the LangGraph starter, so another framework's starter, a `new mcp` template or
   an additive change to the shared `new.py`/`_starter.py` does not stale it
   (#2231, #2239). Edit the LangGraph starter, or change what `new agent`
-  writes, and re-record.
+  writes, and re-record. `ddk-init-doctor` and `ddk-scan-scaffold` do not list
+  `cli/doctor.py`: the generated-project checks (#2196) run only inside a
+  generated project, which those demos never enter. If `donkey doctor` ever
+  changes what the init demo prints, re-record and add `cli/doctor.py` back.
   Run it locally with `nox -s video-sync` (or
   `python scripts/check_video_sync.py --base origin/develop`).
   There is no waiver: a refactor that truly leaves the picture unchanged still
