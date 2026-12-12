@@ -56,6 +56,7 @@ from ..core.bodies import read_capped
 from ..core.errors import DonkeyError, RegistryError
 from ..core.excerpt import excerpt
 from . import _scopes
+from ._ids import segment
 from .exchange_page import Changes, PageSource, documentation_page, tool_changes
 from .publish_plan import _SEMVER, PlannedAsset, PublishPlan
 from .scan import ScanResult
@@ -278,7 +279,7 @@ async def _publish_one(  # noqa: C901
         )
         data, files = _content(asset, result)
         response = await exchange.post(
-            _PUBLISH_PATH.format(org=org_id, group=group, asset=asset_id, version=version),
+            _url(_PUBLISH_PATH, org=org_id, group=group, asset=asset_id, version=version),
             data={
                 "name": asset.name,
                 "description": asset.description or "",
@@ -770,7 +771,7 @@ class _Exchange:
         if asset.endpoint in _endpoints(data):
             return False
         response = await self.post(
-            _INSTANCE_PATH.format(group=group, asset=asset_id, group_name=data["versionGroup"]),
+            _url(_INSTANCE_PATH, group=group, asset=asset_id, group_name=data["versionGroup"]),
             json={"name": asset.service_id, "endpointUri": asset.endpoint},
         )
         if response.status_code == 404:
@@ -796,7 +797,7 @@ class _Exchange:
         draft counts as no page, so the page is written again. That includes
         the draft of a version that has no page: Exchange reports it
         ``PUBLISHED`` with a ``synthetic`` ``home`` page (#1487)."""
-        draft = _PORTAL_DRAFT_PATH.format(group=group, asset=asset_id, version=version)
+        draft = _url(_PORTAL_DRAFT_PATH, group=group, asset=asset_id, version=version)
         response = await self._http.get(self._base + draft)
         _check(response, f"reading the page of {group}:{asset_id}:{version}")
         body = response.json()
@@ -810,7 +811,7 @@ class _Exchange:
 
     async def publish_page(self, group: str, asset_id: str, version: str, markdown: str) -> None:
         """Write ``markdown`` as the version's Home page and publish it."""
-        draft = _PORTAL_DRAFT_PATH.format(group=group, asset=asset_id, version=version)
+        draft = _url(_PORTAL_DRAFT_PATH, group=group, asset=asset_id, version=version)
         action = f"writing the page of {group}:{asset_id}:{version}"
         # Reading the draft opens one, as the CLI does before editing a page.
         _check(await self._http.get(self._base + draft), action)
@@ -824,14 +825,14 @@ class _Exchange:
         )
         _check(response, action)
         response = await self._http.patch(
-            self._base + _PUBLISH_DRAFT_PATH.format(group=group, asset=asset_id, version=version)
+            self._base + _url(_PUBLISH_DRAFT_PATH, group=group, asset=asset_id, version=version)
         )
         _check(response, f"publishing the page of {group}:{asset_id}:{version}")
 
     async def update_details(self, group: str, asset_id: str, changes: dict[str, str]) -> None:
         """Set the asset's ``name`` and/or ``description`` on every version."""
         response = await self._http.patch(
-            self._base + _ASSET_PATH.format(group=group, asset=asset_id), json=changes
+            self._base + _url(_ASSET_PATH, group=group, asset=asset_id), json=changes
         )
         _check(response, f"updating the name and description of {group}:{asset_id}")
 
@@ -873,6 +874,11 @@ def _changed_details(asset: PlannedAsset, latest: PublishedVersion | None) -> di
 
 def _endpoints(data: dict[str, Any]) -> tuple[str, ...]:
     return tuple(str(i["endpointUri"]) for i in data.get("instances") or () if i.get("endpointUri"))
+
+
+def _url(template: str, **parts: str) -> str:
+    """``template`` with each part escaped as one URL path segment (#2252)."""
+    return template.format(**{key: segment(value) for key, value in parts.items()})
 
 
 def _gav(asset: PlannedAsset) -> tuple[str, str, str]:

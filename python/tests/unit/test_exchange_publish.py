@@ -959,3 +959,12 @@ def test_the_captured_bodies_are_the_shapes_the_publisher_reads() -> None:
     pom = fixture("agent.pom.xml")
     assert "<type>agent</type>" in pom and "<protocol>a2a</protocol>" in pom
     assert "<ddkDigest>sha256:" in pom
+
+
+def test_url_segments_are_escaped_so_they_cannot_rewrite_the_path() -> None:
+    """Every segment put in an Exchange path is escaped, whatever reached it (#2252)."""
+    from donkey_kit.registry.exchange_publish import _PUBLISH_PATH, _url
+
+    path = _url(_PUBLISH_PATH, org="o", group="g/..", asset="a?x#y", version="1.0.0")
+
+    assert path == "/exchange/api/v2/organizations/o/assets/g%2F../a%3Fx%23y/1.0.0"

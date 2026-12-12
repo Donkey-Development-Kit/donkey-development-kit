@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
+from ._ids import is_exchange_id, is_exchange_version
 from .criteria import GovernanceReport
 
 __all__ = ["AgentHandle", "AssetRef", "AssetType", "LlmMetadata", "McpServerHandle"]
@@ -35,7 +36,8 @@ class AssetRef:
         """Return ``value`` as an :class:`AssetRef`, parsing the string form.
 
         Raises:
-            ValueError: The string is not ``group_id/asset_id/version``.
+            ValueError: The string is not ``group_id/asset_id/version``, or a
+                segment is not a valid Exchange id.
         """
         if isinstance(value, AssetRef):
             return value
@@ -46,6 +48,13 @@ class AssetRef:
                 f"(e.g. 'com.acme/vendor-shipment-mcp/1.0.0')."
             )
         group_id, asset_id, version = parts
+        if not (
+            is_exchange_id(group_id) and is_exchange_id(asset_id) and is_exchange_version(version)
+        ):
+            raise ValueError(
+                f"Asset ref {value!r} has a segment that is not a valid Exchange id: "
+                "use letters, digits, '.', '_' and '-' (no '..', '?', '#' or spaces)."
+            )
         return cls(group_id=group_id, asset_id=asset_id, version=version)
 
     @property
