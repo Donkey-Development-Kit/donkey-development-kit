@@ -202,3 +202,42 @@ def test_out_of_order_manual_exit_of_public_scopes() -> None:
     user.__exit__(None, None, None)  # no-op
     attribution.__exit__(None, None, None)  # no-op
     assert _entries.get() == ()
+
+
+async def test_each_entry_rolls_up_its_own_ledger(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run span is finished with the ledger of the entry that is ending, not
+    the latest entry's, so a scorer cannot see another run's calls (#2255)."""
+    from donkey_kit.core import correlation
+    from donkey_kit.core.lastcall import LastCall, LastCallStatus
+    from donkey_kit.core.runledger import record_call
+
+    finished_with: list[tuple[str, int]] = []
+    monkeypatch.setattr(correlation, "begin_run_span", lambda _tracer: [])
+    monkeypatch.setattr(correlation, "current_run_span", lambda: object())
+    monkeypatch.setattr(
+        correlation,
+        "finish_run_span",
+        lambda _span, _scorer, ledger: finished_with.append((ledger.run_id, ledger.call_count)),
+    )
+    scope = RunScope(None)
+    ready = asyncio.Event()
+    done = asyncio.Event()
+    ids: dict[str, str] = {}
+
+    async def slow() -> None:
+        async with scope as rid:
+            ids["slow"] = rid
+            record_call(LastCall(status=LastCallStatus.OBSERVED))
+            ready.set()
+            await done.wait()
+
+    async def fast() -> None:
+        await ready.wait()
+        async with scope as rid:
+            ids["fast"] = rid
+            for _ in range(3):
+                record_call(LastCall(status=LastCallStatus.OBSERVED))
+        done.set()
+
+    await asyncio.gather(slow(), fast())
+    assert sorted(finished_with) == sorted([(ids["slow"], 1), (ids["fast"], 3)])
