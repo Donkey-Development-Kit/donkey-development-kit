@@ -124,15 +124,16 @@ class AnthropicAdapter(Adapter):
         """The ``http_client`` for the installed ``anthropic``: the shared client's
         non-owning view on ``anthropic<1``, one bridged ``httpx2`` client per
         adapter on 1.0 and later. Neither closes the shared client (#733). The
-        bridged client is rebuilt once closed, because ``async with
-        AsyncAnthropic(...)`` closes its ``http_client`` on exit."""
+        bridge is reusable: ``async with AsyncAnthropic(...)`` closes its
+        ``http_client`` on exit, and that must not break another client built
+        from this adapter (#2268)."""
         if not _anthropic_uses_httpx2():
             return self.http_client()
         if self._bridged is None or self._bridged.is_closed:
             with self._native_import():  # the bridge imports httpx2
                 from ..core.transport.httpx2 import bridged_client
 
-            self._bridged = bridged_client(self._http)
+            self._bridged = bridged_client(self._http, reusable=True)
         return self._bridged
 
     def connection_kwargs(self) -> dict[str, Any]:

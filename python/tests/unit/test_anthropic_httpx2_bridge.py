@@ -297,13 +297,29 @@ async def test_anthropic_1x_gets_one_bridged_client_per_adapter(
     assert isinstance(first, httpx2.AsyncClient)
     assert adapter.connection_kwargs()["http_client"] is first
 
-    # `async with AsyncAnthropic(...)` closes its http_client on exit; the next
-    # client the adapter hands out must not be that closed one.
+    # `async with AsyncAnthropic(...)` closes its http_client on exit. The bridge is
+    # reusable, so that close leaves it, and every client sharing it, working (#2268).
     await first.aclose()
     second = adapter.connection_kwargs()["http_client"]
     assert isinstance(second, httpx2.AsyncClient)
-    assert second is not first and not second.is_closed
+    assert not second.is_closed
     assert not shared.is_closed
+    await shared.aclose()
+
+
+async def test_closing_one_anthropic_client_does_not_break_another(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _stub_anthropic(monkeypatch, httpx2.AsyncClient)
+    shared = shared_client(lambda request: success_response())
+    adapter = AnthropicAdapter(CFG, shared)
+    c1 = adapter.connection_kwargs()["http_client"]
+    c2 = adapter.connection_kwargs()["http_client"]
+
+    await c1.aclose()  # what leaving ``async with AsyncAnthropic(...)`` does
+
+    response = await c2.post("https://gw.example.internal/v1/messages", json={})
+    assert response.status_code == 200
     await shared.aclose()
 
 
