@@ -353,6 +353,9 @@ def _apply_base_headers(
     # header-name override without core/errors importing DonkeyConfig (#363).
     # Idempotent across retries — same name each send.
     request.extensions["donkey_correlation_header"] = correlation_header
+    # This client's own log-export switch: the process-wide one only says a provider
+    # exists, so a logs-off client must not ship because another asked for it (#2256).
+    request.extensions["donkey_logs"] = cfg.telemetry and cfg.telemetry_logs
     if ids_only or a2a_scope(request) is not None:
         return
     for name, value in attribution_headers(cfg).items():

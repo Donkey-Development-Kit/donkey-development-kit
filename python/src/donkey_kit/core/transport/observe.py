@@ -61,6 +61,11 @@ def _observe_final(request: httpx.Request, response: httpx.Response, budget: Bud
         record_call(observe_last_call(response, requested_model=model))
 
 
+def _ships_logs(request: httpx.Request) -> bool:
+    """True iff log export is on and the client that sent ``request`` asked for it (#2256)."""
+    return logship.active() and bool(request.extensions.get("donkey_logs"))
+
+
 def _log_target(request: httpx.Request) -> str:
     """``METHOD scheme://host/path`` for a log record: the query string is dropped,
     and no header is ever read, so a record never carries a credential (#717)."""
@@ -80,7 +85,7 @@ def _ship_retry(
     """Ship one retry as a structured record (#1945). Model calls only: the attributes
     are the call's own, so it joins the call's span and its outcome record."""
     model = _request_model(request)
-    if model is None or not logship.active():
+    if model is None or not _ships_logs(request):
         return
     attributes: dict[str, Any] = {
         **build_genai_attributes(
@@ -144,7 +149,7 @@ def _ship_call(
     attributes, so the two join without a mapping. A streamed call's token usage lands
     later and stays on its span. Never raises (``emit`` catches)."""
     model = _request_model(request)
-    if model is None or not logship.active():
+    if model is None or not _ships_logs(request):
         return
     attributes = {
         **build_genai_attributes(**fields),
