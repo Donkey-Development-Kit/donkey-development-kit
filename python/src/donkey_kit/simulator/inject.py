@@ -94,6 +94,9 @@ class _Countdown:
         return False
 
 
+_SERVED = "donkey_simulate_served"
+
+
 class _FixtureTransport(httpx.AsyncBaseTransport, httpx.BaseTransport):
     """Fronts a wrapped transport, returning the fixture for the first ``times``
     *logical* calls, then delegating so call N+1 proceeds normally.
@@ -103,8 +106,8 @@ class _FixtureTransport(httpx.AsyncBaseTransport, httpx.BaseTransport):
 
     ``times`` counts logical calls, not wire sends: the SDK's own retry loop
     re-sends the *same* ``httpx.Request`` object, and a retryable injected shape
-    (503) would otherwise burn one count per retry. Keying the 'already served'
-    check on request identity means the whole retry sequence of one logical call
+    (503) would otherwise burn one count per retry. Marking the served
+    request means the whole retry sequence of one logical call
     consumes exactly one count.
     """
 
@@ -112,15 +115,16 @@ class _FixtureTransport(httpx.AsyncBaseTransport, httpx.BaseTransport):
         self._inner = inner
         self._fixture = fixture
         self._countdown = countdown
-        # Identity of the last request we served, so its retries stay served
-        # without decrementing the shared countdown again.
-        self._served_id: int | None = None
+        # Stamped on each request we serve, so its retries stay served without
+        # decrementing the shared countdown again. A mark on the request, not its
+        # ``id()``: an address is reused once the request is collected (#2267).
+        self._mark = object()
 
     def _should_serve(self, request: httpx.Request) -> bool:
-        if self._served_id == id(request):
+        if request.extensions.get(_SERVED) is self._mark:
             return True  # a retry of an already-counted logical call
         if self._countdown.take():
-            self._served_id = id(request)
+            request.extensions[_SERVED] = self._mark
             return True
         return False
 
