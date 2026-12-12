@@ -53,13 +53,15 @@ the verified ``model_not_found`` passthrough and prints its remediation, but
 does not list which other models are permitted.
 
 A project that ``donkey new`` generated (or any project that declares a
-``donkey-kit[<framework>]`` floor next to a ``.donkey-kit.toml``) also gets its
-own lines (#2196), read from the files in the project directory with no network
-call: the declared floor against the installed ``donkey-kit``, the ``.gitignore``
-entry that keeps ``.donkey-kit.local.toml`` out of git, and what ``scan``,
-``publish`` and ``expose`` still need (the offline readiness of
-``donkey scaffold``). A workflow that is not ready is an INFO line, not a
-failure: a fresh starter is not ready to publish by design.
+``donkey-kit[<framework>]`` floor, or a ``donkey-kit`` and an ``mcp`` dependency
+as ``donkey new mcp`` writes, next to a ``.donkey-kit.toml``) also gets its own
+lines (#2196, #2245), read from the files in the project directory with no network
+call: the declared floor against the installed ``donkey-kit`` (for an MCP server,
+also its ``mcp`` floor against the installed ``mcp``), the ``.gitignore`` entry
+that keeps ``.donkey-kit.local.toml`` out of git, and what ``scan``, ``publish``
+and ``expose`` still need (the offline readiness of ``donkey scaffold``). A
+workflow that is not ready is an INFO line, not a failure: a fresh starter is not
+ready to publish by design.
 """
 
 from __future__ import annotations
@@ -72,6 +74,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
+from importlib import metadata
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
@@ -594,7 +597,11 @@ def _unusable_host(cfg: DonkeyConfig) -> GatewayUnavailable:
 
 
 _DEPENDENCY = re.compile(
-    r"^\s*donkey-kit\s*\[(?P<extras>[^\]]*)\]\s*(?P<spec>[^;]*)", re.IGNORECASE
+    r"^\s*donkey-kit(?![\w.-])\s*(?:\[(?P<extras>[^\]]*)\])?\s*(?P<spec>[^;]*)", re.IGNORECASE
+)
+#: The official MCP SDK, the one dependency of a ``donkey new mcp`` server (ADR 0042).
+_MCP_DEPENDENCY = re.compile(
+    r"^\s*mcp(?![\w.-])\s*(?:\[[^\]]*\])?\s*(?P<spec>[^;]*)", re.IGNORECASE
 )
 _FLOOR = re.compile(r">=\s*(?P<version>\d+(?:\.\d+)*)")
 #: ``.gitignore`` lines that keep the local overlay (it holds credentials) out of git.
@@ -605,21 +612,54 @@ _OVERLAY_IGNORES = frozenset(
 
 @dataclass(frozen=True)
 class _Project:
-    """A directory that depends on ``donkey-kit[<framework>]``: the distribution
-    name, the framework extra and the declared floor (``None`` if it has none)."""
+    """A generated project: the distribution name, its kind (the framework extra
+    of a ``donkey new agent`` project, ``mcp`` for a ``donkey new mcp`` server),
+    the ``donkey-kit`` floor and, for an MCP server, the ``mcp`` floor (``None``
+    when it declares none)."""
 
     name: str
-    framework: str
+    kind: str
     floor: str | None
+    mcp_floor: str | None = None
+
+
+@dataclass(frozen=True)
+class _Dependency:
+    """One scanned requirement: its framework extras (``donkey-kit`` only) and floor."""
+
+    frameworks: tuple[str, ...]
+    floor: str | None
+
+
+def _scan_dependencies(requirements: object) -> tuple[_Dependency | None, _Dependency | None]:
+    """The ``donkey-kit`` and ``mcp`` requirements among ``requirements``, each
+    ``None`` when absent."""
+    known = {spec.extra for spec in ADAPTERS.values() if spec.conformance_tested}
+    kit: _Dependency | None = None
+    mcp: _Dependency | None = None
+    for requirement in requirements if isinstance(requirements, list) else ():
+        if not isinstance(requirement, str):
+            continue
+        if (match := _DEPENDENCY.match(requirement)) is not None:
+            extras = {e.strip().lower() for e in (match["extras"] or "").split(",")}
+            at_least = _FLOOR.search(match["spec"])
+            kit = _Dependency(
+                tuple(sorted(extras & known)), at_least["version"] if at_least else None
+            )
+        elif (match := _MCP_DEPENDENCY.match(requirement)) is not None:
+            at_least = _FLOOR.search(match["spec"])
+            mcp = _Dependency((), at_least["version"] if at_least else None)
+    return kit, mcp
 
 
 def _read_project(directory: Path) -> _Project | None:
     """The project in ``directory``, or ``None`` when it is not one.
 
-    A project is a ``pyproject.toml`` with a ``donkey-kit[...]`` dependency that
-    names a conformance-tested framework extra, beside a ``.donkey-kit.toml``.
-    Anything unreadable is not a project: doctor never fails on a file it was
-    not asked about."""
+    A project is a ``pyproject.toml`` beside a ``.donkey-kit.toml`` that depends
+    on ``donkey-kit`` and either names a conformance-tested framework extra (a
+    ``donkey new agent`` project) or also depends on ``mcp`` (a ``donkey new mcp``
+    server). Anything unreadable is not a project: doctor never fails on a file
+    it was not asked about."""
     try:
         data = tomllib.loads((directory / "pyproject.toml").read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
@@ -629,24 +669,57 @@ def _read_project(directory: Path) -> _Project | None:
     project = data.get("project")
     if not isinstance(project, dict):
         return None
-    frameworks = {spec.extra for spec in ADAPTERS.values() if spec.conformance_tested}
-    for requirement in project.get("dependencies") or ():
-        match = _DEPENDENCY.match(requirement) if isinstance(requirement, str) else None
-        if match is None:
-            continue
-        extras = {e.strip().lower() for e in match["extras"].split(",")}
-        found = sorted(extras & frameworks)
-        if found:
-            floor = _FLOOR.search(match["spec"])
-            name = str(project.get("name") or directory.name)
-            return _Project(name, found[0], floor["version"] if floor else None)
-    return None
+    kit, mcp = _scan_dependencies(project.get("dependencies") or ())
+    if kit is None or not (kit.frameworks or mcp is not None):
+        return None
+    name = str(project.get("name") or directory.name)
+    if kit.frameworks:
+        return _Project(name, kit.frameworks[0], kit.floor)
+    return _Project(name, "mcp", kit.floor, mcp.floor if mcp else None)
 
 
 def _release(version: str) -> tuple[int, ...] | None:
     """The numeric release segment of ``version`` (``0.5.1rc1`` is ``(0, 5, 1)``)."""
     match = re.match(r"\d+(?:\.\d+)*", version)
     return tuple(int(part) for part in match[0].split(".")) if match else None
+
+
+def _requirement(project: _Project) -> str:
+    """``donkey-kit`` with the project's extra, as its pyproject writes it."""
+    return "donkey-kit" if project.kind == "mcp" else f"donkey-kit[{project.kind}]"
+
+
+def _mcp_floor_check(project: _Project) -> DoctorCheck | None:
+    """The ``mcp`` SDK floor of a ``donkey new mcp`` server against the installed
+    ``mcp``; nothing for an agent project. An SDK that is not installed here is
+    information, not a failure: the server may run in another environment."""
+    if project.kind != "mcp":
+        return None
+    if project.mcp_floor is None:
+        return DoctorCheck("mcp floor", Level.INFO, "the project declares no mcp version floor")
+    try:
+        installed = metadata.version("mcp")
+    except metadata.PackageNotFoundError:
+        return DoctorCheck(
+            "mcp floor", Level.INFO, f"mcp>={project.mcp_floor}; mcp is not installed here"
+        )
+    floor, have = _release(project.mcp_floor), _release(installed)
+    if floor is None or have is None:  # pragma: no cover - the regex guarantees digits
+        return DoctorCheck(
+            "mcp floor", Level.INFO, f"mcp>={project.mcp_floor}, installed {installed}"
+        )
+    width = max(len(floor), len(have))
+    pad = (0,) * width
+    if (have + pad)[:width] < (floor + pad)[:width]:
+        return DoctorCheck(
+            "mcp floor",
+            Level.FAIL,
+            f"installed mcp {installed} is older than the project's floor {project.mcp_floor}",
+            f'upgrade it: pip install -U "mcp>={project.mcp_floor}"',
+        )
+    return DoctorCheck(
+        "mcp floor", Level.OK, f"installed mcp {installed} meets >={project.mcp_floor}"
+    )
 
 
 def _floor_check(project: _Project) -> DoctorCheck:
@@ -664,7 +737,7 @@ def _floor_check(project: _Project) -> DoctorCheck:
             "floor",
             Level.FAIL,
             f"installed donkey-kit {__version__} is older than the project's floor {project.floor}",
-            f'upgrade it: pip install -U "donkey-kit[{project.framework}]>={project.floor}"',
+            f'upgrade it: pip install -U "{_requirement(project)}>={project.floor}"',
         )
     return DoctorCheck(
         "floor", Level.OK, f"installed donkey-kit {__version__} meets >={project.floor}"
@@ -716,9 +789,12 @@ def _project_checks(directory: Path) -> list[DoctorCheck]:
     project = _read_project(directory)
     if project is None:
         return []
+    label = "MCP server" if project.kind == "mcp" else project.kind
+    mcp_floor = _mcp_floor_check(project)
     return [
-        DoctorCheck("project", Level.INFO, f"{project.name} ({project.framework}), read offline"),
+        DoctorCheck("project", Level.INFO, f"{project.name} ({label}), read offline"),
         _floor_check(project),
+        *([mcp_floor] if mcp_floor else []),
         _gitignore_check(directory),
         *_readiness_checks(directory),
     ]
