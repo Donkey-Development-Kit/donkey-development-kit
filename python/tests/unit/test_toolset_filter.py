@@ -297,7 +297,7 @@ def test_a_lookalike_of_a_glob_character_never_becomes_a_wildcard() -> None:
     assert not f.accepts(ToolDescriptor(server="ops", name="get_\u2217"))
 
 
-@pytest.mark.parametrize("char", ["\ue000", "\x85"])
+@pytest.mark.parametrize("char", ["\ue000", "\x85", "\x00", "\x08", "\x7f"])
 def test_an_unreadable_character_still_fails_closed(char: str) -> None:
     f = ToolFilter(deny=frozenset({"delete_*"}))
     assert not f.accepts(ToolDescriptor(server="ops", name=f"get{char}x"))
