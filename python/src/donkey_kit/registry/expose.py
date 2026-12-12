@@ -448,7 +448,10 @@ class _Run:
                 ),
             )
         _check(response, f"creating instance {label}", _scopes.API_WRITE, self.cfg.org_id)
-        created = _Instance(int(response.json()["id"]), response.json())
+        body = _scopes.json_body(response, f"creating instance {label}")
+        created = _Instance(
+            _int_id(_scopes.json_key(body, "id", f"creating instance {label}"), label), body
+        )
         self.add("instance", "created", f"{label} ({created.id}), upstream {self.plan.upstream}")
         return created
 
@@ -653,7 +656,16 @@ class _Run:
         _check(
             response, f"deploying {self.label} to {gateway.name}", _scopes.DEPLOY, self.cfg.org_id
         )
-        return await self.applied(proxies, str(response.json()["id"]), gateway, "created")
+        return await self.applied(
+            proxies,
+            str(
+                _scopes.json_key(
+                    _scopes.json_body(response, "the deployment"), "id", "the deployment"
+                )
+            ),
+            gateway,
+            "created",
+        )
 
     async def applied(
         self, proxies: str, deployment_id: str, gateway: _Gateway, done: StepStatus
@@ -686,10 +698,17 @@ class _Run:
     ) -> dict[str, Any]:
         response = await self.http.get(self.base + path, params=params)
         _check(response, f"the read of {what}", scope, self.cfg.org_id)
-        body = response.json()
+        body = _scopes.json_body(response, f"the read of {what}")
         if not isinstance(body, dict):
             raise RegistryError(f"Anypoint returned an unexpected body for {what}.")
         return body
+
+
+def _int_id(value: object, label: str) -> int:
+    try:
+        return int(str(value))
+    except ValueError as exc:
+        raise RegistryError(f"creating instance {label}: the id {value!r} is not a number") from exc
 
 
 def _check(response: httpx.Response, action: str, scope: str, org_id: str | None) -> None:

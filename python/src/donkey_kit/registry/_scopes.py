@@ -10,9 +10,12 @@ assets, so that one cannot be caught here.
 
 from __future__ import annotations
 
+from typing import Any
+
 import httpx
 
-from ..core.errors import AuthError
+from ..core.errors import AuthError, RegistryError
+from ..core.excerpt import excerpt
 
 #: The consumer page listing every scope.
 SCOPES_DOC = "https://docs.donkey-kit.dev/reference/scopes"
@@ -43,3 +46,25 @@ def missing_scope(
         ),
         response=response,
     )
+
+
+def json_body(response: httpx.Response, what: str) -> Any:  # noqa: ANN401 - JSON
+    """The decoded JSON of a successful ``response``.
+
+    A gateway or WAF can answer ``200`` with an HTML page; that is a
+    :class:`RegistryError` naming the status, not a ``JSONDecodeError`` that
+    aborts a multi-asset run (#2272).
+    """
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise RegistryError(
+            f"{what}: HTTP {response.status_code} was not JSON ({excerpt(response.text)})"
+        ) from exc
+
+
+def json_key(body: object, key: str, what: str) -> Any:  # noqa: ANN401 - JSON
+    """``body[key]``, or a :class:`RegistryError` when the body has no such key."""
+    if not isinstance(body, dict) or key not in body:
+        raise RegistryError(f"{what}: the response has no {key!r}")
+    return body[key]
