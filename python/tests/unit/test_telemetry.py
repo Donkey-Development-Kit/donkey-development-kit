@@ -300,6 +300,11 @@ def test_genai_span_puts_both_namespaces_on_one_span(monkeypatch: pytest.MonkeyP
     assert len(spans) == 1  # AC #5: ONE span, never two
     span = spans[0]
     assert span.name == telemetry.SPAN_LLM_CHAT
+    # A GenAI backend classifies a model call by the operation name and a CLIENT span (#2273).
+    from opentelemetry.trace import SpanKind
+
+    assert span.kind == SpanKind.CLIENT
+    assert dict(span.attributes)["gen_ai.operation.name"] == "chat"
     attrs = dict(span.attributes)
     # gen_ai.* (pinned) and donkey.* (stable) coexist on the same span.
     assert attrs["gen_ai.system"] == "openai"
@@ -405,6 +410,7 @@ def test_start_genai_span_is_detached_and_ends_only_when_told(
     (span,) = exporter.get_finished_spans()  # ends exactly once, when the caller says
     assert span.name == telemetry.SPAN_LLM_CHAT
     attrs = dict(span.attributes)
+    assert attrs["gen_ai.operation.name"] == "chat"
     assert attrs["gen_ai.request.model"] == "gpt-4o"
     assert attrs["gen_ai.usage.input_tokens"] == 11
     assert attrs["gen_ai.usage.output_tokens"] == 3
