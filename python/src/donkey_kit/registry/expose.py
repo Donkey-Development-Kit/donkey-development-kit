@@ -197,6 +197,9 @@ class _Run:
         self.steps: list[Step] = []
         self.url: str | None = None
         self.env_id = ""
+        # The Exchange version the instance is created on: the planned one, or the
+        # latest when the content matched and no new version was published (#2250).
+        self.version = plan.asset.version
         self.environment_name = ""
         self._policies: dict[tuple[str, str], str] | None = None
 
@@ -356,6 +359,17 @@ class _Run:
                 self.http, asset.group_id, asset.asset_id, base_url=self.base
             )
             if latest is not None and latest.digest == asset.digest:
+                if latest.version != asset.version and asset.version not in latest.versions:
+                    # Same content, newer planned version: publish keeps the latest
+                    # (if_changed), so the instance goes on it, not on the plan.
+                    self.version = latest.version
+                    return self.add(
+                        "registry",
+                        "present",
+                        f"{asset.asset_id} {latest.version} has this content; planned "
+                        f"{asset.version} would not be created, the instance would use "
+                        f"{latest.version}",
+                    )
                 return self.add(
                     "registry", "present", f"{asset.asset_id} {latest.version} has this content"
                 )
@@ -377,6 +391,8 @@ class _Run:
         )
         if outcome.error is not None:
             return self.add("registry", "failed", outcome.detail, outcome.error.remediation)
+        if outcome.version is not None:
+            self.version = outcome.version
         status: StepStatus = "created" if outcome.status == "published" else "present"
         return self.add("registry", status, f"{asset.asset_id}: {outcome.detail}")
 
@@ -392,7 +408,7 @@ class _Run:
             "spec": {
                 "groupId": asset.group_id,
                 "assetId": asset.asset_id,
-                "version": asset.version,
+                "version": self.version,
             },
             "endpoint": {
                 "type": self.plan.endpoint_type,
@@ -423,7 +439,7 @@ class _Run:
             # An agent published before #226 is stored with protocol a2a_v1, which
             # API Manager will not front (docs/verified-apis.md §12.5).
             raise RegistryError(
-                f"API Manager will not front {asset.asset_id} {asset.version}: Exchange has "
+                f"API Manager will not front {asset.asset_id} {self.version}: Exchange has "
                 f"it with an agent protocol API Manager does not accept "
                 f"(HTTP 400 {excerpt(response.text)})",
                 remediation=(
@@ -504,8 +520,8 @@ class _Run:
             f"{self.apim}/apis/{api.id}", f"instance {api.id}", _scopes.API_READ
         )
         notes = []
-        if row.get("assetVersion") != self.asset.version:
-            notes.append(f"asset version {row.get('assetVersion')}, not {self.asset.version}")
+        if row.get("assetVersion") != self.version:
+            notes.append(f"asset version {row.get('assetVersion')}, not {self.version}")
         uri = (api.data.get("endpoint") or {}).get("uri")
         if uri != self.plan.upstream:
             notes.append(f"upstream {uri}, not {self.plan.upstream}")

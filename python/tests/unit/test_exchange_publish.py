@@ -229,7 +229,10 @@ async def test_a_version_bump_alone_publishes_nothing_unless_always(
     always = await _publish(http, repo(version="1.0.1"), if_changed=False)
 
     assert unchanged[ASSET].status == "unchanged"
-    assert unchanged[ASSET].detail == "the latest version, 1.0.0, has this digest"
+    assert (
+        unchanged[ASSET].detail
+        == "the latest version, 1.0.0, has this digest, so 1.0.1 was not created"
+    )
     assert always[ASSET].status == "published"
     assert list(exchange.assets[(ORG, ASSET)]) == ["1.0.0", "1.0.1"]
 

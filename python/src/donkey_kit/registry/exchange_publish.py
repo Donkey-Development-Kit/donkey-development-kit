@@ -189,12 +189,16 @@ class PublishOutcome:
 
     ``detail`` says which version, or what was refused. ``error`` is the
     refusal of a ``failed`` or ``incomplete`` asset, with its ``remediation``.
+    ``version`` is the Exchange version that carries this asset's content, when
+    there is one: the planned version, or the latest one when the digest matched
+    and no new version was created (#2250).
     """
 
     asset: PlannedAsset
     status: PublishStatus
     detail: str
     error: DonkeyError | None = None
+    version: str | None = None
 
 
 async def publish_plan(
@@ -261,7 +265,10 @@ async def _publish_one(  # noqa: C901
                 return await _finish(asset, result, exchange, latest, done, source=source)
             if if_changed and version not in latest.versions:
                 published = latest.version
-                done = f"the latest version, {latest.version}, has this digest"
+                done = (
+                    f"the latest version, {latest.version}, has this digest, "
+                    f"so {version} was not created"
+                )
                 return await _finish(asset, result, exchange, latest, done, source=source)
         if latest is not None and version in latest.versions:
             raise _version_exists(asset, latest)
@@ -304,12 +311,12 @@ async def _publish_one(  # noqa: C901
         if details:
             await exchange.update_details(group, asset_id, details)
             detail += f"; updated the asset's {' and '.join(details)}"
-        return PublishOutcome(asset, "published", detail)
+        return PublishOutcome(asset, "published", detail, version=version)
     except DonkeyError as exc:
         if published is None:
             return PublishOutcome(asset, "failed", str(exc), exc)
         detail = f"{published} is published, but its publish did not finish: {exc}"
-        return PublishOutcome(asset, "incomplete", detail, exc)
+        return PublishOutcome(asset, "incomplete", detail, exc, published)
 
 
 async def _finish(
@@ -344,8 +351,9 @@ async def _finish(
         await exchange.update_details(group, asset_id, details)
         done.append(f"updated the asset's {' and '.join(details)}")
     if not done:
-        return PublishOutcome(asset, "unchanged", unchanged)
-    return PublishOutcome(asset, "published", f"finished publishing {version}: {', '.join(done)}")
+        return PublishOutcome(asset, "unchanged", unchanged, version=version)
+    detail = f"finished publishing {version}: {', '.join(done)}"
+    return PublishOutcome(asset, "published", detail, version=version)
 
 
 async def _changes(
