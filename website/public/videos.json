@@ -92,7 +92,7 @@
   },
   "ddk-publish-verify": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 56.7,
+   "dur": 54.4,
    "mb": 0.5
   },
   "ddk-quickstart": {
