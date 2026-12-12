@@ -144,6 +144,21 @@ class DonkeyError(Exception):
         self.request_id = request_id
         self.response = response
 
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Pickle and copy any subclass, whatever its constructor takes.
+
+        ``BaseException`` rebuilds an error as ``type(self)(*self.args)``, which fails
+        for a subclass with required keyword-only arguments. This rebuilds without
+        calling ``__init__`` and restores the attributes it set (#2269)."""
+        return (_rebuild_error, (type(self), self.args), self.__dict__)
+
+
+def _rebuild_error(cls: type[DonkeyError], args: tuple[Any, ...]) -> DonkeyError:
+    """An empty ``cls`` carrying ``args``; ``__reduce__`` restores its attributes."""
+    error = cls.__new__(cls)
+    error.args = args
+    return error
+
 
 class ConfigError(DonkeyError):
     """Configuration is missing or invalid, or an endpoint may not receive the
