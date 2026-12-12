@@ -564,3 +564,12 @@ def test_without_the_switch_no_provider_is_built_in_a_fresh_process() -> None:
         OTEL_EXPORTER_OTLP_LOGS_ENDPOINT="http://127.0.0.1:9/v1/logs",
     )
     assert "INERT True" in out
+
+
+def test_a_later_logs_off_client_keeps_an_earlier_clients_export_on() -> None:
+    """The switch is process-wide, so building a logs-off client afterwards must not
+    silence the records a logs-on client asked for (#2256)."""
+    logship.configure_log_export(DonkeyConfig(telemetry_logs=True))
+    assert logship.active() is True
+    logship.configure_log_export(DonkeyConfig())
+    assert logship.active() is True
