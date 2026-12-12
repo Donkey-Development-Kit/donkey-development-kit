@@ -6315,7 +6315,10 @@ classify.register(
 
 A registered type is a `PolicyViolation` subclass with its own `remediation`.
 The default inherited from `PolicyViolation` does not count: the remediation is
-what your caller reads, so each type states its own.
+what your caller reads, so each type states its own. Subclass `PolicyViolation`
+itself: a subclass of any other SDK refusal (`PIIDetected`,
+`GatewayApprovalDenied`, `ToolNotInProfile`, and so on) is rejected, because an
+`except` on the built-in type would otherwise catch your unrelated policy.
 
 ```python
 from donkey_kit import PolicyViolation

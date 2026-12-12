@@ -308,8 +308,13 @@ def _registrable(raises: object) -> type[PolicyViolation]:
     if raises is PolicyViolation:
         raise TypeError("raises must be your own PolicyViolation subclass, not PolicyViolation.")
     own = raises.__mro__[: raises.__mro__.index(PolicyViolation)]
-    home = PolicyViolation.__module__
-    builtin = next((k for k in own if k.__module__ == home and issubclass(k, DonkeyError)), None)
+    # Built in is any SDK class below PolicyViolation, wherever it is defined:
+    # GatewayApprovalDenied (core.step_up) and ToolNotInProfile (core.tool_access)
+    # live outside core/errors.py and are not extensible either (#2286).
+    builtin = next(
+        (k for k in own if k.__module__.startswith("donkey_kit.") and issubclass(k, DonkeyError)),
+        None,
+    )
     if builtin is not None:
         raise TypeError(
             f"{raises.__name__} subclasses the built-in {builtin.__name__}; built-in "
