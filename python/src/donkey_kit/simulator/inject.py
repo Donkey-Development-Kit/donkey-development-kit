@@ -20,6 +20,7 @@ contract; ``donkey.py`` (the orchestrator) imports it lazily inside
 from __future__ import annotations
 
 import contextlib
+import weakref
 from collections.abc import Iterator, Sequence
 from typing import Any, cast
 
@@ -94,9 +95,6 @@ class _Countdown:
         return False
 
 
-_SERVED = "donkey_simulate_served"
-
-
 class _FixtureTransport(httpx.AsyncBaseTransport, httpx.BaseTransport):
     """Fronts a wrapped transport, returning the fixture for the first ``times``
     *logical* calls, then delegating so call N+1 proceeds normally.
@@ -106,7 +104,7 @@ class _FixtureTransport(httpx.AsyncBaseTransport, httpx.BaseTransport):
 
     ``times`` counts logical calls, not wire sends: the SDK's own retry loop
     re-sends the *same* ``httpx.Request`` object, and a retryable injected shape
-    (503) would otherwise burn one count per retry. Marking the served
+    (503) would otherwise burn one count per retry. Remembering the served
     request means the whole retry sequence of one logical call
     consumes exactly one count.
     """
@@ -115,16 +113,17 @@ class _FixtureTransport(httpx.AsyncBaseTransport, httpx.BaseTransport):
         self._inner = inner
         self._fixture = fixture
         self._countdown = countdown
-        # Stamped on each request we serve, so its retries stay served without
-        # decrementing the shared countdown again. A mark on the request, not its
-        # ``id()``: an address is reused once the request is collected (#2267).
-        self._mark = object()
+        # The requests we served, so their retries stay served without decrementing the
+        # shared countdown again. Held weakly, by the object: an ``id()`` is reused once
+        # the request is collected (#2267), and a mark in ``request.extensions`` would be
+        # copied onto a rewritten request a refusal handler sends as a new call.
+        self._served: weakref.WeakSet[httpx.Request] = weakref.WeakSet()
 
     def _should_serve(self, request: httpx.Request) -> bool:
-        if request.extensions.get(_SERVED) is self._mark:
+        if request in self._served:
             return True  # a retry of an already-counted logical call
         if self._countdown.take():
-            request.extensions[_SERVED] = self._mark
+            self._served.add(request)
             return True
         return False
 

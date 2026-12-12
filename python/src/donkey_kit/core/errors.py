@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from . import _wire
+from ._errorpickle import ReduceByState
 from ._refusal_body import (
     MODEL_MISSING_REMEDIATION,
     MODEL_NOT_ROUTABLE_RE,
@@ -81,7 +82,7 @@ __all__ = [
 ]
 
 
-class DonkeyError(Exception):
+class DonkeyError(ReduceByState, Exception):
     """Base for all SDK errors. Carries correlation/call/request IDs and the raw
     response so callers can inspect what actually happened.
 
@@ -143,21 +144,6 @@ class DonkeyError(Exception):
         self.call_id = call_id
         self.request_id = request_id
         self.response = response
-
-    def __reduce__(self) -> tuple[Any, ...]:
-        """Pickle and copy any subclass, whatever its constructor takes.
-
-        ``BaseException`` rebuilds an error as ``type(self)(*self.args)``, which fails
-        for a subclass with required keyword-only arguments. This rebuilds without
-        calling ``__init__`` and restores the attributes it set (#2269)."""
-        return (_rebuild_error, (type(self), self.args), self.__dict__)
-
-
-def _rebuild_error(cls: type[DonkeyError], args: tuple[Any, ...]) -> DonkeyError:
-    """An empty ``cls`` carrying ``args``; ``__reduce__`` restores its attributes."""
-    error = cls.__new__(cls)
-    error.args = args
-    return error
 
 
 class ConfigError(DonkeyError):
