@@ -140,9 +140,22 @@ class Approvals:
 
         Raises:
             ApprovalNotFound: No approval with this id is pending on this client.
+            ApprovalTimedOut: The approval expired before it was read; it is
+                dropped and recorded as a ``donkey.approval.timed_out`` event, as
+                :meth:`resolve` and :meth:`pending` do (#2287).
         """
         with self._lock:
-            return self._find(approval_id).approval
+            pending = self._find(approval_id)
+            expired = pending.approval.expired
+            if expired:
+                del self._pending[approval_id]
+        if expired:
+            _expire(pending.approval)
+            raise ApprovalTimedOut(
+                f"approval {approval_id} for tool {pending.approval.tool!r} timed out",
+                approval=pending.approval,
+            )
+        return pending.approval
 
     def resolve(self, approval_id: str, *, approved_by: str) -> Any:  # noqa: ANN401
         """Approve the call, record ``approved_by``, and run the tool.

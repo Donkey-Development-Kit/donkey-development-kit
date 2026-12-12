@@ -104,3 +104,20 @@ def test_mock_invalid_scenario_exits_2(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert result.exit_code == 2
     assert "Invalid --scenario" in _combined(result)
+
+
+def test_mock_warns_when_it_binds_a_non_loopback_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("donkey_kit.simulator.server.serve", lambda **kw: None)
+    result = runner.invoke(app, ["mock", "--host", "0.0.0.0"])
+
+    assert result.exit_code == 0
+    assert "binding 0.0.0.0, which other machines can reach" in _combined(result)
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "::1"])
+def test_mock_is_silent_on_a_loopback_host(monkeypatch: pytest.MonkeyPatch, host: str) -> None:
+    monkeypatch.setattr("donkey_kit.simulator.server.serve", lambda **kw: None)
+    result = runner.invoke(app, ["mock", "--host", host])
+
+    assert result.exit_code == 0
+    assert "other machines can reach" not in _combined(result)
