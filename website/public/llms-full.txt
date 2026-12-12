@@ -10875,6 +10875,7 @@ Global options go before the command (`donkey --json init`):
 |---|---|---|
 | `path` | `.` | The repository (or one .py file) to verify. |
 | `--json` | off | Emit the plan with each asset's outcome as JSON. |
+| `--allow-empty` | off | Exit 0 even when no asset could be verified. |
 
 ### Where each command is documented
 
