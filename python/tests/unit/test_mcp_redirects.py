@@ -444,3 +444,39 @@ async def test_the_binding_hands_its_framework_the_guarded_client(
 ) -> None:
     made.clear()
     await _assert_guarded(await bind(monkeypatch, transports))
+
+
+async def test_the_default_session_client_has_the_binding_timeouts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``mcp`` uses the client it is given as-is, so ``open_session``'s own default
+    must carry the 30 s connect and 300 s read (#2261)."""
+    seen: list[Any] = []
+
+    @asynccontextmanager
+    async def fake_client(url: str, *, http_client: Any) -> AsyncIterator[tuple[Any, Any]]:
+        seen.append(http_client)
+        yield (None, None)
+
+    class _Session:
+        def __init__(self, *_streams: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> _Session:
+            return self
+
+        async def __aexit__(self, *_exc: object) -> None:
+            return None
+
+        async def initialize(self) -> None:
+            return None
+
+    monkeypatch.setattr(
+        mcp_module,
+        "_streamable",
+        lambda: types.SimpleNamespace(httpx=httpx, streamable_http_client=fake_client),
+    )
+    monkeypatch.setitem(sys.modules, "mcp", types.SimpleNamespace(ClientSession=_Session))
+    async with mcp_module.open_session(_URL, _HEADERS):
+        pass
+    assert seen[0].timeout == httpx.Timeout(30.0, read=300.0)
