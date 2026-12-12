@@ -110,7 +110,9 @@ class Classifier:
                 re.Pattern}``). Optional ``jsonrpc_code`` is an exact integer
                 (not bool/string), allows status 200, and requires a policy-identifying
                 body or header condition. Body paths start at the envelope (error.data.*).
-                Every condition must hold. Without jsonrpc_code the match is HTTP-only.
+                Every condition must hold. Without jsonrpc_code the match is HTTP-only:
+                it applies to model calls and :func:`classify`, not to a plain-HTTP
+                error body returned to a per-tool MCP binding.
             raises: A :class:`PolicyViolation` subclass that defines its own
                 ``remediation``. Its ``policy`` is the slug; when it sets none,
                 the ``error_type`` or ``error_code`` value is. JSON-RPC requires
