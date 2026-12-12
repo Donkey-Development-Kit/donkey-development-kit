@@ -559,6 +559,22 @@ def test_unparseable_files_are_issues_not_crashes(tmp_path: Path) -> None:
     ]
 
 
+def test_a_deeply_nested_file_is_an_issue_and_the_rest_is_still_scanned(tmp_path: Path) -> None:
+    """A generated file past the parser's or the walker's stack depth must not crash
+    the scan (#2251): RecursionError / MemoryError become one file's issue."""
+    tool = 'from donkey_kit import Donkey\n\n@Donkey.tool(server="a")\ndef t():\n    """Tool."""\n'
+    root = _write(tmp_path, {"ok.py": tool})
+    (root / "chain.py").write_text("x = " + "+".join(["1"] * 200_000) + "\n", encoding="utf-8")
+    (root / "unary.py").write_text("x = " + "-" * 100_000 + "1\n", encoding="utf-8")
+    (root / "nested.py").write_text("x = " + "(" * 150 + "1" + ")" * 150 + "\n", encoding="utf-8")
+
+    result = scan(root)
+
+    flagged = {i.path for i in result.issues if i.kind == "syntax-error"}
+    assert {"chain.py", "unary.py"} <= flagged
+    assert [t.name for t in result.tools] == ["t"]
+
+
 def test_tool_caches_and_virtualenvs_are_not_walked(tmp_path: Path) -> None:
     tool = 'from donkey_kit import Donkey\n\n@Donkey.tool(server="a")\ndef t():\n    """Tool."""\n'
     root = _write(

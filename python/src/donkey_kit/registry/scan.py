@@ -167,8 +167,9 @@ class ScanIssue:
     would raise on), ``non-literal-argument`` (including ``**kwargs``),
     ``ambiguous-receiver`` (a ``@x.tool`` whose ``x`` is bound both to a
     ``Donkey`` and to something else, or hides an outer one),
-    ``duplicate-service-id``, ``duplicate-tool``, ``syntax-error`` or
-    ``unreadable``. A marker with an argument issue is not recorded: the
+    ``duplicate-service-id``, ``duplicate-tool``, ``syntax-error`` (a file
+    Python cannot parse, or one nested too deeply to walk) or ``unreadable``.
+    A marker with an argument issue is not recorded: the
     decorator would raise when its module is imported. A ``[donkey.mcp_servers]`` declaration
     adds ``invalid-mcp-server`` (a malformed entry or an unknown key),
     ``invalid-transport``, ``invalid-endpoint`` and ``unknown-server`` (an ID no
@@ -315,41 +316,14 @@ def scan(root: str | Path, *, local_overlay: bool = True) -> ScanResult:
     modules: dict[str, _Module] = {}
     for path in files:
         rel = path.relative_to(origin).as_posix()
-        try:
-            source = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
-            issues.append(ScanIssue("unreadable", rel, rel, 0, str(exc)))
-            continue
-        try:
-            tree = ast.parse(source, filename=rel)
-        except SyntaxError as exc:
-            issues.append(ScanIssue("syntax-error", rel, rel, exc.lineno or 0, exc.msg))
-            continue
-        modules[_module_name(rel)] = _Module(rel, tree)
+        module, issue = _load(path, rel)
+        if issue is not None:
+            issues.append(issue)
+        if module is not None:
+            modules[_module_name(rel)] = module
 
-    # A Donkey instance can be re-exported through several modules
-    # (app/gov.py -> app/__init__.py -> tools.py), so resolve to a fixpoint.
-    # Each pass only adds names or turns one ambiguous, so it ends; the bound
-    # is a guard, not a limit any repository reaches.
-    exported: dict[str, dict[str, str]] = {name: {} for name in modules}
-    for _ in range(2 * len(modules) + 2):
-        changed = False
-        for name, mod in modules.items():
-            found = mod.exports(name, exported)
-            if found != exported[name]:
-                exported[name] = found
-                changed = True
-        if not changed:
-            break
-
-    agents: list[ScannedAgent] = []
-    tools: list[ScannedTool] = []
-    for name, mod in modules.items():
-        collector = _Collector(mod, _Resolver(mod.package(name), exported))
-        collector.visit(mod.tree)
-        agents.extend(collector.agents)
-        tools.extend(collector.tools)
-        issues.extend(collector.issues)
+    exported = _resolve_exports(modules, issues)
+    agents, tools = _collect(modules, exported, issues)
 
     agents.sort(key=lambda a: (a.path, a.line))
     tools.sort(key=lambda t: (t.path, t.line))
@@ -361,6 +335,72 @@ def scan(root: str | Path, *, local_overlay: bool = True) -> ScanResult:
     issues.extend(_duplicate_issues(agents, tools, servers))
     issues.sort(key=lambda i: (i.path, i.line, i.kind, i.subject))
     return ScanResult(tuple(agents), tuple(tools), servers, tuple(issues))
+
+
+def _resolve_exports(
+    modules: dict[str, _Module], issues: list[ScanIssue]
+) -> dict[str, dict[str, str]]:
+    # A Donkey instance can be re-exported through several modules
+    # (app/gov.py -> app/__init__.py -> tools.py), so resolve to a fixpoint.
+    # Each pass only adds names or turns one ambiguous, so it ends; the bound
+    # is a guard, not a limit any repository reaches.
+    exported: dict[str, dict[str, str]] = {name: {} for name in modules}
+    for _ in range(2 * len(modules) + 2):
+        changed = False
+        for name, mod in list(modules.items()):
+            try:
+                found = mod.exports(name, exported)
+            except RecursionError as exc:
+                del modules[name]
+                issues.append(ScanIssue("syntax-error", mod.path, mod.path, 0, _too_deep(exc)))
+                continue
+            if found != exported[name]:
+                exported[name] = found
+                changed = True
+        if not changed:
+            break
+    return exported
+
+
+def _collect(
+    modules: dict[str, _Module], exported: dict[str, dict[str, str]], issues: list[ScanIssue]
+) -> tuple[list[ScannedAgent], list[ScannedTool]]:
+    agents: list[ScannedAgent] = []
+    tools: list[ScannedTool] = []
+    for name, mod in modules.items():
+        collector = _Collector(mod, _Resolver(mod.package(name), exported))
+        try:
+            collector.visit(mod.tree)
+        except RecursionError as exc:
+            issues.append(ScanIssue("syntax-error", mod.path, mod.path, 0, _too_deep(exc)))
+            continue
+        agents.extend(collector.agents)
+        tools.extend(collector.tools)
+        issues.extend(collector.issues)
+    return agents, tools
+
+
+def _load(path: Path, rel: str) -> tuple[_Module | None, ScanIssue | None]:
+    """Read and parse one file: its module, or the issue that says why it has none."""
+    try:
+        source = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return None, ScanIssue("unreadable", rel, rel, 0, str(exc))
+    try:
+        return _Module(rel, ast.parse(source, filename=rel)), None
+    except SyntaxError as exc:
+        return None, ScanIssue("syntax-error", rel, rel, exc.lineno or 0, exc.msg)
+    except (RecursionError, MemoryError, ValueError) as exc:
+        # A generated file nested past the parser's or the walker's stack, or
+        # (older Pythons) one with a null byte: one file's issue, not the scan's (#2251).
+        return None, ScanIssue("syntax-error", rel, rel, 0, _too_deep(exc))
+
+
+def _too_deep(exc: BaseException) -> str:
+    """The issue detail for a file the scan cannot walk (#2251)."""
+    if isinstance(exc, ValueError):
+        return str(exc)
+    return "too deeply nested to scan"
 
 
 def _python_files(root: Path) -> Iterator[Path]:
