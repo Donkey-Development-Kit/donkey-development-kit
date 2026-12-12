@@ -17,6 +17,7 @@ from ..budget import Budget
 from ..config import DonkeyConfig
 from ..errors import PolicyViolation
 from ..identity import current_user
+from ..lastcall import current_last_call
 from ..reactions import Invoke, ReactionRun, RefusalHandlers
 from ..telemetry import GenAiSpan, genai_span, start_genai_span
 from .failures import _no_attempts
@@ -440,7 +441,7 @@ class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
                 and _is_streaming_success(response)
                 and isinstance(body, httpx.AsyncByteStream)
             ):
-                response.stream = _SpanClosingAsyncStream(body, gspan)
+                response.stream = _SpanClosingAsyncStream(body, gspan, current_last_call())
             else:
                 gspan.end()
         return response, violation

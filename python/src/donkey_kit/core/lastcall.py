@@ -792,7 +792,9 @@ def observe_last_call(
     return record
 
 
-def observe_usage(counts: dict[str, int | None]) -> LastCall | None:
+def observe_usage(
+    counts: dict[str, int | None], *, call: LastCall | None = None
+) -> LastCall | None:
     """Merge streamed usage token counts into this context's record once the
     terminal SSE event has been scanned (#307).
 
@@ -802,8 +804,14 @@ def observe_usage(counts: dict[str, int | None]) -> LastCall | None:
     ``OBSERVED`` record already set in this context) and only for a value actually
     seen, so a partial terminal event never overwrites a known count with ``None``.
     A no-op — returning ``None`` — when there is no ``OBSERVED`` record to merge
-    into (the transport always sets one before the stream is consumed)."""
-    current = current_last_call()
+    into (the transport always sets one before the stream is consumed).
+
+    ``call`` is the record the stream's own response produced. With two streams open
+    in one context the context holds whichever was observed last, so the wrapper
+    passes its own: the counts are merged into it, and the context is only moved
+    to the merged record while it still holds ``call`` (#2254)."""
+    held = current_last_call()
+    current = call if call is not None else held
     if current is None or current.status is not LastCallStatus.OBSERVED:
         return None
 
@@ -824,5 +832,6 @@ def observe_usage(counts: dict[str, int | None]) -> LastCall | None:
         cache_write_tokens=_pick("cache_write_tokens", current.cache_write_tokens),
         reasoning_tokens=_pick("reasoning_tokens", current.reasoning_tokens),
     )
-    _record(merged)
+    if call is None or held is call:
+        _record(merged)
     return merged
