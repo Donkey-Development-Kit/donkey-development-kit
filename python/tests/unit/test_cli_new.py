@@ -53,7 +53,7 @@ FILES = {
     "agent.py": AGENT_PY,
     "pyproject.toml": (
         '[project]\nname = "$project_name"\nversion = "0.1.0"\n'
-        'dependencies = ["donkey-kit[$framework,a2a,local]>=$donkey_kit_version"]\n'
+        'dependencies = ["donkey-kit[$framework,a2a,local,cli]>=$donkey_kit_version"]\n'
     ),
     "README.md": "# $project_name\n\nCosts $$5.\n",
     ".gitignore": "/.donkey-kit.local.toml\n",
@@ -94,10 +94,11 @@ def test_writes_a_rendered_starter(templates: Path, tmp_path: Path) -> None:
     tree = _tree(tmp_path / "out" / "my-agent")
     assert set(tree) == set(FILES)
     assert 'name = "my-agent"' in tree["pyproject.toml"]
-    assert f"donkey-kit[langgraph,a2a,local]>={__version__}" in tree["pyproject.toml"]
+    assert f"donkey-kit[langgraph,a2a,local,cli]>={__version__}" in tree["pyproject.toml"]
     assert "Costs $5." in tree["README.md"]
     assert "next: cd " in result.output
-    assert "donkey test --agent agent:build" in result.output
+    # pytest lives in the dev group and `donkey` in the cli extra: both must be installed (#2263).
+    assert "pip install -e . --group dev && donkey test --agent agent:build" in result.output
 
 
 def test_declaration_tables_come_from_scaffold(templates: Path, tmp_path: Path) -> None:

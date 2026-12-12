@@ -107,7 +107,7 @@ def agent(
         as_json=as_json,
         label=framework,
         extra={"framework": framework},
-        next_step="pip install -e . && donkey test --agent agent:build",
+        next_step="pip install -e . --group dev && donkey test --agent agent:build",
     )
 
 
