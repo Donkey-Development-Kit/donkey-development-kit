@@ -72,6 +72,8 @@ the placeholders: see [Ship](https://docs.donkey-kit.dev/cli/ship.md).
 
 ## Start an MCP server
 
+Video: [Start an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-mcp.mp4) (2:30)
+
 `donkey new mcp` writes a starter MCP server instead of an agent: one tool,
 served by the official [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)'s
 own `MCPServer`. The SDK has no MCP server API of its own. The server is plain
