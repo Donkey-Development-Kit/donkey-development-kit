@@ -98,8 +98,12 @@ def test_no_run_body_interpolates_event_data() -> None:
 
 def test_the_classifier_is_run_from_the_base_checkout() -> None:
     runs = [s["run"] for s in _steps(_load()) if "run" in s]
-    assert any("python3 scripts/classify_dependabot_pr.py" in r for r in runs)
-    assert (_ROOT / "python" / "scripts" / "classify_dependabot_pr.py").is_file()
+    # No step sets a working directory, so the script path resolves from the repo root (#2257).
+    assert "working-directory" not in _WORKFLOW.read_text()
+    found = [m for r in runs for m in re.findall(r"python3 (\S*classify_dependabot_pr\.py)", r)]
+    assert found
+    for script in found:
+        assert (_ROOT / script).is_file(), script
 
 
 def test_auto_merge_is_armed_pinned_to_the_head_and_never_merged_directly() -> None:

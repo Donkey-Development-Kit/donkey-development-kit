@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from . import _wire
+from ._errorpickle import reduce_by_state
 from ._refusal_body import (
     MODEL_MISSING_REMEDIATION,
     MODEL_NOT_ROUTABLE_RE,
@@ -143,6 +144,8 @@ class DonkeyError(Exception):
         self.call_id = call_id
         self.request_id = request_id
         self.response = response
+
+    __reduce__ = reduce_by_state  # constructors with required kwargs (#2269)
 
 
 class ConfigError(DonkeyError):

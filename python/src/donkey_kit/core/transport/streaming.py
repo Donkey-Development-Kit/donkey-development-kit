@@ -13,7 +13,7 @@ from collections.abc import AsyncIterator, Iterator
 
 import httpx
 
-from ..lastcall import current_last_call, observe_usage, parse_usage, usage_mapping
+from ..lastcall import LastCall, current_last_call, observe_usage, parse_usage, usage_mapping
 from ..runledger import record_usage
 from ..telemetry import GenAiSpan
 
@@ -238,8 +238,11 @@ class _SpanClosingStream:
     exactly once. The span recording is best-effort — telemetry must never break
     stream teardown, nor drop the usage ``last_call`` reports (#817)."""
 
-    def __init__(self, gspan: GenAiSpan) -> None:
+    def __init__(self, gspan: GenAiSpan, call: LastCall | None = None) -> None:
         self._gspan = gspan
+        # The record this stream's own response produced: with two streams open the
+        # context holds the later one, and usage must land on its own call (#2254).
+        self._call = call
         self._scanner = _SseUsageScanner()
         self._finalized = False
 
@@ -264,8 +267,8 @@ class _SpanClosingStream:
         # is consumed in the same context that set the record, so this updates the
         # caller's own donkey.last_call. Outside the telemetry guard: a failing
         # span recorder must not drop the usage (#817).
-        before = current_last_call()
-        record_usage(before, observe_usage(counts))
+        before = self._call if self._call is not None else current_last_call()
+        record_usage(before, observe_usage(counts, call=self._call))
         self._gspan.end()
 
 
@@ -274,8 +277,10 @@ class _SpanClosingAsyncStream(_SpanClosingStream, httpx.AsyncByteStream):
     stream does — on full drain, mid-iteration abandonment, or exception — with
     ``gen_ai.usage.*`` filled from the terminal SSE event (#193)."""
 
-    def __init__(self, inner: httpx.AsyncByteStream, gspan: GenAiSpan) -> None:
-        super().__init__(gspan)
+    def __init__(
+        self, inner: httpx.AsyncByteStream, gspan: GenAiSpan, call: LastCall | None = None
+    ) -> None:
+        super().__init__(gspan, call)
         self._inner = inner
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
@@ -293,8 +298,10 @@ class _SpanClosingAsyncStream(_SpanClosingStream, httpx.AsyncByteStream):
 class _SpanClosingSyncStream(_SpanClosingStream, httpx.SyncByteStream):
     """Blocking twin of :class:`_SpanClosingAsyncStream`."""
 
-    def __init__(self, inner: httpx.SyncByteStream, gspan: GenAiSpan) -> None:
-        super().__init__(gspan)
+    def __init__(
+        self, inner: httpx.SyncByteStream, gspan: GenAiSpan, call: LastCall | None = None
+    ) -> None:
+        super().__init__(gspan, call)
         self._inner = inner
 
     def __iter__(self) -> Iterator[bytes]:

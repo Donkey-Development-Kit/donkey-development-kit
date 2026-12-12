@@ -332,3 +332,31 @@ def test_documentation_absolute_path_is_not_a_relative_source(tmp_path: Path) ->
     )
     path.write_text("Public documentation.", encoding="utf-8")
     assert any(i.kind == "invalid-publication" for i in _plan(root).issues)
+
+
+@pytest.mark.parametrize("group", ["a/b", "g?x", "g#x", "..", "a..b", "has space", "-lead"])
+def test_a_group_id_that_is_not_a_path_segment_is_an_issue(tmp_path: Path, group: str) -> None:
+    """A group id is put in an Exchange URL path, so ``?``/``#``/``..`` must not pass (#2252)."""
+    root = _repo(tmp_path, f'[donkey.publication]\ngroup_id = "{group}"\nversion = "1.3.0"\n')
+
+    plan = _plan(root)
+
+    assert [i.kind for i in plan.issues] == ["invalid-publication"]
+    assert "group_id" in plan.issues[0].detail
+
+
+@pytest.mark.parametrize("asset_id", ["my-agent?x", "..", "a/b"])
+def test_an_asset_id_that_is_not_a_path_segment_is_an_issue(tmp_path: Path, asset_id: str) -> None:
+    toml = TABLE + f'\n[donkey.publication.assets.sku-manager]\nasset_id = "{asset_id}"\n'
+
+    plan = _plan(_repo(tmp_path, toml))
+
+    assert [(i.kind, i.subject) for i in plan.issues] == [
+        ("invalid-publication", "publication asset sku-manager")
+    ]
+
+
+def test_the_org_id_default_group_is_checked_too(tmp_path: Path) -> None:
+    plan = _plan(_repo(tmp_path, '[donkey.publication]\nversion = "1.3.0"\n'), "bad/org")
+
+    assert [i.kind for i in plan.issues] == ["invalid-publication"]

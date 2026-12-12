@@ -2,7 +2,7 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4) (2:39)
+Video: [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4) (2:32)
 
 `donkey new agent` writes a small agent project into a new folder, so you can go
 from nothing to a governed agent that runs, tests and serves locally. It writes
@@ -31,7 +31,7 @@ readiness, offline from the committed file (live credentials and reachability no
   publish: incomplete
       missing  [donkey.publication] version: a semantic version, such as 1.0.0
   ...
-next: cd my-agent && pip install -e . && donkey test --agent agent:build
+next: cd my-agent && pip install -e . --group dev && donkey test --agent agent:build
 ```
 
 The summary and the next step go to stderr, so `--json` leaves stdout as one
@@ -47,7 +47,7 @@ to check its `donkey-kit` floor, its `.gitignore` and what `publish` and
 |---|---|
 | `agent.py` | One `Donkey` instance, one `@donkey.tool`, one `@donkey.agent` handler and `build(donkey)`, which returns an object with an awaitable `run(text)`. The model comes from the framework's own adapter. |
 | `test_agent.py` | An offline test that runs the agent against the [local simulator](https://docs.donkey-kit.dev/simulator.md). |
-| `pyproject.toml` | Depends on `donkey-kit[<framework>,a2a,local]` at the version you generated with, and a `pytest` dev group. |
+| `pyproject.toml` | Depends on `donkey-kit[<framework>,a2a,local,cli]` at the version you generated with, and a `pytest` dev group. |
 | `.donkey-kit.toml` | The connection stub and the agent and tool declarations that [`donkey scaffold`](https://docs.donkey-kit.dev/cli.md#command-reference) already filled in. |
 | `.gitignore`, `README.md` | Keeps `.donkey-kit.local.toml` out of git, and the next steps. |
 
@@ -136,7 +136,7 @@ your Anypoint credentials and changes nothing. Without `--dry-run`,
 |---|---|
 | `NAME` | Lowercase letters, digits and single hyphens, starting with a letter. It is data, never code: it reaches only `pyproject.toml`, the README and the application name. |
 | `--dir PATH` | Write the project to `PATH/NAME` instead of `./NAME`. |
-| `--force` | Write into a `NAME` folder that already has files, replacing the files the starter provides. Without it the command refuses and writes nothing. |
+| `--force` | Write into a `NAME` folder that already has files, replacing the files the starter provides, except that your `.gitignore` keeps its rules and gains the starter's missing lines, and an authored `.donkey-kit.toml` is kept. Without it the command refuses and writes nothing. |
 | `--json` | Print one machine-readable document on stdout. |
 
 The options are the same for `donkey new agent` and `donkey new mcp`; only

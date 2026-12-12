@@ -243,3 +243,37 @@ def test_main_passes_once_the_video_is_republished(
     _git(repo, "commit", "-qam", "code and video")
     assert video.main(["--root", str(repo), "--base", "develop"]) == 0
     assert "no published video is made stale" in capsys.readouterr().out
+
+
+def test_a_pr_behind_develop_is_judged_against_the_manifest_it_branched_from(
+    repo: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """develop republished the video after the branch point. The PR still has not, so
+    it must block: its baseline is the merge base, not develop's tip (#2259)."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    _git(repo, "commit", "-qam", "code only")
+    _git(repo, "checkout", "-q", "develop")
+    new = {**_OLD, "ddk-quickstart": {"dur": 104.5, "mb": 2.1}}
+    _write(repo, "website/public/videos.json", json.dumps({"videos": new}))
+    _git(repo, "commit", "-qam", "develop republishes")
+    _git(repo, "checkout", "-q", "pr")
+    assert video.main(["--root", str(repo), "--base", "develop"]) == 1
+    assert "video-sync: ddk-quickstart" in capsys.readouterr().err
+
+
+def test_a_video_dropped_from_develop_after_the_branch_point_still_blocks_the_pr(
+    repo: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The other direction: the video was published when the PR branched, so its code
+    change is judged against that, whatever develop's tip holds now (#2259)."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    _git(repo, "commit", "-qam", "code only")
+    _git(repo, "checkout", "-q", "develop")
+    dropped = {k: v for k, v in _OLD.items() if k != "ddk-quickstart"}
+    _write(repo, "website/public/videos.json", json.dumps({"videos": dropped}))
+    _git(repo, "commit", "-qam", "develop drops the video")
+    _git(repo, "checkout", "-q", "pr")
+    assert video.main(["--root", str(repo), "--base", "develop"]) == 1
+    assert "video-sync: ddk-quickstart" in capsys.readouterr().err

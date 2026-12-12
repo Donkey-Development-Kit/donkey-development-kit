@@ -151,6 +151,64 @@ async def test_a_streamed_call_s_usage_reaches_the_totals() -> None:
     assert ledger.calls[0].total_tokens == 7  # the entry was swapped, not appended
 
 
+async def test_two_open_streams_each_keep_their_own_usage() -> None:
+    """Usage merges into the record the stream's own response produced, not whichever
+    record the context holds when it closes (#2254)."""
+
+    def sse(prompt: int, completion: int) -> list[bytes]:
+        usage = f'"usage":{{"prompt_tokens":{prompt},"completion_tokens":{completion},'
+        return [
+            b'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n',
+            (
+                f'data: {{"choices":[{{"delta":{{}}}}],{usage}'
+                f'"total_tokens":{prompt + completion}}}}}\n\n'
+            ).encode(),
+            b"data: [DONE]\n\n",
+        ]
+
+    sizes = {"s1": (100, 10), "s2": (200, 20)}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        chunks = sse(*sizes[request.headers["x-test-rid"]])
+
+        class _SSE(httpx.AsyncByteStream):
+            async def __aiter__(self):
+                for chunk in chunks:
+                    yield chunk
+
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "text/event-stream",
+                "x-request-id": request.headers["x-test-rid"],
+            },
+            stream=_SSE(),
+        )
+
+    client = DonkeyAsyncClient(_CFG, None, transport=httpx.MockTransport(handler))
+    async with client, run_scope("run-2"):
+        responses = []
+        for rid in ("s1", "s2"):
+            req = client.build_request(
+                "POST", "https://proxy/chat", json={"model": "m"}, headers={"x-test-rid": rid}
+            )
+            responses.append(await client.send(req, stream=True))
+        for resp in responses:  # drain s1 first, then s2
+            _ = [line async for line in resp.aiter_lines()]
+            await resp.aclose()
+        ledger = current_run_ledger()
+
+    assert ledger is not None
+    assert ledger.usage.input_tokens == 300
+    assert ledger.usage.output_tokens == 30
+    assert ledger.usage.total_tokens == 330
+    assert ledger.usage.calls_with_usage == 2
+    assert [(c.request_id, c.input_tokens) for c in ledger.calls] == [
+        ("s1", 100),
+        ("s2", 200),
+    ]
+
+
 # --- refusals --------------------------------------------------------------------
 
 

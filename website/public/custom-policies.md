@@ -305,7 +305,10 @@ custom registration. Body paths start at the full envelope (`error.data.*`);
 raw error objects are normalized to that envelope. Existing body patterns,
 type-strict leaves, case-insensitive header names, specificity, ties,
 `unregister()` and `isolated_classify()` work the same way. `jsonrpc_code` counts
-as one discriminator. Registrations without it remain HTTP-only.
+as one discriminator. Registrations without it remain HTTP-only: they apply to model
+calls and to `classify()`, but not to a plain-HTTP error body returned to a per-tool MCP
+binding, where only built-in policies and JSON-RPC registrations are matched. To match an
+MCP or A2A JSON-RPC error, set `jsonrpc_code`.
 
 Policy identity requires an exact, nonempty identifier in `error.data.policy` or
 `error.data.reason`, or a nonempty custom `x-*` header condition. Other body paths

@@ -288,6 +288,39 @@ async def test_401_triggers_single_token_refresh() -> None:
     assert calls["n"] == 2  # refreshed once, retried once (BG §1.1)
 
 
+async def test_control_plane_401_resends_the_rotated_token() -> None:
+    """A control-plane 401 refresh re-sends the SAME request object, so the SDK's
+    own first-send ``Authorization`` must not win over the rotated token (#2249)."""
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["authorization"])
+        return httpx.Response(401) if len(seen) == 1 else httpx.Response(200)
+
+    cfg = DonkeyConfig(llm_proxy_url="https://x")
+    async with _client(handler, cfg, _RotatingToken()) as client:
+        resp = await client.get("https://x")
+
+    assert resp.status_code == 200
+    assert seen[0] == "Bearer jwt-1"
+    assert seen[1] != seen[0]
+
+
+async def test_control_plane_401_refresh_keeps_a_call_site_authorization() -> None:
+    """A caller's own ``Authorization`` is never replaced, on the first send or the re-send."""
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["authorization"])
+        return httpx.Response(401) if len(seen) == 1 else httpx.Response(200)
+
+    cfg = DonkeyConfig(llm_proxy_url="https://x")
+    async with _client(handler, cfg, _RotatingToken()) as client:
+        await client.get("https://x", headers={"Authorization": "Bearer preset"})
+
+    assert seen == ["Bearer preset", "Bearer preset"]
+
+
 # --- blocking twin (client(sync=True)) ------------------------------------
 # The point of DonkeyClient is that a synchronous caller is governed on exactly
 # the same terms, so these mirror the async cases above.

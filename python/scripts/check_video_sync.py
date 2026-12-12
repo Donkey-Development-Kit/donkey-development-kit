@@ -100,6 +100,14 @@ def _git_json(root: Path, ref: str, path: str) -> dict[str, dict[str, object]]:
     return json.loads(result.stdout) if result.returncode == 0 else {}
 
 
+def _merge_base(root: Path, base: str, head: str) -> str:
+    """The commit ``head`` branched from ``base`` at, or ``base`` when git finds none."""
+    result = subprocess.run(
+        ["git", "merge-base", base, head], cwd=root, capture_output=True, text=True, check=False
+    )
+    return result.stdout.strip() if result.returncode == 0 and result.stdout.strip() else base
+
+
 def _report(found: list[Stale]) -> None:
     annotate = os.environ.get("GITHUB_ACTIONS") == "true"
     for stale in found:
@@ -135,7 +143,10 @@ def main(argv: list[str] | None = None) -> int:
 
     changed = changed_files(args.root, args.base, args.head)
     video_map = _git_json(args.root, args.head, _MAP)
-    before = _git_json(args.root, args.base, _MANIFEST).get("videos", {})
+    # The baseline is the manifest where the branch left its base, the same commit
+    # ``changed_files`` diffs from, so a base that moved on does not change the verdict.
+    fork = _merge_base(args.root, args.base, args.head)
+    before = _git_json(args.root, fork, _MANIFEST).get("videos", {})
     after = _git_json(args.root, args.head, _MANIFEST).get("videos", {})
 
     found = stale_videos(changed, video_map, before, after)

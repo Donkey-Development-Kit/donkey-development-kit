@@ -13,6 +13,7 @@ from ..budget import Budget
 from ..config import TOKEN_AUTH_MODES, DonkeyConfig
 from ..errors import PolicyViolation
 from ..identity import current_user
+from ..lastcall import current_last_call
 from ..reactions import Invoke, ReactionRun, RefusalHandlers
 from ..telemetry import GenAiSpan, genai_span, start_genai_span
 from .failures import _no_attempts, sync_token_auth_error
@@ -283,7 +284,7 @@ class DonkeyClient(_GovernedPipeline, httpx.Client):
         if streaming:
             body = response.stream
             if _is_streaming_success(response) and isinstance(body, httpx.SyncByteStream):
-                response.stream = _SpanClosingSyncStream(body, gspan)
+                response.stream = _SpanClosingSyncStream(body, gspan, current_last_call())
             else:
                 gspan.end()
         return response, violation

@@ -32,7 +32,7 @@
   },
   "ddk-discovery": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 67.5,
+   "dur": 69.6,
    "mb": 0.7
   },
   "ddk-gateway-policies": {
@@ -57,7 +57,7 @@
   },
   "ddk-init-doctor": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 130.1,
+   "dur": 130.0,
    "mb": 2.2
   },
   "ddk-lockfile": {
@@ -77,8 +77,8 @@
   },
   "ddk-new-agent": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 158.6,
-   "mb": 3.0
+   "dur": 151.7,
+   "mb": 2.9
   },
   "ddk-new-mcp": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
@@ -92,7 +92,7 @@
   },
   "ddk-publish-verify": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 56.7,
+   "dur": 54.4,
    "mb": 0.5
   },
   "ddk-quickstart": {
@@ -107,12 +107,12 @@
   },
   "ddk-routing-fallback": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 158.6,
+   "dur": 158.4,
    "mb": 2.6
   },
   "ddk-scan-scaffold": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 105.5,
+   "dur": 105.8,
    "mb": 1.4
   },
   "ddk-serve-expose": {
@@ -132,7 +132,7 @@
   },
   "ddk-typed-refusals": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 227.2,
+   "dur": 228.9,
    "mb": 4.0
   },
   "ddk-version-compat": {

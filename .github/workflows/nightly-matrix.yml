@@ -496,7 +496,9 @@ jobs:
           fi
       - name: Declared floors equal the installed versions (ADR 0007 rule 1)
         if: ${{ matrix.resolution == 'floors' }}
-        run: python scripts/check_floors.py --extras "$STARTER_EXTRA" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -euo pipefail
+          python scripts/check_floors.py --extras "$STARTER_EXTRA" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Generate, check and run the starter offline
         run: python scripts/check_starter_templates.py "$STARTER_EXTRA"
 
@@ -542,7 +544,9 @@ jobs:
           fi
       - name: Declared floors equal the installed versions (ADR 0007 rule 1)
         if: ${{ matrix.resolution == 'floors' }}
-        run: python scripts/check_floors.py --extras cli | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -euo pipefail
+          python scripts/check_floors.py --extras cli | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Generate, check and run the MCP starter offline
         run: |
           set -euo pipefail

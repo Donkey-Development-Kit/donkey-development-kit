@@ -122,13 +122,18 @@ def _skeleton(text: str) -> str:
     return _fold("".join(out))
 
 
+_OPAQUE = frozenset({"Cn", "Co", "Cs"})
+
+
 def _unresolved(name: str) -> bool:
-    """Whether ``name`` keeps a non-ASCII character the skeleton cannot read: a
-    control, unassigned, private-use or surrogate code point. Nothing is known of
-    what such a character looks like, so no pattern could be trusted to catch a
-    lookalike made of it (#1985)."""
+    """Whether ``name`` keeps a character the skeleton cannot read: any control
+    character (ASCII ones too, since ``_skeleton`` keeps ASCII as written, so
+    ``get\\x00user`` would otherwise dodge ``get*user`` on a client that drops the
+    byte, #2262), or a non-ASCII unassigned, private-use or surrogate code point.
+    Nothing is known of what such a character looks like, so no pattern could be
+    trusted to catch a lookalike made of it (#1985)."""
     return any(
-        not c.isascii() and unicodedata.category(c) in {"Cc", "Cn", "Co", "Cs"}
+        unicodedata.category(c) == "Cc" or (not c.isascii() and unicodedata.category(c) in _OPAQUE)
         for c in _skeleton(name)
     )
 

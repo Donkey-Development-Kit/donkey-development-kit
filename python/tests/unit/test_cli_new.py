@@ -53,7 +53,7 @@ FILES = {
     "agent.py": AGENT_PY,
     "pyproject.toml": (
         '[project]\nname = "$project_name"\nversion = "0.1.0"\n'
-        'dependencies = ["donkey-kit[$framework,a2a,local]>=$donkey_kit_version"]\n'
+        'dependencies = ["donkey-kit[$framework,a2a,local,cli]>=$donkey_kit_version"]\n'
     ),
     "README.md": "# $project_name\n\nCosts $$5.\n",
     ".gitignore": "/.donkey-kit.local.toml\n",
@@ -94,10 +94,11 @@ def test_writes_a_rendered_starter(templates: Path, tmp_path: Path) -> None:
     tree = _tree(tmp_path / "out" / "my-agent")
     assert set(tree) == set(FILES)
     assert 'name = "my-agent"' in tree["pyproject.toml"]
-    assert f"donkey-kit[langgraph,a2a,local]>={__version__}" in tree["pyproject.toml"]
+    assert f"donkey-kit[langgraph,a2a,local,cli]>={__version__}" in tree["pyproject.toml"]
     assert "Costs $5." in tree["README.md"]
     assert "next: cd " in result.output
-    assert "donkey test --agent agent:build" in result.output
+    # pytest lives in the dev group and `donkey` in the cli extra: both must be installed (#2263).
+    assert "pip install -e . --group dev && donkey test --agent agent:build" in result.output
 
 
 def test_declaration_tables_come_from_scaffold(templates: Path, tmp_path: Path) -> None:
@@ -221,6 +222,31 @@ def test_force_replaces_provided_files_and_keeps_the_rest(templates: Path, tmp_p
     tree = _tree(target)
     assert tree["keep.txt"] == "mine"
     assert tree["README.md"].startswith("# my-agent")
+
+
+def test_force_keeps_the_users_gitignore_rules_and_adds_the_starters(
+    templates: Path, tmp_path: Path
+) -> None:
+    target = tmp_path / "out" / "my-agent"
+    target.mkdir(parents=True)
+    (target / ".gitignore").write_text(".env\nsecrets/\n*.pem")
+
+    assert _new(tmp_path, "--force").exit_code == 0
+
+    lines = _tree(target)[".gitignore"].splitlines()
+    assert lines[:3] == [".env", "secrets/", "*.pem"]
+    assert "/.donkey-kit.local.toml" in lines
+    assert lines.count(".env") == 1
+
+
+def test_force_keeps_an_authored_project_file(templates: Path, tmp_path: Path) -> None:
+    target = tmp_path / "out" / "my-agent"
+    target.mkdir(parents=True)
+    (target / ".donkey-kit.toml").write_text('[connection]\nbase_url = "https://mine.example"\n')
+
+    assert _new(tmp_path, "--force").exit_code == 0
+
+    assert 'base_url = "https://mine.example"' in _tree(target)[".donkey-kit.toml"]
 
 
 def test_second_run_is_refused(templates: Path, tmp_path: Path) -> None:

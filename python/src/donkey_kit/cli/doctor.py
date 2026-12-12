@@ -97,6 +97,7 @@ from ..core.errors import (
 )
 from ..integrations import ADAPTERS
 from ._app import app
+from ._files import overlay_ignored
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -745,11 +746,14 @@ def _floor_check(project: _Project) -> DoctorCheck:
 
 
 def _gitignore_check(directory: Path) -> DoctorCheck:
-    try:
-        lines = (directory / ".gitignore").read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeDecodeError):
-        lines = []
-    if _OVERLAY_IGNORES & {line.strip() for line in lines}:
+    ignored = overlay_ignored(directory)
+    if ignored is None:  # not in a git work tree: read the project's own .gitignore
+        try:
+            lines = (directory / ".gitignore").read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            lines = []
+        ignored = bool(_OVERLAY_IGNORES & {line.strip() for line in lines})
+    if ignored:
         return DoctorCheck("gitignore", Level.OK, ".donkey-kit.local.toml is ignored by git")
     return DoctorCheck(
         "gitignore",

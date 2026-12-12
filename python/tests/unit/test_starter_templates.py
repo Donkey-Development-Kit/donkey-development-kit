@@ -102,7 +102,7 @@ def test_the_project_file_pins_the_extras_and_the_installed_floor(
     metadata = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
     assert metadata["project"]["name"] == "my-agent"
     assert metadata["project"]["dependencies"] == [
-        f"donkey-kit[{framework},a2a,local]>={__version__}"
+        f"donkey-kit[{framework},a2a,local,cli]>={__version__}"
     ]
     assert any(d.startswith("pytest") for d in metadata["dependency-groups"]["dev"])
 

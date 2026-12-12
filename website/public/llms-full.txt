@@ -1445,7 +1445,7 @@ instance served it), and the token counts including cached and reasoning
 tokens. The [gateway identity example](https://docs.donkey-kit.dev/examples/general/gateway-identity.md) walks
 through every field.
 
-Video: [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4) (2:39)
+Video: [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4) (2:38)
 
 ## When `last_call` is unavailable
 
@@ -2788,7 +2788,7 @@ binds only the tools it needs rather than the entire catalog. It returns a
 tool objects. Name search and asset type are filters on the lower-level
 [`donkey.registry.search()`](#registry-search).
 
-Video: [Discovery in Exchange](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-discovery.mp4) (1:08)
+Video: [Discovery in Exchange](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-discovery.mp4) (1:10)
 
 ## The two most common calls
 
@@ -3346,7 +3346,7 @@ Action, every merge updates it.
   today, and is planned to feed the platform's self-managed scanner too, so the
   platform stays the system of record.
 
-Video: [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4) (0:57)
+Video: [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4) (0:54)
 
 ## `donkey scan` — the model of your code Live
 
@@ -5372,7 +5372,7 @@ Source: https://docs.donkey-kit.dev/errors.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4) (3:47)
+Video: [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4) (3:49)
 
 The proxy doesn't just pass model calls through — it enforces policy. When it
 rejects a call, DDK turns the response into a **typed exception** so you
@@ -6583,7 +6583,10 @@ custom registration. Body paths start at the full envelope (`error.data.*`);
 raw error objects are normalized to that envelope. Existing body patterns,
 type-strict leaves, case-insensitive header names, specificity, ties,
 `unregister()` and `isolated_classify()` work the same way. `jsonrpc_code` counts
-as one discriminator. Registrations without it remain HTTP-only.
+as one discriminator. Registrations without it remain HTTP-only: they apply to model
+calls and to `classify()`, but not to a plain-HTTP error body returned to a per-tool MCP
+binding, where only built-in policies and JSON-RPC registrations are matched. To match an
+MCP or A2A JSON-RPC error, set `jsonrpc_code`.
 
 Policy identity requires an exact, nonempty identifier in `error.data.policy` or
 `error.data.reason`, or a nonempty custom `x-*` header condition. Other body paths
@@ -10897,7 +10900,7 @@ Source: https://docs.donkey-kit.dev/cli/new.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4) (2:39)
+Video: [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4) (2:32)
 
 `donkey new agent` writes a small agent project into a new folder, so you can go
 from nothing to a governed agent that runs, tests and serves locally. It writes
@@ -10926,7 +10929,7 @@ readiness, offline from the committed file (live credentials and reachability no
   publish: incomplete
       missing  [donkey.publication] version: a semantic version, such as 1.0.0
   ...
-next: cd my-agent && pip install -e . && donkey test --agent agent:build
+next: cd my-agent && pip install -e . --group dev && donkey test --agent agent:build
 ```
 
 The summary and the next step go to stderr, so `--json` leaves stdout as one
@@ -10942,7 +10945,7 @@ to check its `donkey-kit` floor, its `.gitignore` and what `publish` and
 |---|---|
 | `agent.py` | One `Donkey` instance, one `@donkey.tool`, one `@donkey.agent` handler and `build(donkey)`, which returns an object with an awaitable `run(text)`. The model comes from the framework's own adapter. |
 | `test_agent.py` | An offline test that runs the agent against the [local simulator](https://docs.donkey-kit.dev/simulator.md). |
-| `pyproject.toml` | Depends on `donkey-kit[<framework>,a2a,local]` at the version you generated with, and a `pytest` dev group. |
+| `pyproject.toml` | Depends on `donkey-kit[<framework>,a2a,local,cli]` at the version you generated with, and a `pytest` dev group. |
 | `.donkey-kit.toml` | The connection stub and the agent and tool declarations that [`donkey scaffold`](https://docs.donkey-kit.dev/cli.md#command-reference) already filled in. |
 | `.gitignore`, `README.md` | Keeps `.donkey-kit.local.toml` out of git, and the next steps. |
 
@@ -11031,7 +11034,7 @@ your Anypoint credentials and changes nothing. Without `--dry-run`,
 |---|---|
 | `NAME` | Lowercase letters, digits and single hyphens, starting with a letter. It is data, never code: it reaches only `pyproject.toml`, the README and the application name. |
 | `--dir PATH` | Write the project to `PATH/NAME` instead of `./NAME`. |
-| `--force` | Write into a `NAME` folder that already has files, replacing the files the starter provides. Without it the command refuses and writes nothing. |
+| `--force` | Write into a `NAME` folder that already has files, replacing the files the starter provides, except that your `.gitignore` keeps its rules and gains the starter's missing lines, and an authored `.donkey-kit.toml` is kept. Without it the command refuses and writes nothing. |
 | `--json` | Print one machine-readable document on stdout. |
 
 The options are the same for `donkey new agent` and `donkey new mcp`; only
@@ -17658,7 +17661,7 @@ sits next to the docs page it relates to.
 - [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4): Feature, 2:17. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
 - [Why gateway-aware agents?](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-why-gateway-aware.mp4): Intro, 2:00. Related docs: [/](https://docs.donkey-kit.dev/)
 - [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4): Intro, 2:21. Related docs: [/feature-overview](https://docs.donkey-kit.dev/feature-overview.md)
-- [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4): Feature, 2:39. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
+- [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4): Feature, 2:32. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
 - [Start an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-mcp.mp4): Feature, 2:30. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
 
 ## Tutorials
@@ -17668,23 +17671,23 @@ sits next to the docs page it relates to.
 ## Connect
 
 - [Native objects, never wrappers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-native-objects.mp4): Feature, 2:21. Related docs: [/frameworks/langgraph](https://docs.donkey-kit.dev/frameworks/langgraph.md)
-- [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4): Feature, 2:39. Related docs: [/frameworks/routing](https://docs.donkey-kit.dev/frameworks/routing.md)
+- [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4): Feature, 2:38. Related docs: [/frameworks/routing](https://docs.donkey-kit.dev/frameworks/routing.md)
 - [Version compatibility and the extras](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-version-compat.mp4): Feature, 1:14. Related docs: [/frameworks/compatibility](https://docs.donkey-kit.dev/frameworks/compatibility.md)
 - [Governed MCP tools](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-tools.mp4): Feature, 1:33. Related docs: [/tool-access](https://docs.donkey-kit.dev/tool-access.md)
 - [Calling other agents](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-call.mp4): Feature, 1:48. Related docs: [/a2a/call](https://docs.donkey-kit.dev/a2a/call.md)
 
 ## Registry & catalog
 
-- [Discovery in Exchange](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-discovery.mp4): Feature, 1:08. Related docs: [/registry/discovery/mcp](https://docs.donkey-kit.dev/registry/discovery/mcp.md)
+- [Discovery in Exchange](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-discovery.mp4): Feature, 1:10. Related docs: [/registry/discovery/mcp](https://docs.donkey-kit.dev/registry/discovery/mcp.md)
 - [Pinning and donkey.lock](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-lockfile.mp4): Feature, 1:52. Related docs: [/registry/lockfile](https://docs.donkey-kit.dev/registry/lockfile.md)
 - [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4): Feature, 1:46. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
-- [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:57. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
+- [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:54. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
 - [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4): Feature, 1:50. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
 
 ## Governance
 
 - [Gateway policies: what your code sees](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-gateway-policies.mp4): Intro, 3:44. Related docs: [/governance/gateway-policies](https://docs.donkey-kit.dev/governance/gateway-policies.md)
-- [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4): Feature, 3:47. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
+- [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4): Feature, 3:49. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
 - [Refusal handlers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-refusal-handlers.mp4): Feature, 3:35. Related docs: [/refusal-handlers](https://docs.donkey-kit.dev/refusal-handlers.md)
 - [Budget and pacing](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-budget-pacing.mp4): Feature, 3:28. Related docs: [/budget](https://docs.donkey-kit.dev/budget.md)
 - [Custom policies](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-custom-policies.mp4): Feature, 4:20. Related docs: [/custom-policies](https://docs.donkey-kit.dev/custom-policies.md)
