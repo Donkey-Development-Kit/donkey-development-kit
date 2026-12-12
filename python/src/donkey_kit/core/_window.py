@@ -37,6 +37,15 @@ class Window:
         remaining = min(max(self.remaining, 0), self.limit)
         return (self.limit - remaining) / self.limit
 
+    @property
+    def fraction_remaining(self) -> float | None:
+        """Fraction of the window left, clamped like :attr:`fraction_used`. It is
+        one division of the integers, so ``18 / 100`` equals the literal ``0.18``
+        where ``1.0 - 0.82`` does not (#2274)."""
+        if self.limit is None or self.remaining is None or self.limit <= 0:
+            return None
+        return min(max(self.remaining, 0), self.limit) / self.limit
+
 
 def _reset_at(window: Window, reset_ms: float, ts: datetime) -> datetime | None:
     """``ts`` plus ``reset_ms``, or ``None`` when that is no reset time: negative
@@ -84,10 +93,12 @@ def record(
 
 
 def reached(window: Window, reserve: float, current: datetime) -> float | None:
-    """``window``'s used fraction if it has reached ``1.0 - reserve`` and has not
-    yet reset, else ``None``."""
+    """``window``'s used fraction if what is left has fallen to ``reserve`` and the
+    window has not yet reset, else ``None``. The comparison is on the remaining
+    fraction, so a request exactly at the boundary trips (#2274)."""
     used = window.fraction_used
+    left = window.fraction_remaining
     expired = window.reset_at is not None and current >= window.reset_at
-    if used is not None and used >= 1.0 - reserve and not expired:
+    if used is not None and left is not None and left <= reserve and not expired:
         return used
     return None
