@@ -138,11 +138,26 @@ def _unresolved(name: str) -> bool:
     )
 
 
+def _literal_globs(pattern: str) -> str:
+    """``pattern`` with each glob character that NFKC would *make* out of a
+    non-ASCII one written as a one-character class, so the fullwidth ``＊`` in
+    ``get_＊`` matches a literal ``*`` and never every name (#2275). An ASCII
+    glob character is the author's wildcard and stays one."""
+    out: list[str] = []
+    for char in pattern:
+        if char.isascii():
+            out.append(char)
+            continue
+        out.extend(f"[{g}]" if g in "*?[]" else g for g in unicodedata.normalize("NFKC", char))
+    return "".join(out)
+
+
 def _folded_match(patterns: Iterable[str], tool: ToolDescriptor) -> bool:
     """Whether a pattern matches ``tool``, both sides as skeletons (#1985, #2002)."""
     name, qualified = _skeleton(tool.name), _skeleton(tool.qualified_name)
     return any(
-        fnmatchcase(name, p) or fnmatchcase(qualified, p) for p in (_skeleton(p) for p in patterns)
+        fnmatchcase(name, p) or fnmatchcase(qualified, p)
+        for p in (_skeleton(_literal_globs(p)) for p in patterns)
     )
 
 
