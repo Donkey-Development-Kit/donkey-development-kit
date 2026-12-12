@@ -241,8 +241,8 @@ def test_the_repository_sets_no_npm_cooldown_so_a_security_fix_is_not_held() -> 
     assert not (_REPO / "website" / ".npmrc").exists()
 
 
-#: The actions a bot may not merge an update of (#1980): each is handed a
-#: credential, runs in a job that mints an OIDC token, or builds what such a job
+#: The actions a bot may not merge an update of (#1980): each runs in a job
+#: that holds a credential (a secret, an environment, an OIDC token), or builds what such a job
 #: publishes. Keep equal to the github-actions-privileged rule in renovate.json5.
 PRIVILEGED_ACTIONS = frozenset(
     {
@@ -253,6 +253,10 @@ PRIVILEGED_ACTIONS = frozenset(
         "actions/configure-pages",
         "actions/upload-pages-artifact",
         "actions/deploy-pages",
+        "actions/checkout",
+        "actions/setup-python",
+        "actions/cache",
+        "actions/upload-artifact",
     }
 )
 
@@ -264,19 +268,30 @@ def _action(step: dict[str, Any]) -> str | None:
     return "/".join(uses.split("@", 1)[0].split("/")[:2])
 
 
+def _holds_credential(job: dict[str, Any]) -> bool:
+    """A job that mints an OIDC token, runs in an environment, or reads a secret.
+
+    ``secrets.GITHUB_TOKEN`` is the job's own scoped token, not a credential a
+    compromised action could reuse elsewhere, so it does not count (#2260)."""
+    if (job.get("permissions") or {}).get("id-token") == "write" or job.get("environment"):
+        return True
+    return bool(re.search(r"secrets\.(?!GITHUB_TOKEN\b)\w+", str(job)))
+
+
 def _credentialed_actions() -> set[str]:
-    """Every action handed a secret, or run in a job with ``id-token: write``."""
+    """Every action that runs in a job holding a credential (ADR 0036 decision 1).
+
+    The job's secrets sit in the runner process for every step after they are
+    read, so an action that is not itself handed one is still exposed to it."""
     found: set[str] = set()
     for path in sorted((_GITHUB / "workflows").glob("*.yml")):
         jobs = yaml.safe_load(path.read_text(encoding="utf-8")).get("jobs", {})
         for job in jobs.values():
-            mints = (job.get("permissions") or {}).get("id-token") == "write"
+            if not _holds_credential(job):
+                continue
             for step in job.get("steps", []):
                 action = _action(step)
-                if action is None:
-                    continue
-                handed = "secrets." in str(step.get("with", {})) + str(step.get("env", {}))
-                if mints or handed:
+                if action is not None:
                     found.add(action)
     return found
 

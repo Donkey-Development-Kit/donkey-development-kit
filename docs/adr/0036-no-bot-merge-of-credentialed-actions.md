@@ -32,8 +32,11 @@ scheduled run, before anyone has read it.
    non-major updates of the actions above in one PR with `automerge: false`,
    and a maintainer reads and merges it. Every other action keeps rule 4.
    Enforced by `tests/unit/test_renovate_config.py`.
-2. **The list follows the workflows.** An action that a workflow step hands a
-   secret, or that runs in a job with `id-token: write`, must be in the list.
+2. **The list follows the workflows.** Every action in a job that reads a
+   secret other than `GITHUB_TOKEN`, runs in an `environment:` or has
+   `id-token: write` must be in the list, whether or not its own step is handed
+   the secret: a secret is in the runner process for every step after it is read
+   (the tj-actions/changed-files vector, CVE-2025-30066, #2260).
    `tests/unit/test_renovate_config.py` scans `.github/workflows/` and fails
    when one is missing.
 
@@ -47,6 +50,9 @@ scheduled run, before anyone has read it.
 
 ## Consequences
 
+- The list now includes `actions/checkout`, `setup-python`, `cache` and
+  `upload-artifact`, so most Actions bumps wait for a maintainer; the dependency
+  PRs are one group, not one each.
 - One more Renovate PR a week at most, for a maintainer to merge.
 - `upload-pages-artifact` holds no credential itself. It is listed because the
   deploy publishes its output, and the scan does not find it, so the list is
