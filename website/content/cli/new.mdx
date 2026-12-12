@@ -146,7 +146,7 @@ your Anypoint credentials and changes nothing. Without `--dry-run`,
 |---|---|
 | `NAME` | Lowercase letters, digits and single hyphens, starting with a letter. It is data, never code: it reaches only `pyproject.toml`, the README and the application name. |
 | `--dir PATH` | Write the project to `PATH/NAME` instead of `./NAME`. |
-| `--force` | Write into a `NAME` folder that already has files, replacing the files the starter provides. Without it the command refuses and writes nothing. |
+| `--force` | Write into a `NAME` folder that already has files, replacing the files the starter provides, except that your `.gitignore` keeps its rules and gains the starter's missing lines, and an authored `.donkey-kit.toml` is kept. Without it the command refuses and writes nothing. |
 | `--json` | Print one machine-readable document on stdout. |
 
 The options are the same for `donkey new agent` and `donkey new mcp`; only
