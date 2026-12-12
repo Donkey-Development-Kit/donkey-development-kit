@@ -340,8 +340,25 @@ def test_a_plan_with_nothing_to_read_live_needs_no_gateway_credential(
 
     result = runner.invoke(app, ["--json", "verify", str(repo)])
 
+    # Every asset skipped: nothing was compared, so a CI drift gate must not pass (#2281).
+    assert result.exit_code == 1, result.output
+    assert [a["status"] for a in json.loads(result.stdout)["assets"]] == ["skipped"]
+
+
+def test_allow_empty_keeps_an_all_skipped_plan_green(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (repo / "app.py").unlink()
+    _with_agent(repo, "other")
+    monkeypatch.delenv("DONKEY_LLM_PROXY_CLIENT_ID")
+    monkeypatch.delenv("DONKEY_LLM_PROXY_CLIENT_SECRET")
+    _serve(monkeypatch, [])
+
+    result = runner.invoke(app, ["verify", str(repo), "--allow-empty"])
+
     assert result.exit_code == 0, result.output
-    assert [a["status"] for a in json.loads(result.output)["assets"]] == ["skipped"]
+    assert "nothing verifiable" in result.output
+    assert "all match" not in result.output
 
 
 def test_nothing_at_the_path_exits_two(tmp_path: Path) -> None:
