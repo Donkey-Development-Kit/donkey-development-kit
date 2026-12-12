@@ -411,6 +411,10 @@ def _apply_call_id_header(request: httpx.Request, call_id_header: str) -> None:
     request.extensions["donkey_call_id_header"] = call_id_header
 
 
+_STAMPED_AUTH = "donkey_stamped_auth"
+"""Request extension recording the credential the SDK stamped, to tell it from a caller's."""
+
+
 def _apply_auth(
     cfg: DonkeyConfig, request: httpx.Request, token: str | None, *, control_plane: bool
 ) -> None:
@@ -435,8 +439,14 @@ def _apply_auth(
         request.headers[header] = value
     else:
         # Control plane: the OpenAI SDK is not in this path, so yield to any
-        # call-site Authorization rather than clobber it.
-        request.headers.setdefault(header, value)
+        # call-site Authorization rather than clobber it. A header this function
+        # stamped on an earlier send of the same request (a 401 refresh re-sends
+        # the one request object) is ours, not the caller's, so it is replaced
+        # with the fresh token (#2249); anything else keeps ``setdefault``.
+        current = request.headers.get(header)
+        if current is None or current == request.extensions.get(_STAMPED_AUTH):
+            request.headers[header] = value
+            request.extensions[_STAMPED_AUTH] = value
 
 
 def _apply_user_token(cfg: DonkeyConfig, request: httpx.Request, token: str) -> None:
