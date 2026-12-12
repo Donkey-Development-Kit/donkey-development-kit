@@ -367,7 +367,7 @@ _CORE_MODULE_BUDGET = 500  # lines
 _OVERSIZED_CORE_MODULES = {
     # +6: telemetry_logs (#1945); +6: hard-link refusal (#1993); +4: inbound trust (#1988)
     "config.py": 1069,
-    "errors.py": 1039,  # +9: OWASP category per refusal (#318); +1: pickling mixin (#2269)
+    "errors.py": 1041,  # +9: OWASP category per refusal (#318); +3: pickling (#2269)
     "lastcall.py": 837,  # +9: each stream holds its own call (#2254)
     "telemetry.py": 654,  # +7: donkey.residency (#239); +10: as_context (#1945); +2: #1988
 }
