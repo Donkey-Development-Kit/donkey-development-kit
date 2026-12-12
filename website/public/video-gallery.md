@@ -14,6 +14,7 @@ sits next to the docs page it relates to.
 - [Why gateway-aware agents?](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-why-gateway-aware.mp4): Intro, 2:00. Related docs: [/](https://docs.donkey-kit.dev/)
 - [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4): Intro, 2:21. Related docs: [/feature-overview](https://docs.donkey-kit.dev/feature-overview.md)
 - [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4): Feature, 2:39. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
+- [Start an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-mcp.mp4): Feature, 2:30. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
 
 ## Tutorials
 

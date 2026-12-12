@@ -197,6 +197,16 @@
       "cli/_templates/agent/langgraph/*"
     ]
   },
+  "ddk-new-mcp": {
+    "title": "Start an MCP server",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/cli/new",
+    "issue": 2200,
+    "code": [
+      "cli/_templates/mcp/*"
+    ]
+  },
   "ddk-otel-spans": {
     "title": "OpenTelemetry spans",
     "module": "Observability",
