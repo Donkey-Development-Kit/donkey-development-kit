@@ -13,7 +13,7 @@ sits next to the docs page it relates to.
 - [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4): Feature, 2:17. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
 - [Why gateway-aware agents?](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-why-gateway-aware.mp4): Intro, 2:00. Related docs: [/](https://docs.donkey-kit.dev/)
 - [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4): Intro, 2:21. Related docs: [/feature-overview](https://docs.donkey-kit.dev/feature-overview.md)
-- [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4): Feature, 2:39. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
+- [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4): Feature, 2:32. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
 - [Start an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-mcp.mp4): Feature, 2:30. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
 
 ## Tutorials
@@ -23,23 +23,23 @@ sits next to the docs page it relates to.
 ## Connect
 
 - [Native objects, never wrappers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-native-objects.mp4): Feature, 2:21. Related docs: [/frameworks/langgraph](https://docs.donkey-kit.dev/frameworks/langgraph.md)
-- [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4): Feature, 2:39. Related docs: [/frameworks/routing](https://docs.donkey-kit.dev/frameworks/routing.md)
+- [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4): Feature, 2:38. Related docs: [/frameworks/routing](https://docs.donkey-kit.dev/frameworks/routing.md)
 - [Version compatibility and the extras](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-version-compat.mp4): Feature, 1:14. Related docs: [/frameworks/compatibility](https://docs.donkey-kit.dev/frameworks/compatibility.md)
 - [Governed MCP tools](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-tools.mp4): Feature, 1:33. Related docs: [/tool-access](https://docs.donkey-kit.dev/tool-access.md)
 - [Calling other agents](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-call.mp4): Feature, 1:48. Related docs: [/a2a/call](https://docs.donkey-kit.dev/a2a/call.md)
 
 ## Registry & catalog
 
-- [Discovery in Exchange](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-discovery.mp4): Feature, 1:08. Related docs: [/registry/discovery/mcp](https://docs.donkey-kit.dev/registry/discovery/mcp.md)
+- [Discovery in Exchange](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-discovery.mp4): Feature, 1:10. Related docs: [/registry/discovery/mcp](https://docs.donkey-kit.dev/registry/discovery/mcp.md)
 - [Pinning and donkey.lock](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-lockfile.mp4): Feature, 1:52. Related docs: [/registry/lockfile](https://docs.donkey-kit.dev/registry/lockfile.md)
 - [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4): Feature, 1:46. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
-- [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:57. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
+- [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:54. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
 - [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4): Feature, 1:50. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
 
 ## Governance
 
 - [Gateway policies: what your code sees](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-gateway-policies.mp4): Intro, 3:44. Related docs: [/governance/gateway-policies](https://docs.donkey-kit.dev/governance/gateway-policies.md)
-- [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4): Feature, 3:47. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
+- [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4): Feature, 3:49. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
 - [Refusal handlers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-refusal-handlers.mp4): Feature, 3:35. Related docs: [/refusal-handlers](https://docs.donkey-kit.dev/refusal-handlers.md)
 - [Budget and pacing](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-budget-pacing.mp4): Feature, 3:28. Related docs: [/budget](https://docs.donkey-kit.dev/budget.md)
 - [Custom policies](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-custom-policies.mp4): Feature, 4:20. Related docs: [/custom-policies](https://docs.donkey-kit.dev/custom-policies.md)

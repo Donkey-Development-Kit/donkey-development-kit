@@ -49,7 +49,9 @@ def test_the_http_client_matches_the_installed_anthropic() -> None:
     shared = shared_client(lambda request: success_response())
     http_client = AnthropicAdapter(CFG, shared).connection_kwargs()["http_client"]
     if _ON_HTTPX2:
-        assert type(http_client).__module__.split(".")[0] == "httpx2"
+        import httpx2
+
+        assert isinstance(http_client, httpx2.AsyncClient)
     else:
         assert http_client is shared.view()
 
