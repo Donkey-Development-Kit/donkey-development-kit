@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import socket
+from importlib import metadata
 from pathlib import Path
 
 import pytest
@@ -164,3 +165,99 @@ def test_config_flag_reads_project_beside_that_file(
     monkeypatch.chdir(tmp_path)
     checks = run_diagnostics("gpt-4o", path=project / ".donkey-kit.toml", offline=True)
     assert "project" in {c.name for c in checks}
+
+
+# --- donkey new mcp projects (#2245) ---------------------------------------------
+
+
+def _mcp_starter(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    result = runner.invoke(app, ["new", "mcp", "my-server", "--dir", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    project = tmp_path / "my-server"
+    monkeypatch.chdir(project)
+    return project
+
+
+def test_mcp_starter_reports_each_project_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _mcp_starter(tmp_path, monkeypatch)
+    monkeypatch.setattr("donkey_kit.cli.doctor.metadata.version", lambda _name: "2.1.0")
+    checks = _by_name(run_diagnostics("gpt-4o", offline=True))
+    assert checks["project"].level is Level.INFO
+    assert "my-server (MCP server)" in checks["project"].detail
+    assert checks["floor"].level is Level.OK
+    assert checks["mcp floor"].level is Level.OK
+    assert "meets >=2.0" in checks["mcp floor"].detail
+    assert checks["gitignore"].level is Level.OK
+    assert checks["scan"].level is Level.OK
+    assert checks["publish"].level is Level.INFO
+
+
+def test_mcp_floor_above_installed_fails_with_the_fix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _mcp_starter(tmp_path, monkeypatch)
+    monkeypatch.setattr("donkey_kit.cli.doctor.metadata.version", lambda _name: "1.9.4")
+    check = _by_name(run_diagnostics("gpt-4o", offline=True))["mcp floor"]
+    assert check.level is Level.FAIL
+    assert "1.9.4" in check.detail
+    assert 'pip install -U "mcp>=2.0"' in (check.remediation or "")
+
+
+def test_mcp_not_installed_is_information_not_a_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _mcp_starter(tmp_path, monkeypatch)
+
+    def missing(_name: str) -> str:
+        raise metadata.PackageNotFoundError
+
+    monkeypatch.setattr("donkey_kit.cli.doctor.metadata.version", missing)
+    check = _by_name(run_diagnostics("gpt-4o", offline=True))["mcp floor"]
+    assert check.level is Level.INFO
+    assert "not installed" in check.detail
+
+
+def test_mcp_starter_donkey_kit_floor_above_installed_hints_without_an_extra(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = _mcp_starter(tmp_path, monkeypatch)
+    text = (project / "pyproject.toml").read_text(encoding="utf-8")
+    (project / "pyproject.toml").write_text(
+        text.replace(f"donkey-kit>={__version__}", "donkey-kit>=999.0"), encoding="utf-8"
+    )
+    check = _by_name(run_diagnostics("gpt-4o", offline=True))["floor"]
+    assert check.level is Level.FAIL
+    assert (
+        check.remediation is not None and 'pip install -U "donkey-kit>=999.0"' in check.remediation
+    )
+
+
+def test_mcp_starter_without_the_gitignore_entry_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = _mcp_starter(tmp_path, monkeypatch)
+    (project / ".gitignore").unlink()
+    assert _by_name(run_diagnostics("gpt-4o", offline=True))["gitignore"].level is Level.FAIL
+
+
+@pytest.mark.parametrize(
+    "dependencies",
+    [
+        '["donkey-kit>=0.5"]',  # no framework extra and no mcp
+        '["mcp>=2.0"]',  # mcp without donkey-kit
+        '["donkey-kit-extras>=1", "mcp>=2.0"]',  # a different distribution
+        '["donkey-kit[cli]>=0.5"]',  # a donkey-kit extra that is not a framework
+    ],
+)
+def test_other_projects_are_not_detected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dependencies: str
+) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        f'[project]\nname = "x"\nversion = "0.1.0"\ndependencies = {dependencies}\n',
+        encoding="utf-8",
+    )
+    (tmp_path / ".donkey-kit.toml").write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert "project" not in _by_name(run_diagnostics("gpt-4o", offline=True))

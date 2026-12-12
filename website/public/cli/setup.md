@@ -181,13 +181,17 @@ configuration itself is invalid.
 ### In a generated project
 
 Run in the folder `donkey new` made (or any folder with a `pyproject.toml` that
-depends on `donkey-kit[<framework>]` next to a `.donkey-kit.toml`), `doctor`
+depends on `donkey-kit[<framework>]`, or on both `donkey-kit` and `mcp` as
+`donkey new mcp` writes, next to a `.donkey-kit.toml`), `doctor`
 adds lines about the project. They are read from its files, so they show with or
 without `--offline` and make no network call:
 
-- `project` names the project and its framework.
+- `project` names the project and its framework, or says `MCP server`.
 - `floor` fails when the installed `donkey-kit` is older than the `>=` floor in
   `pyproject.toml`, and prints the `pip install -U` command that fixes it.
+- `mcp floor` (an MCP server only) fails when the installed `mcp` is older than
+  the `>=` floor in `pyproject.toml`. It is informational when `mcp` is not
+  installed in this environment.
 - `gitignore` fails when `.gitignore` does not ignore `.donkey-kit.local.toml`,
   the file that holds credentials.
 - `scan` fails when [`donkey scan`](https://docs.donkey-kit.dev/cli/ship.md) reports issues. `publish` and
