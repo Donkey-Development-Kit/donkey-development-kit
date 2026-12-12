@@ -286,6 +286,20 @@ async def test_a_url_entrypoint_needs_auto_live(mode: DerivationMode) -> None:
         await derive_descriptor("https://example.invalid/mcp", **kwargs)
 
 
+async def test_credential_headers_are_refused_over_plain_http(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The headers carry an Authorization bearer, so a non-loopback http:// URL is
+    refused before anything is sent, as on every other client path (#2253)."""
+    monkeypatch.delenv("DONKEY_ALLOW_HTTP", raising=False)
+    with pytest.raises(DonkeyError, match="https"):
+        await derive_descriptor(
+            "http://mcp.example.com/mcp",
+            mode="auto:live",
+            headers={"Authorization": "Bearer x"},
+        )
+
+
 async def test_headers_apply_only_to_a_url_entrypoint(user_module: str) -> None:
     with pytest.raises(ValueError, match="applies only to a URL entrypoint"):
         await derive_descriptor(
