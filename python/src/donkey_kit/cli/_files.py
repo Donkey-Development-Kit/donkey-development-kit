@@ -144,6 +144,27 @@ def replace(path: Path, content: str, *, expected: bytes | None = None) -> None:
         _discard(staged)
 
 
+def overlay_ignored(directory: Path) -> bool | None:
+    """Whether git ignores the ``.donkey-kit.local.toml`` in ``directory``: ``True`` or
+    ``False``, or ``None`` outside a git work tree or when git is unavailable. Git
+    answers for every rule that applies (a parent's ``.gitignore``, a global ignore, a
+    negation), not just the directory's own file (#2264)."""
+    try:
+        # git is found on PATH on purpose (a user's own install), and the argv is a list
+        # with no shell; the only variable part is the project file's directory.
+        checked = subprocess.run(  # noqa: S603
+            ["git", "-C", str(directory), "check-ignore", "-q", "--", LOCAL_TOML_NAME],  # noqa: S607
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if checked.returncode in (0, 1):  # 0: ignored; 1: not ignored
+        return checked.returncode == 0
+    return None  # 128: not a repository or a git error
+
+
 def ensure_local_overlay_ignored(project_file: Path) -> str | None:
     """Keep the ``.donkey-kit.local.toml`` beside ``project_file`` out of git (#1990).
 
@@ -161,18 +182,7 @@ def ensure_local_overlay_ignored(project_file: Path) -> str | None:
     never raises, since the project file it accompanies is already written.
     """
     directory = project_file.parent
-    try:
-        # git is found on PATH on purpose (a user's own install), and the argv is a list
-        # with no shell; the only variable part is the project file's directory.
-        checked = subprocess.run(  # noqa: S603
-            ["git", "-C", str(directory), "check-ignore", "-q", "--", LOCAL_TOML_NAME],  # noqa: S607
-            capture_output=True,
-            timeout=10,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if checked.returncode != 1:  # 0: already ignored; 128: not a repository or git error
+    if overlay_ignored(directory) is not False:  # ignored already, or not a repository
         return None
     entry = f"/{LOCAL_TOML_NAME}"
     gitignore = directory / ".gitignore"

@@ -261,3 +261,42 @@ def test_other_projects_are_not_detected(
     (tmp_path / ".donkey-kit.toml").write_text("", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     assert "project" not in _by_name(run_diagnostics("gpt-4o", offline=True))
+
+
+def _git_init(root: Path) -> None:
+    import subprocess
+
+    subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True)
+
+
+def test_a_rule_in_the_repository_root_ignores_a_project_in_a_subdirectory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Git decides, so a parent ``.gitignore`` counts and the project's own is not needed
+    (#2264)."""
+    _git_init(tmp_path)
+    (tmp_path / ".gitignore").write_text("*.local.toml\n", encoding="utf-8")
+    project = _starter(tmp_path, monkeypatch)
+    (project / ".gitignore").unlink()
+    assert _by_name(run_diagnostics("gpt-4o", offline=True))["gitignore"].level is Level.OK
+
+
+def test_a_negation_that_unignores_the_overlay_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The literal line is there, but a later negation puts the file back in git."""
+    _git_init(tmp_path)
+    project = _starter(tmp_path, monkeypatch)
+    (project / ".gitignore").write_text(
+        "/.donkey-kit.local.toml\n!.donkey-kit.local.toml\n", encoding="utf-8"
+    )
+    assert _by_name(run_diagnostics("gpt-4o", offline=True))["gitignore"].level is Level.FAIL
+
+
+def test_a_repository_without_any_rule_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git_init(tmp_path)
+    project = _starter(tmp_path, monkeypatch)
+    (project / ".gitignore").unlink()
+    assert _by_name(run_diagnostics("gpt-4o", offline=True))["gitignore"].level is Level.FAIL
