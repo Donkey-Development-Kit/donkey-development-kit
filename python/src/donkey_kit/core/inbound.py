@@ -315,7 +315,9 @@ def inbound_task(
         try:
             with run_scope(run.correlation_id, refusals=refusals, source=run.source):
                 yield run
-        except Exception as exc:
+        except GeneratorExit:
+            raise
+        except BaseException as exc:  # a cancelled or timed-out task is a failed one (#2280)
             _mark_failed(span, exc)
             raise
 
