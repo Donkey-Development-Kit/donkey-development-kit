@@ -9,13 +9,13 @@ anyio==4.16.0
 ast-serialize==0.13.1
 attrs==26.1.0
 aws-bedrock-token-generator==1.1.0
-boto3==1.44.18
-botocore==1.44.18
+boto3==1.44.19
+botocore==1.44.19
 certifi==2026.11.20
 cffi==2.1.1
 click==8.5.1
 coverage==7.18.0
-cryptography==51.0.0
+cryptography==51.0.1
 docstring-parser==0.18.0
 grimp==3.20
 h11==0.16.0
