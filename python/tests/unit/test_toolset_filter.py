@@ -297,7 +297,28 @@ def test_a_lookalike_of_a_glob_character_never_becomes_a_wildcard() -> None:
     assert not f.accepts(ToolDescriptor(server="ops", name="get_\u2217"))
 
 
-@pytest.mark.parametrize("char", ["\ue000", "\x85"])
+@pytest.mark.parametrize(
+    ("pattern", "literal", "other"),
+    [
+        ("get_\uff0a", "get_*", "get_user"),  # fullwidth *
+        ("get_\uff1f", "get_?", "get_x"),  # fullwidth ?
+        ("x\uff3bab\uff3d", "x[ab]", "xa"),  # fullwidth [ and ]
+    ],
+)
+def test_a_fullwidth_glob_character_in_a_deny_pattern_stays_literal(
+    pattern: str, literal: str, other: str
+) -> None:
+    f = ToolFilter(deny=frozenset({pattern}))
+    assert f.accepts(ToolDescriptor(server="ops", name=other))
+    assert not f.accepts(ToolDescriptor(server="ops", name=literal))
+
+
+def test_an_ascii_wildcard_still_matches_beside_a_fullwidth_one() -> None:
+    f = ToolFilter(deny=frozenset({"get_*"}))
+    assert not f.accepts(ToolDescriptor(server="ops", name="get_user"))
+
+
+@pytest.mark.parametrize("char", ["\ue000", "\x85", "\x00", "\x08", "\x7f"])
 def test_an_unreadable_character_still_fails_closed(char: str) -> None:
     f = ToolFilter(deny=frozenset({"delete_*"}))
     assert not f.accepts(ToolDescriptor(server="ops", name=f"get{char}x"))

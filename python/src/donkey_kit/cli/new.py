@@ -1,19 +1,25 @@
-"""``donkey new agent``: write a small, governed starter project (#2184, epic #2183).
+"""``donkey new agent`` and ``donkey new mcp``: write a small, governed starter
+project (#2184, epic #2183; #2194, epic #2193).
 
 Every other command starts from code that already exists. ``new`` takes an empty
-folder to a project the rest of the CLI accepts with no edits: ``donkey scan``
-finds its agent and tool, ``donkey dev agent:handle`` serves it, ``donkey test
---agent agent:build`` runs the conformance kit against the offline simulator.
+folder to a project the rest of the CLI accepts with no edits. For ``new agent``,
+``donkey scan`` finds its agent and tool, ``donkey dev agent:handle`` serves it,
+``donkey test --agent agent:build`` runs the conformance kit against the offline
+simulator. For ``new mcp``, ``donkey scan`` finds its MCP server and tool, and
+``donkey expose --dry-run`` plans putting the server behind a gateway once its
+placeholders are filled in. The server is the official MCP SDK's own
+``MCPServer`` (mcp 2.x): the SDK ships no MCP server API of its own (ADR 0042).
 
 **Local files only.** The command never creates a remote resource, reads a
 credential or opens a connection: ``donkey expose`` stays the one control-plane
 write path (ADR 0015). Generating a project does not import the framework it
 targets, so ``--help`` and a run need nothing beyond the ``[cli]`` extra.
 
-``donkey new agent NAME --framework FW [--dir PATH] [--force] [--json]`` writes
-the starter into ``PATH/NAME`` (``PATH`` defaults to the current directory). The
-files come from :mod:`._starter`, rendered deterministically. Then the
-declaration tables for the agent and tool are added to the project's
+``donkey new agent NAME --framework FW [--dir PATH] [--force] [--json]`` and
+``donkey new mcp NAME [--dir PATH] [--force] [--json]`` write the starter into
+``PATH/NAME`` (``PATH`` defaults to the current directory). The files come from
+:mod:`._starter`, rendered deterministically. Then the declaration tables for
+the services and tools are added to the project's
 ``.donkey-kit.toml`` by :func:`donkey_kit.registry.scaffold.build_scaffold`, the
 same code ``donkey scaffold`` runs, and its offline readiness summary is
 printed: what ``publish`` and ``expose`` still need. ``donkey scaffold`` itself
@@ -23,13 +29,16 @@ Writes go through :mod:`._files`: nothing is written through a symlink, onto a
 directory or onto a secret holder, and a file is published only once complete.
 A target directory that holds anything is refused unless ``--force``; with
 ``--force`` files the starter provides are replaced and files it does not
-provide are left alone, so ``--force`` is never a delete. Every destination is
+provide are left alone, so ``--force`` is never a delete. The exceptions are a
+``.gitignore``, which keeps the user's rules and gains the starter's missing
+lines, and an authored ``.donkey-kit.toml``, which is kept. Every destination is
 checked before the first write.
 
-Exit codes: 0 on success; 2 for a usage error (an invalid NAME, a framework with
-no starter, a missing option); 1 for a refusal (an unsafe or non-empty target,
-a write conflict, a starter that does not scan), with nothing on stdout. The
-summary and next step go to stderr; ``--json`` prints one document on stdout.
+Exit codes, for both commands: 0 on success; 2 for a usage error (an invalid
+NAME, a framework with no starter, a missing option); 1 for a refusal (an
+unsafe or non-empty target, a write conflict, a starter that does not scan),
+with nothing on stdout. The summary and next step go to stderr; ``--json``
+prints one document on stdout.
 """
 
 from __future__ import annotations
@@ -37,6 +46,7 @@ from __future__ import annotations
 import json
 import shlex
 from pathlib import Path
+from typing import Any
 
 import typer
 
@@ -92,7 +102,62 @@ def agent(
     except _starter.TemplateError as exc:  # a packaging bug, not the user's input
         _refuse(f"the {framework} starter is broken: {exc}")
 
-    target = directory / name
+    _generate(
+        directory / name,
+        files,
+        force=force,
+        as_json=as_json,
+        label=framework,
+        extra={"framework": framework},
+        next_step="pip install -e . --group dev && donkey test --agent agent:build",
+    )
+
+
+@new_app.command("mcp")
+def mcp(
+    ctx: typer.Context,
+    name: str = typer.Argument(..., help="Project name: lowercase letters, digits, hyphens."),
+    directory: Path = typer.Option(
+        Path("."),
+        "--dir",
+        metavar="PATH",
+        help="The directory to create NAME in; the project is written to PATH/NAME.",
+    ),
+    force: bool = typer.Option(
+        False, "--force", help="write into a non-empty NAME, replacing files the starter provides"
+    ),
+    as_json: bool = typer.Option(False, "--json", help="emit the result as one JSON document"),
+) -> None:
+    """Write a starter MCP server project on the official MCP SDK (local files only)."""
+    as_json = as_json or bool((ctx.obj or {}).get("json"))
+    if problem := _starter.validate_name(name):
+        _usage(problem)
+    try:
+        files = _starter.render_mcp(name)
+    except _starter.TemplateError as exc:  # a packaging bug, not the user's input
+        _refuse(f"the MCP server starter is broken: {exc}")
+    _generate(
+        directory / name,
+        files,
+        force=force,
+        as_json=as_json,
+        label="mcp",
+        extra={},
+        next_step="pip install -e . --group dev && pytest",
+    )
+
+
+def _generate(
+    target: Path,
+    files: dict[str, str],
+    *,
+    force: bool,
+    as_json: bool,
+    label: str,
+    extra: dict[str, Any],
+    next_step: str,
+) -> None:
+    """Write ``files`` into ``target``, add its declaration tables, and report."""
     _check_target(target, force=force)
     for relative in files:
         _check_file(target / relative, target)
@@ -104,23 +169,19 @@ def agent(
         document = {
             "new_format": NEW_FORMAT,
             "project": str(target),
-            "framework": framework,
+            **extra,
             "files": written,
             "forced": force,
             "scaffold": result.to_dict(),
         }
         typer.echo(json.dumps(document, sort_keys=True, indent=2))
     else:
-        typer.echo(f"created {target} ({framework}): {len(written)} files", err=True)
+        typer.echo(f"created {target} ({label}): {len(written)} files", err=True)
         for relative in written:
             typer.echo(f"  {relative}", err=True)
         _summary(result, toml, dry_run=False, created=False)
         if not result.issues:
-            typer.echo(
-                f"next: cd {shlex.quote(str(target))} && pip install -e . "
-                "&& donkey test --agent agent:build",
-                err=True,
-            )
+            typer.echo(f"next: cd {shlex.quote(str(target))} && {next_step}", err=True)
     raise typer.Exit(1 if result.issues else 0)
 
 
@@ -138,10 +199,31 @@ def _write_files(target: Path, files: dict[str, str]) -> list[str]:
     return sorted(written)
 
 
+def _merge_gitignore(existing: str, starter: str) -> str:
+    """``existing`` with each of the starter's rules it lacks appended, in order."""
+    have = {line.strip() for line in existing.splitlines()}
+    missing = [line for line in starter.splitlines() if line.strip() and line.strip() not in have]
+    if not missing:
+        return existing
+    joiner = "" if not existing or existing.endswith("\n") else "\n"
+    return f"{existing}{joiner}" + "\n".join(missing) + "\n"
+
+
+def _has_content(toml_text: str) -> bool:
+    """Whether a project file holds anything but comments and blank lines."""
+    return any(line.strip() and not line.strip().startswith("#") for line in toml_text.splitlines())
+
+
 def _publish(destination: Path, content: str) -> None:
-    """Create ``destination``, or replace the regular file already there."""
+    """Create ``destination``, or update the regular file already there: a ``.gitignore``
+    keeps the user's rules and gains the starter's missing lines, an authored project
+    file is kept, and any other file is replaced (#2265)."""
     if destination.exists():
         before = destination.read_bytes()
+        if destination.name == ".gitignore":
+            content = _merge_gitignore(before.decode("utf-8", "replace"), content)
+        elif destination.name == TOML_NAME and _has_content(before.decode("utf-8", "replace")):
+            return
         _files.replace(destination, content, expected=before)
     else:
         _files.create_new(destination, content)

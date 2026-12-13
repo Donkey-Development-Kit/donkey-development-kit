@@ -145,6 +145,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,cli,local,a2a,$STARTER_EXTRA]" --group dev '
         '-c "constraints/starter-templates-${STARTER_EXTRA}-py3.12.txt"'
     ),
+    "mcp-starter-template": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[cli]" --group dev "mcp>=2.0" '
+        "-c constraints/mcp-starter-template-py3.12.txt"
+    ),
     "benchmark": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,cli,local,otel]" --group dev -c constraints/benchmark-py3.11.txt'
@@ -217,7 +222,15 @@ AUDIT_SPECS = {"base": ".", "all": ".[all]"}
 # The `donkey new agent` starters (#2189): one leg per template directory, named
 # by its extra. tests/unit/test_starter_templates.py asserts this is exactly the
 # set that ships, so a new starter fails until it has a leg here.
-STARTER_EXTRAS = ["langgraph", "openai-agents", "adk"]
+STARTER_EXTRAS = [
+    "langgraph",
+    "openai-agents",
+    "adk",
+    "strands",
+    "agent_framework",
+    "llamaindex",
+    "anthropic",
+]
 
 # A wall-clock bound, as CI's `timeout N cmd`, that also works where coreutils'
 # `timeout` does not exist (macOS): run argv[2:] under this interpreter.
@@ -603,6 +616,15 @@ def starter_templates(session: nox.Session, extra: str) -> None:
     this checkout (#2189, epic #2183)."""
     _install(session, "starter-templates", STARTER_EXTRA=extra)
     session.run("python", "scripts/check_starter_templates.py", extra)
+
+
+@nox.session(name="mcp-starter-template", python="3.12")
+def mcp_starter_template(session: nox.Session) -> None:
+    """The `donkey new mcp` server starter renders, type-checks, passes its own
+    tests, scans as one MCP server and is ready to expose offline, with the MCP
+    SDK at its 2.x floor or later (#2194, ADR 0042)."""
+    _install(session, "mcp-starter-template")
+    session.run("python", "scripts/check_starter_templates.py", "mcp")
 
 
 @nox.session(name="benchmark", python="3.11")

@@ -365,11 +365,14 @@ _CORE_MODULE_BUDGET = 500  # lines
 # shrinks the file, and drop the entry once the file is within budget. The
 # transport split (#728) left no transport module past it.
 _OVERSIZED_CORE_MODULES = {
+    "approvals.py": 509,  # +9: get() honours expiry through one shared lookup (#2287)
     # +6: telemetry_logs (#1945); +6: hard-link refusal (#1993); +4: inbound trust (#1988)
     "config.py": 1069,
-    "errors.py": 1038,  # +9: OWASP category per refusal (#318)
-    "lastcall.py": 828,
-    "telemetry.py": 654,  # +7: donkey.residency (#239); +10: as_context (#1945); +2: #1988
+    "errors.py": 1042,  # +9: OWASP category per refusal (#318); +3: pickling (#2269)
+    # +1: request_id docstring (#2288)
+    "lastcall.py": 837,  # +9: each stream holds its own call (#2254)
+    "telemetry.py": 672,  # +7: donkey.residency (#239); +10: as_context (#1945); +2: #1988
+    # +18: CLIENT kind and gen_ai.operation.name (#2273)
 }
 
 

@@ -23,6 +23,7 @@ from donkey_kit import Donkey, DonkeyConfig, PolicyViolation
 from donkey_kit._testing import isolated_classify
 from donkey_kit.core import RefusalContext, _policy_spec, classifier, errors, telemetry
 from donkey_kit.core._refusal_body import code_str
+from donkey_kit.core._tool_access import ToolNotInProfile
 from donkey_kit.core.classifier import PolicyRegistration, classify
 from donkey_kit.core.errors import (
     AgentKilled,
@@ -31,6 +32,7 @@ from donkey_kit.core.errors import (
     PIIDetected,
     UpstreamRequestError,
 )
+from donkey_kit.core.step_up import GatewayApprovalDenied
 from donkey_kit.simulator.inject import resolve_fixture
 
 _PYTHON = Path(__file__).resolve().parents[2]
@@ -374,6 +376,14 @@ class _PIISubclass(PIIDetected):
     remediation = "r"
 
 
+class _ApprovalSubclass(GatewayApprovalDenied):  # core.step_up, not core.errors (#2286)
+    remediation = "r"
+
+
+class _ProfileSubclass(ToolNotInProfile):  # core._tool_access, not core.errors (#2286)
+    remediation = "r"
+
+
 @pytest.mark.parametrize(
     ("raises", "message"),
     [
@@ -381,6 +391,8 @@ class _PIISubclass(PIIDetected):
         (_NoRemediation, "remediation"),
         (_KillSubclass, "AgentKilled"),
         (_PIISubclass, "PIIDetected"),
+        (_ApprovalSubclass, "GatewayApprovalDenied"),
+        (_ProfileSubclass, "ToolNotInProfile"),
         (ValueError, "PolicyViolation subclass"),
         (ModelNotRoutable, "PolicyViolation subclass"),
     ],

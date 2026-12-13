@@ -32,6 +32,10 @@ catalog.
 pip install "donkey-kit[agent_framework]"
 ```
 
+To start from a working project instead, run
+`donkey new agent my-agent --framework agent_framework`
+([Start a new project](https://docs.donkey-kit.dev/cli/new.md)).
+
 ## Quickstart
 
 ```python

@@ -65,7 +65,7 @@ jobs:
           work="$RUNNER_TEMP/dependabot-security"
           # Exit 0 eligible, 1 not eligible (a normal outcome), 2 unreadable input.
           set +e
-          verdict=$(python3 scripts/classify_dependabot_pr.py \
+          verdict=$(python3 python/scripts/classify_dependabot_pr.py \
             --pull "$work/pull.json" --files "$work/files.tsv" \
             --base-lock "$work/base-lock.json" --head-lock "$work/head-lock.json")
           status=$?

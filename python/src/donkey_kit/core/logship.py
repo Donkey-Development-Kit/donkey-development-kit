@@ -73,7 +73,9 @@ _VALUE_LIMIT = 256
 # the approval span event; ``excerpt`` would mask an email-shaped approver.
 _VERBATIM = frozenset({"donkey.approval.approved_by", "donkey.approval.rejected_by"})
 
-# True once a Donkey with ``telemetry`` and ``telemetry_logs`` on has been built.
+# True once a Donkey with ``telemetry`` and ``telemetry_logs`` on has been built. Sticky:
+# one provider serves the process, so a later client with logs off must not switch off
+# the records an earlier client asked for (#2256).
 _enabled = False
 # Builds at most one provider per process (one exporter, one batch thread).
 _configured = False
@@ -182,8 +184,8 @@ def configure_log_export(config: DonkeyConfig) -> None:
     - else, with ``telemetry_install_global``, installs it as the global provider;
     - else keeps it DDK-scoped and leaves the global provider unchanged."""
     global _enabled, _configured, _scoped_logger
-    _enabled = config.telemetry and config.telemetry_logs
-    if _configured or not _enabled:
+    _enabled = _enabled or (config.telemetry and config.telemetry_logs)
+    if _configured or not (config.telemetry and config.telemetry_logs):
         return
     provider = _build_provider(config)
     if provider is None:

@@ -6,7 +6,10 @@ describe it. So the chain is: changed code -> surface -> docs page -> videos on
 that page. A PR that changes such code must also re-record and republish the
 video first: the video-making skill's ``gallery/publish.sh`` rewrites the
 video's entry in ``website/public/videos.json`` (its ``dur`` and ``mb``), and
-that changed entry in the PR's diff is the proof. Unlike the docs-sync
+that changed entry in the PR's diff is the proof. A video entry may carry a ``code`` list of
+globs (relative to ``python/src/donkey_kit/``) naming the code it actually shows; the video
+is then stale only when a changed file matches one, so code its page describes but it does
+not show (another framework's starter, #2231) leaves it alone. Unlike the docs-sync
 reminder this is a gate: it exits 1 when any published video is stale.
 
 A video with no entry in ``website/public/videos.json`` at the base is "coming
@@ -18,6 +21,7 @@ soon": nothing is published to go stale, so it never blocks.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
 import subprocess
@@ -25,7 +29,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from check_docs_sync import _DEFAULT_ROOT, SURFACES, changed_files
+from check_docs_sync import _DEFAULT_ROOT, _SRC, SURFACES, changed_files
 
 _MAP = "website/data/videos.json"
 _MANIFEST = "website/public/videos.json"
@@ -75,6 +79,13 @@ def stale_videos(
     found: list[Stale] = []
     for video, entry in video_map.items():
         code_changed = touched.get(str(entry.get("page")), set())
+        shown = entry.get("code")
+        if isinstance(shown, list):
+            code_changed = {
+                path
+                for path in code_changed
+                if any(fnmatch.fnmatchcase(path, _SRC + str(glob)) for glob in shown)
+            }
         published = video in before
         if code_changed and published and after.get(video) == before[video]:
             found.append(Stale(video, str(entry.get("title")), tuple(sorted(code_changed))))
@@ -87,6 +98,14 @@ def _git_json(root: Path, ref: str, path: str) -> dict[str, dict[str, object]]:
         ["git", "show", f"{ref}:{path}"], cwd=root, capture_output=True, text=True, check=False
     )
     return json.loads(result.stdout) if result.returncode == 0 else {}
+
+
+def _merge_base(root: Path, base: str, head: str) -> str:
+    """The commit ``head`` branched from ``base`` at, or ``base`` when git finds none."""
+    result = subprocess.run(
+        ["git", "merge-base", base, head], cwd=root, capture_output=True, text=True, check=False
+    )
+    return result.stdout.strip() if result.returncode == 0 and result.stdout.strip() else base
 
 
 def _report(found: list[Stale]) -> None:
@@ -124,7 +143,10 @@ def main(argv: list[str] | None = None) -> int:
 
     changed = changed_files(args.root, args.base, args.head)
     video_map = _git_json(args.root, args.head, _MAP)
-    before = _git_json(args.root, args.base, _MANIFEST).get("videos", {})
+    # The baseline is the manifest where the branch left its base, the same commit
+    # ``changed_files`` diffs from, so a base that moved on does not change the verdict.
+    fork = _merge_base(args.root, args.base, args.head)
+    before = _git_json(args.root, fork, _MANIFEST).get("videos", {})
     after = _git_json(args.root, args.head, _MANIFEST).get("videos", {})
 
     found = stale_videos(changed, video_map, before, after)

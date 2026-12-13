@@ -166,3 +166,20 @@ async def test_declined_surfaces_are_not_blocked_on_verification(
             await result
     assert alternative in str(excinfo.value)
     assert "blocked on verification" not in str(excinfo.value)
+
+
+@pytest.mark.parametrize(
+    "ref",
+    ["g/../x", "g/a?x/1.0.0", "g/a#/1.0.0", "g/a/1.0.0?q", "com.acme/a b/1.0.0", "..//1.0.0"],
+)
+def test_an_asset_ref_with_a_segment_that_rewrites_the_path_is_refused(ref: str) -> None:
+    """``AssetRef.parse`` feeds Exchange URL paths, so each segment is checked (#2252)."""
+    with pytest.raises(ValueError):
+        AssetRef.parse(ref)
+
+
+def test_an_asset_ref_keeps_reverse_dns_uuid_and_semver_segments() -> None:
+    ref = AssetRef.parse("68ef9520-24e9-4cf2-b2f5-620025690913/mcp_support.v2/1.0.0-rc.1+build.5")
+
+    assert ref.asset_id == "mcp_support.v2"
+    assert ref.version == "1.0.0-rc.1+build.5"

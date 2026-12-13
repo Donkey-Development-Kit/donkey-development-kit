@@ -117,3 +117,4 @@ is not rewritten.
 | [0039](0039-compile-only-httpx-cap-for-upstream-ceiling.md) | A compile-only cap may hold the agent_framework locks while an upstream cap is open (amends 0007) | Accepted | #2080 |
 | [0040](0040-bot-merges-npm-security-lock-bumps.md) | A bot merges a Dependabot security PR that only bumps a patch or stable minor in the website npm lock, into `develop` (amends 0027) | Accepted | #2083 |
 | [0041](0041-a-refused-native-resume-refuses-the-pause.md) | A native resume refused for another user refuses the pause for good (amends 0038) | Accepted | #2085 |
+| [0042](0042-mcp-starter-on-the-official-mcp-sdk-2x.md) | The `donkey new mcp` starter runs on the official MCP SDK's 2.x server, floored at `mcp>=2.0` | Proposed | #2194 |

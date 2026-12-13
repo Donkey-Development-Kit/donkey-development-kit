@@ -353,6 +353,47 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.12",),
         "starter-templates(adk)",
     ),
+    # The `donkey new mcp` server starter (#2194): `[cli]` plus the generated
+    # project's own `mcp>=2.0` floor (ADR 0042). The SDK's `[mcp]` extra is the
+    # 1.x-compatible client binding, so the starter names its floor itself.
+    Combo(
+        "mcp-starter-template",
+        ("cli",),
+        True,
+        ("3.12",),
+        "mcp-starter-template",
+        requirements=("mcp>=2.0",),
+    ),
+    Combo(
+        "starter-templates-strands",
+        ("llm", "cli", "local", "a2a", "strands"),
+        True,
+        ("3.12",),
+        "starter-templates(strands)",
+    ),
+    Combo(
+        "starter-templates-agent_framework",
+        ("llm", "cli", "local", "a2a", "agent_framework"),
+        True,
+        ("3.12",),
+        "starter-templates(agent_framework)",
+        # Compile-only cap, same as agent-framework-middleware above (#2080).
+        requirements=("httpx<0.29",),
+    ),
+    Combo(
+        "starter-templates-llamaindex",
+        ("llm", "cli", "local", "a2a", "llamaindex"),
+        True,
+        ("3.12",),
+        "starter-templates(llamaindex)",
+    ),
+    Combo(
+        "starter-templates-anthropic",
+        ("llm", "cli", "local", "a2a", "anthropic"),
+        True,
+        ("3.12",),
+        "starter-templates(anthropic)",
+    ),
     # Tool-only locks (#763): no extras, no dev group, no donkey-kit deps.
     Combo(
         "release",

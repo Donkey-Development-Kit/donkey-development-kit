@@ -101,9 +101,11 @@ the ledger status of the adapter's default factory, so the ADK card rates
     `donkey.llm.client()` → `openai.AsyncOpenAI` (or `OpenAI` with `sync=True`)
   
 
-LangGraph, the OpenAI Agents SDK and Google ADK also have a runnable starter
+LangGraph, the OpenAI Agents SDK, Google ADK, Strands Agents, Microsoft Agent Framework, LlamaIndex and the Anthropic SDK also have a runnable starter
 project: `donkey new agent NAME --framework <extra>` ([Start a new
-project](https://docs.donkey-kit.dev/cli/new.md)).
+project](https://docs.donkey-kit.dev/cli/new.md)). To serve tools instead, `donkey new mcp NAME` writes a
+starter MCP server on the official MCP SDK (`mcp>=2.0`), which any of these
+frameworks can call through [tool access](https://docs.donkey-kit.dev/tool-access.md).
 
 ## The shape is the same everywhere
 

@@ -20,6 +20,7 @@ contract; ``donkey.py`` (the orchestrator) imports it lazily inside
 from __future__ import annotations
 
 import contextlib
+import weakref
 from collections.abc import Iterator, Sequence
 from typing import Any, cast
 
@@ -103,8 +104,8 @@ class _FixtureTransport(httpx.AsyncBaseTransport, httpx.BaseTransport):
 
     ``times`` counts logical calls, not wire sends: the SDK's own retry loop
     re-sends the *same* ``httpx.Request`` object, and a retryable injected shape
-    (503) would otherwise burn one count per retry. Keying the 'already served'
-    check on request identity means the whole retry sequence of one logical call
+    (503) would otherwise burn one count per retry. Remembering the served
+    request means the whole retry sequence of one logical call
     consumes exactly one count.
     """
 
@@ -112,15 +113,17 @@ class _FixtureTransport(httpx.AsyncBaseTransport, httpx.BaseTransport):
         self._inner = inner
         self._fixture = fixture
         self._countdown = countdown
-        # Identity of the last request we served, so its retries stay served
-        # without decrementing the shared countdown again.
-        self._served_id: int | None = None
+        # The requests we served, so their retries stay served without decrementing the
+        # shared countdown again. Held weakly, by the object: an ``id()`` is reused once
+        # the request is collected (#2267), and a mark in ``request.extensions`` would be
+        # copied onto a rewritten request a refusal handler sends as a new call.
+        self._served: weakref.WeakSet[httpx.Request] = weakref.WeakSet()
 
     def _should_serve(self, request: httpx.Request) -> bool:
-        if self._served_id == id(request):
+        if request in self._served:
             return True  # a retry of an already-counted logical call
         if self._countdown.take():
-            self._served_id = id(request)
+            self._served.add(request)
             return True
         return False
 

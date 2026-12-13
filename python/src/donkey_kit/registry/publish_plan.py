@@ -51,6 +51,7 @@ from typing import Any
 
 from ..core.config import LOCAL_TOML_NAME, TOML_NAME
 from ..core.endpoints import url_credential_problem
+from ._ids import is_exchange_id
 from .publication import content_digest
 from .remedy import scaffold_command, set_argument
 from .scan import SCAN_FORMAT, ScanIssue, ScanResult
@@ -222,6 +223,13 @@ def plan_publication(  # noqa: C901
         if declared.present or not (result.agents or result.mcp_servers)
         else f"; `{scaffold_command(root, sets=sets)}` adds the table with it"
     )
+    if group_id and not is_exchange_id(group_id):
+        declared.issue(
+            "invalid-publication",
+            "donkey.publication",
+            f"group_id {group_id!r} is not a valid Exchange group id: use letters, digits, "
+            "'.', '_' and '-', with no '..'",
+        )
     if not group_id:
         declared.issue(
             "missing-group-id",
@@ -258,6 +266,15 @@ def plan_publication(  # noqa: C901
     for service_id, kind, content in services:
         known.add(service_id)
         entry = declared.asset(service_id)
+        asset_id = entry.get("asset_id") or service_id
+        if not is_exchange_id(asset_id):
+            declared.issue(
+                "invalid-publication",
+                f"publication asset {service_id}",
+                f"asset_id {asset_id!r} is not a valid Exchange asset id: use letters, digits, "
+                "'.', '_' and '-', with no '..'; set asset_id in this asset's table",
+                path=declared.declared_in.get(service_id, ""),
+            )
         name = entry.get("name") or service_id
         description = entry.get("description") or content.get("description")
         protocol_version: str | None = None
@@ -295,7 +312,7 @@ def plan_publication(  # noqa: C901
                 service_id=service_id,
                 type=kind,
                 group_id=group_id,
-                asset_id=entry.get("asset_id") or service_id,
+                asset_id=asset_id,
                 version=entry.get("version") or declared.version,
                 name=name,
                 description=description,

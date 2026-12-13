@@ -2,10 +2,12 @@
 (#2185, epic #2183).
 
 Templates are plain files shipped as package data under
-``donkey_kit/cli/_templates/agent/<framework>/``: one directory per supported
-framework, named by the pyproject extra (``langgraph``, ``openai-agents``,
-``adk``). A template is a real, valid file with its default values, so CI can
-type-check and run it directly; only non-code files carry tokens.
+``donkey_kit/cli/_templates/<kind>/``. The ``agent`` kind has one directory per
+supported framework, named by the pyproject extra (``langgraph``,
+``openai-agents``, ``adk``). The ``mcp`` kind (#2194) is a single directory: the
+``donkey new mcp`` server on the official MCP SDK. A template is a real, valid
+file with its default values, so CI can type-check and run it directly; only
+non-code files carry tokens.
 
 Rendering is :class:`string.Template` substitution over a fixed token set, so
 no new runtime dependency is needed and the output is deterministic: no
@@ -19,7 +21,7 @@ timestamps, no absolute paths, files in sorted order. The tokens are:
     project's floor (``donkey-kit[...]>=$donkey_kit_version``). A floor, never
     a ceiling (extras policy, ``docs/dependencies.md``).
 ``$framework``
-    The framework's extra name.
+    The framework's extra name (``agent`` templates only).
 
 A literal ``$`` in a template is written ``$$``. A token that is not in the set
 raises :class:`TemplateError`, so a typo in a template fails its tests, not a
@@ -53,7 +55,9 @@ __all__ = [
     "RESERVED_NAMES",
     "TemplateError",
     "frameworks",
+    "mcp_template_root",
     "render",
+    "render_mcp",
     "template_root",
     "validate_name",
 ]
@@ -96,6 +100,11 @@ def validate_name(name: str) -> str | None:
 def template_root() -> Traversable:
     """The packaged ``_templates/agent`` directory. A seam for tests."""
     return resources.files("donkey_kit.cli") / "_templates" / "agent"
+
+
+def mcp_template_root() -> Traversable:
+    """The packaged ``_templates/mcp`` directory (#2194). A seam for tests."""
+    return resources.files("donkey_kit.cli") / "_templates" / "mcp"
 
 
 def _supported_extras() -> frozenset[str]:
@@ -146,6 +155,26 @@ def render(framework: str, name: str, root: Traversable | None = None) -> dict[s
     if framework not in frameworks(base) or not directory.is_dir():
         raise TemplateError(f"no starter template for {framework!r}")
     tokens = {"project_name": name, "donkey_kit_version": __version__, "framework": framework}
+    return _render_tree(directory, tokens)
+
+
+def render_mcp(name: str, root: Traversable | None = None) -> dict[str, str]:
+    """The files of the ``donkey new mcp`` starter for project ``name`` (#2194).
+
+    As :func:`render`, with the tokens ``$project_name`` and
+    ``$donkey_kit_version`` only: the MCP starter names no framework extra.
+
+    Raises:
+        TemplateError: The template is missing, or holds an unknown token or an
+            unreadable file.
+    """
+    directory = root if root is not None else mcp_template_root()
+    if not directory.is_dir():
+        raise TemplateError("no MCP server starter template is packaged")
+    return _render_tree(directory, {"project_name": name, "donkey_kit_version": __version__})
+
+
+def _render_tree(directory: Traversable, tokens: dict[str, str]) -> dict[str, str]:
     rendered: dict[str, str] = {}
     for relative, text in sorted(_walk(directory, "", 0).items()):
         try:

@@ -27,6 +27,7 @@ from ..core.errors import AuthError, ConfigError, RegistryError
 from ..core.excerpt import excerpt
 from ..core.transport import DonkeyAsyncClient
 from . import _scopes
+from ._ids import segment
 from .criteria import Check, GovernanceCriteria, GovernanceReport, evaluate
 from .models import AgentHandle, AssetRef, AssetType, LlmMetadata, McpServerHandle
 
@@ -45,7 +46,14 @@ _PAGE_MAX = 250
 # The most pages one search() reads (#1983): 10,000 assets at the largest page.
 _SEARCH_PAGES_MAX = 40
 _GLOB = re.compile(r"[*?\[]")
+
+
 # API Governance's conformance stats for one asset version (docs/verified-apis.md §6, #1298).
+def _path(asset: AssetRef) -> str:
+    """``group/asset/version`` as URL path segments, each one escaped (#2252)."""
+    return "/".join(segment(part) for part in (asset.group_id, asset.asset_id, asset.version))
+
+
 _GOVERNANCE_TARGETS = "/governance/xapi/api/v1/stats/organization/targets"
 # The SDK's discovery types → Exchange's ``type`` values. ``a2a-agent`` has no
 # Exchange type of its own: an A2A agent publishes as ``agent`` (#1260). ``llm``
@@ -649,7 +657,7 @@ class ExchangeRegistry:
         ]
         try:
             body = await self._get(
-                f"/exchange/api/v2/assets/{asset.group_id}/{asset.asset_id}/{asset.version}",
+                f"/exchange/api/v2/assets/{_path(asset)}",
                 what=f"Exchange asset {asset.coordinates}",
                 scope=_scopes.EXCHANGE_READ,
             )
@@ -685,7 +693,7 @@ class ExchangeRegistry:
             # Without ``organization`` the read looks in the root organization and
             # finds nothing for a business group's asset.
             body = await self._get(
-                f"{_GOVERNANCE_TARGETS}/{asset.group_id}/{asset.asset_id}/{asset.version}",
+                f"{_GOVERNANCE_TARGETS}/{_path(asset)}",
                 params={"organization": str(self._cfg.org_id)},
                 what=f"the conformance reports of {asset.coordinates}",
                 scope=_scopes.EXCHANGE_READ,

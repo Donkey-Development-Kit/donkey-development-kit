@@ -382,3 +382,21 @@ def test_framework_release_watch_matches_the_script_paths_it_runs() -> None:
     }
     assert {"package", "replay"} <= set(triggers["workflow_dispatch"]["inputs"])
     assert triggers["schedule"] == [{"cron": "30 5 * * *"}]
+
+
+def test_a_piped_run_body_sets_pipefail() -> None:
+    """A step's default shell has no ``pipefail``, so ``cmd | tee`` hides ``cmd``'s
+    failure. Any ``run:`` body that pipes into ``tee`` must set it (#2258)."""
+    if not _WORKFLOWS.is_dir():
+        pytest.skip("not a repo checkout (no .github/workflows)")
+    offenders: list[str] = []
+    for path in sorted(_WORKFLOWS.glob("*.yml")):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for job_name, job in (workflow.get("jobs") or {}).items():
+            for step in job.get("steps") or []:
+                run = step.get("run")
+                if not isinstance(run, str) or not re.search(r"\|\s*tee\b", run):
+                    continue
+                if step.get("shell") != "bash" and not re.search(r"set\s+-\w*o\s+pipefail", run):
+                    offenders.append(f"{path.name}:{job_name}:{step.get('name')}")
+    assert not offenders, offenders

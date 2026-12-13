@@ -586,6 +586,13 @@ def test_factory_caller_kwargs_override_connection_defaults(
         warnings.simplefilter("ignore")
         factory(*f.args, **{f.override_key: f.override_value})
 
+    if f.module == "strands":
+        # Strands' client_args is a dict the caller adds to; it never replaces the
+        # governed client, so the caller's key lands beside http_client (#2266).
+        merged = captured[f.override_key]
+        assert merged["sentinel"] is f.override_value["sentinel"]
+        assert merged["http_client"] is not None
+        return
     assert captured[f.override_key] is f.override_value
 
 

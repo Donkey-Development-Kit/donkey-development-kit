@@ -282,3 +282,36 @@ def test_a_project_directory_gets_no_hint(repo: Path, anypoint: FakeAnypoint) ->
     assert result.exit_code == 1
     assert "missing-target" in result.stderr
     assert "pass --service" not in result.stderr
+
+
+def test_a_donkey_new_mcp_starter_plans_once_its_placeholders_are_filled(
+    repo: Path, anypoint: FakeAnypoint
+) -> None:
+    # #2194: the generated server is a real `donkey expose` input. Fill what the
+    # README tells the user to fill, name the gateway, and the dry run plans it.
+    made = runner.invoke(app, ["new", "mcp", "order-tools", "--dir", str(repo / "gen")])
+    project = repo / "gen" / "order-tools"
+    assert made.exit_code == 0, made.output
+    toml = project / ".donkey-kit.toml"
+    values = {
+        "transport": "streamable-http",
+        "endpoint": "https://orders.example.invalid/mcp",
+        "version": "0.1.0",
+    }
+    lines = toml.read_text(encoding="utf-8").splitlines(keepends=True)
+    for key, value in values.items():
+        (at,) = [i for i, line in enumerate(lines) if line.startswith(f"# {key} = ")]
+        lines[at] = f'{key} = "{value}"\n'
+    toml.write_text("".join(lines), encoding="utf-8")
+    named = runner.invoke(
+        app, ["scaffold", str(project), "--expose", "--set", f"expose.target={GATEWAY}"]
+    )
+    assert named.exit_code == 0, named.output
+
+    result = runner.invoke(app, ["expose", "--dry-run", str(project)])
+
+    assert result.exit_code == 0, result.output
+    steps = [" ".join(line.split()) for line in result.output.splitlines()]
+    assert f"· instance planned would create starter-mcp on {GATEWAY}" in steps
+    assert "would expose MCP server starter-mcp (dry run: nothing was changed)" in result.output
+    assert anypoint.writes() == []

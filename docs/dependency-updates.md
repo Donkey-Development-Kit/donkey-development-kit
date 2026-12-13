@@ -122,8 +122,8 @@ A bot PR merges itself when all of these hold:
    `develop` before it merges.
 4. It does not touch `python/`. Renovate ignores that path. The Python lock
    moves only through `lock-refresh.yml`.
-5. It does not update an action that runs with a credential: one a workflow
-   hands a secret, one in a job that mints an OIDC token, or
+5. It does not update an action that runs with a credential: any action in a job
+   that reads a secret, runs in an environment or mints an OIDC token, or
    `actions/upload-pages-artifact`. Those updates come as one
    `github-actions-privileged` PR, and a maintainer merges it
    ([ADR 0036](adr/0036-no-bot-merge-of-credentialed-actions.md), #1980).

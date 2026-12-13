@@ -66,10 +66,12 @@ Build = Callable[..., tuple[ExposePlan, ScanResult]]
 
 @pytest.fixture
 def build(tmp_path: Path) -> Build:
-    def write(service: str = MCP, expose_toml: str = EXPOSE) -> tuple[ExposePlan, ScanResult]:
+    def write(
+        service: str = MCP, expose_toml: str = EXPOSE, version: str = "1.0.0"
+    ) -> tuple[ExposePlan, ScanResult]:
         (tmp_path / "app.py").write_text(SOURCE, encoding="utf-8")
         (tmp_path / ".donkey-kit.toml").write_text(
-            '[donkey.publication]\nversion = "1.0.0"\n\n'
+            f'[donkey.publication]\nversion = "{version}"\n\n'
             f'[donkey.mcp_servers.{MCP}]\ntransport = "streamable-http"\n'
             f'endpoint = "{MCP_UPSTREAM}"\n\n'
             f'[donkey.agents.{AGENT}]\nprotocol = "a2a_v1"\nendpoint = "{AGENT_UPSTREAM}"\n'
@@ -176,6 +178,28 @@ async def test_an_mcp_server_is_published_created_governed_and_deployed(
         "environmentId": ENV,
         "environmentName": "Sandbox",
     }
+
+
+async def test_a_version_bump_without_new_content_puts_the_instance_on_the_published_version(
+    build: Build, anypoint: FakeAnypoint, http: httpx.AsyncClient
+) -> None:
+    """The bump publishes nothing (same digest), so the instance must name the version
+    Exchange has, not the planned one that does not exist (#2250)."""
+    anypoint.exchange.publish(ORG, MCP, "1.0.0", build()[0].asset.digest)  # type: ignore[union-attr]
+    bumped = build(version="1.1.0")
+
+    dry = await _run(bumped, http, dry_run=True)
+    registry = next(s for s in dry.steps if s.name == "registry")
+    assert registry.status == "present"
+    assert "1.1.0" in registry.detail and "1.0.0" in registry.detail
+
+    report = await _run(bumped, http)
+
+    assert report.ok
+    assert _sent(anypoint, "POST", f"{APIM}/apis")["spec"]["version"] == "1.0.0"
+    assert list(anypoint.exchange.assets[(ORG, MCP)]) == ["1.0.0"]
+    # A re-run converges: the instance already sits on the published version.
+    assert _statuses(await _run(bumped, http))["instance"] == "present"
 
 
 async def test_a_rerun_changes_nothing(

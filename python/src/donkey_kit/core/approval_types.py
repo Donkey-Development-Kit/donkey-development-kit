@@ -17,6 +17,7 @@ The module sits just above ``errors`` so that ``step_up`` can subclass
 
 from __future__ import annotations
 
+import copy
 import inspect
 import struct
 import time
@@ -69,14 +70,64 @@ class Approval:
     native: Any = field(default=None, compare=False, repr=False)
 
     def __post_init__(self) -> None:
-        from types import MappingProxyType
+        object.__setattr__(self, "arguments", _Arguments(_snapshot(dict(self.arguments))))
 
-        object.__setattr__(self, "arguments", MappingProxyType(_snapshot(dict(self.arguments))))
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Pickle without ``native``: the framework's own pause object belongs to the
+        process that holds it and is not picklable in general (#2269)."""
+        return (
+            _rebuild_approval,
+            (
+                self.id,
+                self.tool,
+                dict(self.arguments),
+                self.risk,
+                self.correlation_id,
+                self.requested_at,
+                self.expires_at,
+            ),
+        )
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Approval:
+        """A copy that shares ``native`` (the live framework pause) and detaches the rest."""
+        return Approval(
+            self.id,
+            self.tool,
+            dict(self.arguments),
+            self.risk,
+            self.correlation_id,
+            self.requested_at,
+            self.expires_at,
+            native=self.native,
+        )
 
     @property
     def expired(self) -> bool:
         """True once ``expires_at`` has passed: the approval can no longer be resolved."""
         return time.time() >= self.expires_at
+
+
+class _Arguments(dict[str, Any]):
+    """A read-only ``dict``: a mapping every mutator refuses, that still pickles, copies
+    and passes ``dataclasses.asdict``, which a ``MappingProxyType`` does not (#2269)."""
+
+    __slots__ = ()
+
+    def _refuse(self, *_a: object, **_k: object) -> Any:  # noqa: ANN401
+        raise TypeError("an approval's arguments are read-only")
+
+    __setitem__ = __delitem__ = __ior__ = _refuse
+    clear = pop = popitem = setdefault = update = _refuse
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return (_Arguments, (dict(self),))
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> _Arguments:
+        return _Arguments(copy.deepcopy(dict(self), memo))
+
+
+def _rebuild_approval(*fields: Any) -> Approval:
+    return Approval(*fields)
 
 
 def _snapshot(value: Any, active: set[int] | None = None) -> Any:  # noqa: ANN401

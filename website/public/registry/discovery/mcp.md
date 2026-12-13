@@ -16,7 +16,7 @@ binds only the tools it needs rather than the entire catalog. It returns a
 tool objects. Name search and asset type are filters on the lower-level
 [`donkey.registry.search()`](#registry-search).
 
-Video: [Discovery in Exchange](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-discovery.mp4) (1:08)
+Video: [Discovery in Exchange](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-discovery.mp4) (1:10)
 
 ## The two most common calls
 

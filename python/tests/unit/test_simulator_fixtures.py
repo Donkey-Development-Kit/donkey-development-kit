@@ -155,3 +155,42 @@ def test_success_carries_the_gateway_routing_headers() -> None:
     h = fx.load("success").headers
     assert h["x-llm-proxy-llm-provider"] == "openai"
     assert h.get("content-type", "").startswith("application/json")
+
+
+def test_simulate_serves_exactly_times_refusals_however_requests_are_collected() -> None:
+    """The retry check marks the request instead of comparing ``id()``, which a new
+    request can reuse once the served one is collected (#2267)."""
+    import gc
+
+    import httpx
+
+    from donkey_kit.simulator.inject import _Countdown, _FixtureTransport
+
+    fixture = fx.Fixture(
+        shape="t", status=429, body=b"{}", content_type="application/json", headers={}
+    )
+    inner = httpx.MockTransport(lambda request: httpx.Response(200, request=request))
+    transport = _FixtureTransport(inner, fixture, _Countdown(2))
+    statuses: list[int] = []
+    for _ in range(5):
+        request = httpx.Request("POST", "https://gw.example.internal/v1/chat/completions")
+        statuses.append(transport.handle_request(request).status_code)
+        del request  # the next request may land at the same address
+        gc.collect()
+    assert statuses == [429, 429, 200, 200, 200]
+
+
+def test_a_retry_of_the_served_request_does_not_use_up_another_count() -> None:
+    import httpx
+
+    from donkey_kit.simulator.inject import _Countdown, _FixtureTransport
+
+    fixture = fx.Fixture(
+        shape="t", status=503, body=b"{}", content_type="application/json", headers={}
+    )
+    inner = httpx.MockTransport(lambda request: httpx.Response(200, request=request))
+    transport = _FixtureTransport(inner, fixture, _Countdown(1))
+    first = httpx.Request("POST", "https://gw.example.internal/v1/chat/completions")
+    assert [transport.handle_request(first).status_code for _ in range(3)] == [503, 503, 503]
+    second = httpx.Request("POST", "https://gw.example.internal/v1/chat/completions")
+    assert transport.handle_request(second).status_code == 200

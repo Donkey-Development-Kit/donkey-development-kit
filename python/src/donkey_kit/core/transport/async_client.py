@@ -17,6 +17,7 @@ from ..budget import Budget
 from ..config import DonkeyConfig
 from ..errors import PolicyViolation
 from ..identity import current_user
+from ..lastcall import current_last_call
 from ..reactions import Invoke, ReactionRun, RefusalHandlers
 from ..telemetry import GenAiSpan, genai_span, start_genai_span
 from .failures import _no_attempts
@@ -44,6 +45,9 @@ if TYPE_CHECKING:
 __all__ = ["DonkeyAsyncClient", "build_http_client"]
 
 _log = logging.getLogger(__name__)
+
+#: The request extension that records whether the SDK stamped credentials on it (#2279).
+_CREDENTIALED = "donkey_credentialed"
 
 
 class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
@@ -180,11 +184,14 @@ class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
             call_id = request.headers[self._call_id_header]
             supplied = await scope.headers(request)
             scope.validate(request)
+            request.extensions[_CREDENTIALED] = True
             request.headers.update(supplied)
             self._stamp(request)
             request.headers[self._call_id_header] = call_id
             return
-        if not self._stamp(request):
+        credentialed = self._stamp(request)
+        request.extensions[_CREDENTIALED] = credentialed
+        if not credentialed:
             return
         provider = self._token_provider
         token = await provider.token() if provider is not None else None
@@ -359,7 +366,11 @@ class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
                 response,
                 attempt=attempt,
                 attempts=attempts,
-                can_refresh=provider is not None and not refreshed_once,
+                # A 401 from an origin that was sent no credentials says nothing about
+                # the cached token: do not drop it or re-send there (#2279).
+                can_refresh=provider is not None
+                and not refreshed_once
+                and response.request.extensions.get(_CREDENTIALED, True),
                 gspan=gspan,
             )
             if isinstance(decision, Finish):
@@ -440,7 +451,7 @@ class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
                 and _is_streaming_success(response)
                 and isinstance(body, httpx.AsyncByteStream)
             ):
-                response.stream = _SpanClosingAsyncStream(body, gspan)
+                response.stream = _SpanClosingAsyncStream(body, gspan, current_last_call())
             else:
                 gspan.end()
         return response, violation

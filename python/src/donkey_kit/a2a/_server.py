@@ -440,6 +440,13 @@ def build_app(  # noqa: C901
     return app
 
 
+def _default_url(host: str, port: int) -> str:
+    """The card URL for a bind address: an IPv6 ``host`` is bracketed, as a URL
+    needs, so ``::1`` is ``http://[::1]:8000/`` and not an unparseable one (#2278)."""
+    shown = f"[{host}]" if ":" in host and not host.startswith("[") else host
+    return f"http://{shown}:{port}/"
+
+
 def serve(
     handler: Callable[..., Any],
     *,
@@ -469,7 +476,7 @@ def serve(
     """
     app = build_app(
         handler,
-        url=url or f"http://{host}:{port}/",
+        url=url or _default_url(host, port),
         version=version,
         telemetry=telemetry,
         correlation_header=correlation_header,

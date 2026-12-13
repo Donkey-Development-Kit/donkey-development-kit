@@ -32,6 +32,7 @@ from .runledger import (
     RunLedger,
     bind_run_ledger,
     checked_max_entries,
+    current_run_ledger,
     release_run_ledger,
 )
 from .runspan import begin_run_span, current_run_span, finish_run_span
@@ -292,7 +293,10 @@ class RunScope:
         span = current_run_span()
         if span is not None:
             # Roll up and score while this entry's run span and ledger are still bound.
-            finish_run_span(span, self._scorer, self.ledger)
+            # The ledger this entry bound, not ``self.ledger``: one object entered by
+            # two tasks keeps only the latest entry's ledger there (#2255).
+            own = current_run_ledger(self._surface() if self._surface is not None else None)
+            finish_run_span(span, self._scorer, own)
         pop_entry(self)
 
     def __enter__(self) -> str:

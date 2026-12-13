@@ -51,24 +51,39 @@ shape yet, and enumerating the allowed alternatives needs the discovery
 endpoint (upstream gap #3, out of scope per #202). So the model line diagnoses
 the verified ``model_not_found`` passthrough and prints its remediation, but
 does not list which other models are permitted.
+
+A project that ``donkey new`` generated (or any project that declares a
+``donkey-kit[<framework>]`` floor, or a ``donkey-kit`` and an ``mcp`` dependency
+as ``donkey new mcp`` writes, next to a ``.donkey-kit.toml``) also gets its own
+lines (#2196, #2245), read from the files in the project directory with no network
+call: the declared floor against the installed ``donkey-kit`` (for an MCP server,
+also its ``mcp`` floor against the installed ``mcp``), the ``.gitignore`` entry
+that keeps ``.donkey-kit.local.toml`` out of git, and what ``scan``, ``publish``
+and ``expose`` still need (the offline readiness of ``donkey scaffold``). A
+workflow that is not ready is an INFO line, not a failure: a fresh starter is not
+ready to publish by design.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
+from importlib import metadata
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 import typer
 
+from .. import __version__
 from ..core._wire import LLM_PROVIDER_HEADER, LLM_PROXY_HEADER_PREFIX
-from ..core.config import ConfigSource, DonkeyConfig
+from ..core.config import TOML_NAME, ConfigSource, DonkeyConfig
 from ..core.endpoints import allow_http_enabled, allow_http_setting, host_of
 from ..core.errors import (
     AuthError,
@@ -80,7 +95,14 @@ from ..core.errors import (
     UpstreamModelError,
     UpstreamRequestError,
 )
+from ..integrations import ADAPTERS
 from ._app import app
+from ._files import overlay_ignored
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:  # 3.10 has no stdlib tomllib; the [core] dep ``tomli`` backfills it.
+    import tomli as tomllib
 
 if TYPE_CHECKING:
     import httpx
@@ -575,6 +597,231 @@ def _unusable_host(cfg: DonkeyConfig) -> GatewayUnavailable:
     )
 
 
+_DEPENDENCY = re.compile(
+    r"^\s*donkey-kit(?![\w.-])\s*(?:\[(?P<extras>[^\]]*)\])?\s*(?P<spec>[^;]*)", re.IGNORECASE
+)
+#: The official MCP SDK, the one dependency of a ``donkey new mcp`` server (ADR 0042).
+_MCP_DEPENDENCY = re.compile(
+    r"^\s*mcp(?![\w.-])\s*(?:\[[^\]]*\])?\s*(?P<spec>[^;]*)", re.IGNORECASE
+)
+_FLOOR = re.compile(r">=\s*(?P<version>\d+(?:\.\d+)*)")
+#: ``.gitignore`` lines that keep the local overlay (it holds credentials) out of git.
+_OVERLAY_IGNORES = frozenset(
+    {".donkey-kit.local.toml", "/.donkey-kit.local.toml", "*.local.toml", "/*.local.toml"}
+)
+
+
+@dataclass(frozen=True)
+class _Project:
+    """A generated project: the distribution name, its kind (the framework extra
+    of a ``donkey new agent`` project, ``mcp`` for a ``donkey new mcp`` server),
+    the ``donkey-kit`` floor and, for an MCP server, the ``mcp`` floor (``None``
+    when it declares none)."""
+
+    name: str
+    kind: str
+    floor: str | None
+    mcp_floor: str | None = None
+
+
+@dataclass(frozen=True)
+class _Dependency:
+    """One scanned requirement: its framework extras (``donkey-kit`` only) and floor."""
+
+    frameworks: tuple[str, ...]
+    floor: str | None
+
+
+def _scan_dependencies(requirements: object) -> tuple[_Dependency | None, _Dependency | None]:
+    """The ``donkey-kit`` and ``mcp`` requirements among ``requirements``, each
+    ``None`` when absent."""
+    known = {spec.extra for spec in ADAPTERS.values() if spec.conformance_tested}
+    kit: _Dependency | None = None
+    mcp: _Dependency | None = None
+    for requirement in requirements if isinstance(requirements, list) else ():
+        if not isinstance(requirement, str):
+            continue
+        if (match := _DEPENDENCY.match(requirement)) is not None:
+            extras = {e.strip().lower() for e in (match["extras"] or "").split(",")}
+            at_least = _FLOOR.search(match["spec"])
+            kit = _Dependency(
+                tuple(sorted(extras & known)), at_least["version"] if at_least else None
+            )
+        elif (match := _MCP_DEPENDENCY.match(requirement)) is not None:
+            at_least = _FLOOR.search(match["spec"])
+            mcp = _Dependency((), at_least["version"] if at_least else None)
+    return kit, mcp
+
+
+def _read_project(directory: Path) -> _Project | None:
+    """The project in ``directory``, or ``None`` when it is not one.
+
+    A project is a ``pyproject.toml`` beside a ``.donkey-kit.toml`` that depends
+    on ``donkey-kit`` and either names a conformance-tested framework extra (a
+    ``donkey new agent`` project) or also depends on ``mcp`` (a ``donkey new mcp``
+    server). Anything unreadable is not a project: doctor never fails on a file
+    it was not asked about."""
+    try:
+        data = tomllib.loads((directory / "pyproject.toml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return None
+    if not (directory / TOML_NAME).is_file():
+        return None
+    project = data.get("project")
+    if not isinstance(project, dict):
+        return None
+    kit, mcp = _scan_dependencies(project.get("dependencies") or ())
+    if kit is None or not (kit.frameworks or mcp is not None):
+        return None
+    name = str(project.get("name") or directory.name)
+    if kit.frameworks:
+        return _Project(name, kit.frameworks[0], kit.floor)
+    return _Project(name, "mcp", kit.floor, mcp.floor if mcp else None)
+
+
+def _release(version: str) -> tuple[int, ...] | None:
+    """The numeric release segment of ``version`` (``0.5.1rc1`` is ``(0, 5, 1)``)."""
+    match = re.match(r"\d+(?:\.\d+)*", version)
+    return tuple(int(part) for part in match[0].split(".")) if match else None
+
+
+def _is_prerelease(version: str) -> bool:
+    """Whether ``version`` is an alpha, beta, release candidate or dev build (PEP 440)."""
+    return bool(
+        re.match(r"\d+(?:\.\d+)*[.\-_]?(?:a|b|c|rc|alpha|beta|pre|preview|dev)", version.lower())
+    )
+
+
+def _older(installed: str, floor: str) -> bool | None:
+    """Whether ``installed`` does not satisfy ``>=floor``, or ``None`` when either
+    has no readable release. A pre-release of the floor's own release sorts before
+    it, so ``0.6.0rc1`` is older than ``>=0.6.0`` (#2282)."""
+    have, want = _release(installed), _release(floor)
+    if have is None or want is None:  # pragma: no cover - the regex guarantees digits
+        return None
+    width = max(len(have), len(want))
+    pad = (0,) * width
+    have, want = (have + pad)[:width], (want + pad)[:width]
+    if have != want:
+        return have < want
+    return _is_prerelease(installed) and not _is_prerelease(floor)
+
+
+def _requirement(project: _Project) -> str:
+    """``donkey-kit`` with the project's extra, as its pyproject writes it."""
+    return "donkey-kit" if project.kind == "mcp" else f"donkey-kit[{project.kind}]"
+
+
+def _mcp_floor_check(project: _Project) -> DoctorCheck | None:
+    """The ``mcp`` SDK floor of a ``donkey new mcp`` server against the installed
+    ``mcp``; nothing for an agent project. An SDK that is not installed here is
+    information, not a failure: the server may run in another environment."""
+    if project.kind != "mcp":
+        return None
+    if project.mcp_floor is None:
+        return DoctorCheck("mcp floor", Level.INFO, "the project declares no mcp version floor")
+    try:
+        installed = metadata.version("mcp")
+    except metadata.PackageNotFoundError:
+        return DoctorCheck(
+            "mcp floor", Level.INFO, f"mcp>={project.mcp_floor}; mcp is not installed here"
+        )
+    older = _older(installed, project.mcp_floor)
+    if older is None:  # pragma: no cover - the regex guarantees digits
+        return DoctorCheck(
+            "mcp floor", Level.INFO, f"mcp>={project.mcp_floor}, installed {installed}"
+        )
+    if older:
+        return DoctorCheck(
+            "mcp floor",
+            Level.FAIL,
+            f"installed mcp {installed} is older than the project's floor {project.mcp_floor}",
+            f'upgrade it: pip install -U "mcp>={project.mcp_floor}"',
+        )
+    return DoctorCheck(
+        "mcp floor", Level.OK, f"installed mcp {installed} meets >={project.mcp_floor}"
+    )
+
+
+def _floor_check(project: _Project) -> DoctorCheck:
+    if project.floor is None:
+        return DoctorCheck("floor", Level.INFO, "the project declares no donkey-kit version floor")
+    older = _older(__version__, project.floor)
+    if older is None:  # pragma: no cover - the regex guarantees digits
+        return DoctorCheck(
+            "floor", Level.INFO, f"donkey-kit>={project.floor}, installed {__version__}"
+        )
+    if older:
+        return DoctorCheck(
+            "floor",
+            Level.FAIL,
+            f"installed donkey-kit {__version__} is older than the project's floor {project.floor}",
+            f'upgrade it: pip install -U "{_requirement(project)}>={project.floor}"',
+        )
+    return DoctorCheck(
+        "floor", Level.OK, f"installed donkey-kit {__version__} meets >={project.floor}"
+    )
+
+
+def _gitignore_check(directory: Path) -> DoctorCheck:
+    ignored = overlay_ignored(directory)
+    if ignored is None:  # not in a git work tree: read the project's own .gitignore
+        try:
+            lines = (directory / ".gitignore").read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            lines = []
+        ignored = bool(_OVERLAY_IGNORES & {line.strip() for line in lines})
+    if ignored:
+        return DoctorCheck("gitignore", Level.OK, ".donkey-kit.local.toml is ignored by git")
+    return DoctorCheck(
+        "gitignore",
+        Level.FAIL,
+        ".donkey-kit.local.toml is not in .gitignore, so credentials kept there could be committed",
+        f"add the line /.donkey-kit.local.toml to {directory / '.gitignore'}",
+    )
+
+
+def _readiness_checks(directory: Path) -> list[DoctorCheck]:
+    from ..registry.scaffold import build_scaffold
+
+    result = build_scaffold(directory)
+    readiness = result.readiness
+    if not readiness.scan_valid or result.issues:
+        count = len(result.issues)
+        issue = result.issues[0] if result.issues else None
+        detail = f"{count} issue{'s' * (count != 1)}" + (
+            f", first {issue.path}:{issue.line} {issue.kind}: {issue.detail}" if issue else ""
+        )
+        return [DoctorCheck("scan", Level.FAIL, detail, "run `donkey scan` for the full list")]
+    checks = [DoctorCheck("scan", Level.OK, "valid")]
+    if readiness.publication is None:
+        return [*checks, DoctorCheck("publish", Level.INFO, "no agent or MCP server found")]
+    workflows = [("publish", readiness.publication)]
+    workflows += [(f"expose {e.service}", e) for e in readiness.exposure]
+    for name, entry in workflows:
+        needs = ", ".join(f"[{m.table}] {m.key}" for m in entry.missing if m.required)
+        detail = entry.status + (f", missing {needs}" if needs else "")
+        level = Level.OK if entry.status == "ready" else Level.INFO
+        checks.append(DoctorCheck(name, level, detail))
+    return checks
+
+
+def _project_checks(directory: Path) -> list[DoctorCheck]:
+    """The generated-project lines for ``directory``; none when it is no project."""
+    project = _read_project(directory)
+    if project is None:
+        return []
+    label = "MCP server" if project.kind == "mcp" else project.kind
+    mcp_floor = _mcp_floor_check(project)
+    return [
+        DoctorCheck("project", Level.INFO, f"{project.name} ({label}), read offline"),
+        _floor_check(project),
+        *([mcp_floor] if mcp_floor else []),
+        _gitignore_check(directory),
+        *_readiness_checks(directory),
+    ]
+
+
 def run_diagnostics(
     model: str,
     *,
@@ -592,6 +839,7 @@ def run_diagnostics(
     cfg = DonkeyConfig.resolve(path=path)
     config_check, can_probe = _config_check(cfg)
     checks = [config_check, *_endpoint_checks(cfg)]
+    checks += _project_checks(path.parent if path is not None else Path.cwd())
     if offline:
         nc = "not checked — offline mode makes no network call"
         checks += [DoctorCheck(n, Level.SKIP, nc) for n in ("credentials", "gateway", "model")]

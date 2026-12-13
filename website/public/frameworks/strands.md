@@ -21,6 +21,10 @@ passes straight through to its underlying OpenAI client.
 pip install "donkey-kit[strands]"
 ```
 
+To start from a working project instead, run
+`donkey new agent my-agent --framework strands`
+([Start a new project](https://docs.donkey-kit.dev/cli/new.md)).
+
 ## Quickstart
 
 ```python

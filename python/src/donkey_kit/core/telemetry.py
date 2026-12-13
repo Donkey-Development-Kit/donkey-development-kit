@@ -68,6 +68,7 @@ __all__ = [
     "DONKEY_USAGE_CACHE_WRITE_TOKENS",
     "DONKEY_USAGE_REASONING_TOKENS",
     "GEN_AI_COMPLETION",
+    "GEN_AI_OPERATION_NAME",
     "GEN_AI_PROMPT",
     "GEN_AI_REQUEST_MODEL",
     "GEN_AI_RESPONSE_MODEL",
@@ -122,6 +123,9 @@ GEN_AI_SEMCONV_VERSION = "1.30.0"
 
 # gen_ai.* — pinned to GEN_AI_SEMCONV_VERSION.
 GEN_AI_SYSTEM = "gen_ai.system"
+# Required by the pinned semconv; a backend classifies a span as a model call by it (#2273).
+GEN_AI_OPERATION_NAME = "gen_ai.operation.name"
+_OPERATION_CHAT = "chat"
 GEN_AI_REQUEST_MODEL = "gen_ai.request.model"
 # The model the gateway ACTUALLY served (``x-llm-proxy-llm-model``). Distinct
 # from ``gen_ai.request.model``: after a routing fallback the two differ, and the
@@ -209,6 +213,13 @@ _CONTENT_ATTRIBUTES = frozenset({GEN_AI_PROMPT, GEN_AI_COMPLETION})
 
 
 # --- Optional OpenTelemetry span helper -------------------------------------
+def _client_kind() -> Any:
+    """``SpanKind.CLIENT``: the model call is an outbound request (#2273)."""
+    from opentelemetry.trace import SpanKind
+
+    return SpanKind.CLIENT
+
+
 def _tracer() -> Any | None:
     """DDK's tracer, resolved per span (#732).
 
@@ -619,7 +630,11 @@ def genai_span(*, enabled: bool, capture_content: bool = False) -> Iterator[GenA
         yield GenAiSpan(None)
         return
     with tracer.start_as_current_span(
-        SPAN_LLM_CHAT, record_exception=False, set_status_on_exception=False
+        SPAN_LLM_CHAT,
+        kind=_client_kind(),
+        attributes={GEN_AI_OPERATION_NAME: _OPERATION_CHAT},
+        record_exception=False,
+        set_status_on_exception=False,
     ) as sp:
         handle = GenAiSpan(sp, capture_content=capture_content)
         try:
@@ -651,4 +666,7 @@ def start_genai_span(*, enabled: bool, capture_content: bool = False) -> GenAiSp
     tracer = _tracer()
     if tracer is None:
         return GenAiSpan(None)
-    return GenAiSpan(tracer.start_span(SPAN_LLM_CHAT), capture_content=capture_content)
+    span = tracer.start_span(
+        SPAN_LLM_CHAT, kind=_client_kind(), attributes={GEN_AI_OPERATION_NAME: _OPERATION_CHAT}
+    )
+    return GenAiSpan(span, capture_content=capture_content)

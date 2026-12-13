@@ -2,7 +2,7 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [Human-in-the-loop: tool approvals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-hitl-approvals.mp4) (3:47)
+Video: [Human-in-the-loop: tool approvals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-hitl-approvals.mp4) (3:48)
 
 Refunds over €100 need a human. Without a shared vocabulary that is bespoke
 code in every team and every framework. With DDK you declare the requirement

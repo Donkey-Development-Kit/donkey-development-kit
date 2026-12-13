@@ -108,7 +108,7 @@ def test_docs_tests_and_ledger_changes_are_not_code() -> None:
     ("video_id", "code"),
     [
         ("ddk-quickstart", "llm/client.py"),
-        ("ddk-init-doctor", "cli/doctor.py"),
+        ("ddk-init-doctor", "cli/init.py"),
         ("ddk-native-objects", "integrations/langgraph.py"),
         ("ddk-routing-fallback", "core/lastcall.py"),
         ("ddk-site-tour", "llm/catalog.py"),
@@ -136,6 +136,66 @@ def test_donkey_new_does_not_stale_videos_that_cannot_show_it(code: str) -> None
     real = json.loads((_ROOT / "website" / "data" / "videos.json").read_text("utf-8"))
     published = {v: {"dur": 1.0, "mb": 1.0} for v in ("ddk-init-doctor", "ddk-scan-scaffold")}
     assert video.stale_videos([f"{_SRC}{code}"], real, published, published) == []
+
+
+@_needs_tree
+@pytest.mark.parametrize(
+    "code",
+    [
+        "cli/_templates/agent/anthropic/agent.py",
+        "cli/_templates/agent/adk/README.md",
+        "cli/_templates/mcp/server.py",
+        "cli/new.py",
+        "cli/_starter.py",
+        "cli/__init__.py",
+    ],
+)
+def test_another_starter_does_not_stale_the_new_agent_video(code: str) -> None:
+    """The published video shows the LangGraph starter only (#2231).
+
+    The shared command and renderer are not listed: a new starter kind (``mcp``)
+    adds code paths to them without changing what ``new agent`` writes (#2239).
+    """
+    real = json.loads((_ROOT / "website" / "data" / "videos.json").read_text("utf-8"))
+    published = {"ddk-new-agent": {"dur": 1.0, "mb": 1.0}}
+    assert video.stale_videos([f"{_SRC}{code}"], real, published, published) == []
+
+
+@_needs_tree
+@pytest.mark.parametrize(
+    "code",
+    [
+        "cli/_templates/agent/langgraph/agent.py",
+        "cli/_templates/agent/langgraph/README.md",
+    ],
+)
+def test_what_the_new_agent_video_shows_still_stales_it(code: str) -> None:
+    real = json.loads((_ROOT / "website" / "data" / "videos.json").read_text("utf-8"))
+    published = {"ddk-new-agent": {"dur": 1.0, "mb": 1.0}}
+    found = video.stale_videos([f"{_SRC}{code}"], real, published, published)
+    assert [s.video for s in found] == ["ddk-new-agent"]
+
+
+@_needs_tree
+def test_doctor_project_checks_do_not_stale_the_init_doctor_or_scan_videos() -> None:
+    """Waiver for #2196: the checks run only inside a generated project.
+
+    The ``donkey init`` and scan demos never enter one, so their output is
+    unchanged. A later change to what ``donkey doctor`` prints for the init demo
+    needs a hand-made decision: re-record, or list ``cli/doctor.py`` again.
+    """
+    real = json.loads((_ROOT / "website" / "data" / "videos.json").read_text("utf-8"))
+    published = {v: {"dur": 1.0, "mb": 1.0} for v in ("ddk-init-doctor", "ddk-scan-scaffold")}
+    assert video.stale_videos([f"{_SRC}cli/doctor.py"], real, published, published) == []
+
+
+def test_a_code_list_narrows_a_video_to_the_code_it_shows() -> None:
+    narrowed = {"ddk-x": {"title": "X", "page": "/cli/new", "code": ["cli/new.py"]}}
+    published = {"ddk-x": {"dur": 1.0, "mb": 1.0}}
+    other = f"{_SRC}cli/_templates/agent/adk/agent.py"
+    assert video.stale_videos([other], narrowed, published, published) == []
+    (stale,) = video.stale_videos([f"{_SRC}cli/new.py", other], narrowed, published, published)
+    assert stale.changed == (f"{_SRC}cli/new.py",)
 
 
 def _git(root: Path, *args: str) -> None:
@@ -183,3 +243,37 @@ def test_main_passes_once_the_video_is_republished(
     _git(repo, "commit", "-qam", "code and video")
     assert video.main(["--root", str(repo), "--base", "develop"]) == 0
     assert "no published video is made stale" in capsys.readouterr().out
+
+
+def test_a_pr_behind_develop_is_judged_against_the_manifest_it_branched_from(
+    repo: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """develop republished the video after the branch point. The PR still has not, so
+    it must block: its baseline is the merge base, not develop's tip (#2259)."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    _git(repo, "commit", "-qam", "code only")
+    _git(repo, "checkout", "-q", "develop")
+    new = {**_OLD, "ddk-quickstart": {"dur": 104.5, "mb": 2.1}}
+    _write(repo, "website/public/videos.json", json.dumps({"videos": new}))
+    _git(repo, "commit", "-qam", "develop republishes")
+    _git(repo, "checkout", "-q", "pr")
+    assert video.main(["--root", str(repo), "--base", "develop"]) == 1
+    assert "video-sync: ddk-quickstart" in capsys.readouterr().err
+
+
+def test_a_video_dropped_from_develop_after_the_branch_point_still_blocks_the_pr(
+    repo: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The other direction: the video was published when the PR branched, so its code
+    change is judged against that, whatever develop's tip holds now (#2259)."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    _git(repo, "commit", "-qam", "code only")
+    _git(repo, "checkout", "-q", "develop")
+    dropped = {k: v for k, v in _OLD.items() if k != "ddk-quickstart"}
+    _write(repo, "website/public/videos.json", json.dumps({"videos": dropped}))
+    _git(repo, "commit", "-qam", "develop drops the video")
+    _git(repo, "checkout", "-q", "pr")
+    assert video.main(["--root", str(repo), "--base", "develop"]) == 1
+    assert "video-sync: ddk-quickstart" in capsys.readouterr().err

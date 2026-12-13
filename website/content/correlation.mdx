@@ -3,10 +3,13 @@ description: Per-run correlation IDs, carried on the wire, on every span and on 
 status: live
 ---
 
+import { Watch } from '../components'
+
 # Correlation IDs
 
 <span id="correlation-ids" />
 
+<Watch id="ddk-correlation-ids" />
 
 Set a per-**run** id once, and every call inside the block carries it — on the
 wire, on every span, and on every exception — with nothing threaded through your

@@ -1628,7 +1628,7 @@ unsupported-boundary website pages need no update.
 A starter (`cli/_templates/agent/<extra>/agent.py`) may use only a framework
 kwarg this ledger covers. The adapter factory each starter calls has its own row
 above (`donkey.langgraph.chat_model`, `donkey.openai_agents.model`,
-`donkey.adk.model`). These are the framework's own calls the starters add. Each
+`donkey.adk.model`, `donkey.strands.model`). These are the framework's own calls the starters add. Each
 is constructed and run offline by `scripts/check_starter_templates.py` against the
 extra's lock on every relevant PR and at its floors and a fresh resolve nightly
 (#2189, #2190), so a rename or removal fails there. That is a signature and
@@ -1640,8 +1640,33 @@ UNVERIFIED under §0.3.
 | LangGraph | `langgraph.graph.StateGraph(State)`, `.add_node`, `.set_entry_point`, `.add_edge(…, END)`, `.compile()` → `Runnable.ainvoke({"messages": [HumanMessage(text)]})`; state `Annotated[list[AnyMessage], add_messages]` | UNVERIFIED (exercised offline by the starter gate; pending maintainer `--live` + sign-off) | The compiled graph is typed as `langchain_core.runnables.Runnable[Any, Any]`, because `CompiledStateGraph` is generic only from a later langgraph than the floor (`0.4`, found by the nightly floors leg, #2190). | 2026-12-10 | `cli/_templates/agent/langgraph/agent.py` |
 | OpenAI Agents SDK | `agents.Agent(name, instructions=<callable(ctx, agent)>, model)`, `agents.Runner.run(agent, text, run_config=agents.RunConfig(tracing_disabled=True))` | UNVERIFIED (exercised offline by the starter gate; pending maintainer `--live` + sign-off) | Tracing is off because the SDK's own exporter posts to OpenAI, not to the gateway. The starter's tool is called from the instructions callable, so the agent takes no `tools`. | 2026-12-10 | `cli/_templates/agent/openai-agents/agent.py` |
 | Google ADK | `google.adk.agents.LlmAgent(name, model, instruction=<callable(ctx)>, on_model_error_callback)`, `google.adk.runners.InMemoryRunner(agent=…, app_name=…)` with `.session_service.create_session(app_name, user_id)` and `.run_async(user_id, session_id, new_message=types.Content(role="user", parts=[types.Part(text=…)]))` | UNVERIFIED (exercised offline by the starter gate; pending maintainer `--live` + sign-off) | The callback `(callback_context, llm_request, error)` raises the typed refusal when `typed_refusals().resolve(error)` finds one and returns `None` otherwise, so a gateway refusal reaches the caller typed. | 2026-12-10 | `cli/_templates/agent/adk/agent.py` |
+| Strands Agents | `strands.Agent(model, system_prompt, callback_handler=None)` → `await Agent.invoke_async(text)` | UNVERIFIED (exercised offline by the starter gate; pending maintainer `--live` + sign-off) | `callback_handler=None` turns off the console stream, so the reply is only in the returned result. The starter's tool is called while building the system prompt, so the agent takes no `tools`. The call runs inside `typed_refusals()`, so a gateway refusal the Strands wrappers carry reaches the caller typed (`PIIDetected`). The model is the adapter's non-streamed `OpenAIModel` (§8, #830). Run at the extra's lock on Python 3.12 (`strands-agents==1.69.0`) and at its floor on Python 3.10 (`strands-agents==1.57.1`). | 2026-12-11 | `cli/_templates/agent/strands/agent.py` |
+| MS Agent Framework | `agent_framework.Agent(client=donkey.agent_framework.chat_client(model), name, instructions=<str>, middleware=[donkey.agent_framework.policy_middleware()])` → `await agent.run(text)` → `.text` | UNVERIFIED (exercised offline by the starter gate; pending maintainer `--live` + sign-off) | The same call the CI-gated `examples/agent_framework/main.py` makes. Run offline at the lock (`agent-framework==1.26.0`, Python 3.12) and at the floor (`agent-framework==1.13.0`, `agent-framework-openai==1.10.0`, Python 3.10) by `scripts/check_starter_templates.py agent_framework`. `instructions` is a string: the starter's tool is called once in `build()` and its result put in the text. | 2026-12-11 | `cli/_templates/agent/agent_framework/agent.py` |
+| LlamaIndex | `OpenAILike.acomplete(prompt)` (awaited inside `typed_refusals()`) → `llama_index.core.base.llms.types.CompletionResponse`, whose `.text` is the reply; the model is typed as `llama_index.core.llms.LLM` | UNVERIFIED (exercised offline by the starter gate; pending maintainer `--live` + sign-off) | The agent is typed `LLM`, not `OpenAILike`: `llama_index.llms.openai_like` ships no `py.typed`, so importing it fails `mypy --strict` in the generated project. The starter's tool is called before the call and its result goes into the prompt, so the agent takes no `tools`. | 2026-12-11 | `cli/_templates/agent/llamaindex/agent.py` |
+| Anthropic SDK | `donkey.anthropic.client()` → `anthropic.AsyncAnthropic`, `.messages.create(model, max_tokens, system, messages=[{"role": "user", "content": text}])` → `anthropic.types.Message` (`.content` blocks, each with `.type` and, for `"text"`, `.text`); `anthropic.APIStatusError` (`.response`) | UNVERIFIED (exercised offline by the starter gate; pending maintainer `--live` + sign-off) | The refusal is raised typed with `classify(exc.response)`, as in `examples/anthropic/main.py`, which CI runs. The call needs a `Format=Anthropic` proxy (§2). The starter's tool is called inside `run()` and its result goes in `system`, so the request takes no `tools`. | 2026-12-11 | `cli/_templates/agent/anthropic/agent.py` |
 
 Before adding a starter for another framework (#2195), add its native calls here.
+
+#### Native calls the `donkey new mcp` starter makes (#2194)
+
+The MCP server starter (`cli/_templates/mcp/server.py`, `test_server.py`) runs
+on the official MCP SDK's 2.x server class, not on the standalone `fastmcp`
+package (ADR 0042), and declares `mcp>=2.0`. These are the SDK calls it adds;
+the `MCPServer` and `mcp.Client(server)` introspection rows in §10 cover the
+same classes for `derive_descriptor`. Each is run by
+`scripts/check_starter_templates.py mcp` against the `mcp-starter-template`
+lock on every relevant PR, and at the `mcp` 2.0 floor (Python 3.10) and a fresh
+resolve nightly. Checked by hand on 2026-12-11 on mcp 2.0.0 and 2.3.0 (Python
+3.12) and 2.0.0 (Python 3.10): the generated tests pass and `mypy --strict`
+passes. On mcp 1.30.0 the import fails, which is why the floor is 2.0. That is
+an offline check against a local server, so the rows read UNVERIFIED under
+§0.3, as §8.0's do.
+
+| Library | Symbol / kwarg | Status | Verified value | Date | Source |
+|---|---|---|---|---|---|
+| mcp 2.x | `mcp.server.mcpserver.MCPServer(name)`, `@server.tool()` on a typed function | UNVERIFIED (exercised offline by the starter gate; pending maintainer sign-off) | The module and class are 2.x only: mcp 1.x ships `mcp.server.fastmcp.FastMCP`, and 2.x has no `mcp.server.fastmcp`. `@server.tool()` returns the function unchanged and typed, so `mypy --strict` passes. It is stacked over `@Donkey.tool(server="starter-mcp")`, which only records the marker `donkey scan` reads. A `dict[str, str]` return becomes the tool's structured output. | 2026-12-11 | `cli/_templates/mcp/server.py` |
+| mcp 2.x | `server.run(transport="streamable-http")` | UNVERIFIED (exercised by hand; pending maintainer sign-off) | Serves at `http://127.0.0.1:8000/mcp` by default (uvicorn). A `mcp.Client("http://127.0.0.1:8000/mcp")` listed `lookup_order` and called it. This call is not run by the gate, because the gate stays offline. | 2026-12-11 | `cli/_templates/mcp/server.py` (`__main__`) |
+| mcp 2.x | `async with mcp.Client(server) as client`, `await client.list_tools()` → `.tools[].name`, `await client.call_tool(name, arguments)` → `CallToolResult.is_error`, `.structured_content` | UNVERIFIED (exercised offline by the starter gate; pending maintainer sign-off) | An in-memory connection to the server object, over the MCP protocol with no network. `structured_content` is the tool's dict return (`{"order_id": "A-1001", "status": "shipped"}`). | 2026-12-11 | `cli/_templates/mcp/test_server.py` |
 
 ### 8.1 Known upstream incompatibilities (floors, not ceilings)
 

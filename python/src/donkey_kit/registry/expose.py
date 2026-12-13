@@ -197,6 +197,9 @@ class _Run:
         self.steps: list[Step] = []
         self.url: str | None = None
         self.env_id = ""
+        # The Exchange version the instance is created on: the planned one, or the
+        # latest when the content matched and no new version was published (#2250).
+        self.version = plan.asset.version
         self.environment_name = ""
         self._policies: dict[tuple[str, str], str] | None = None
 
@@ -356,6 +359,17 @@ class _Run:
                 self.http, asset.group_id, asset.asset_id, base_url=self.base
             )
             if latest is not None and latest.digest == asset.digest:
+                if latest.version != asset.version and asset.version not in latest.versions:
+                    # Same content, newer planned version: publish keeps the latest
+                    # (if_changed), so the instance goes on it, not on the plan.
+                    self.version = latest.version
+                    return self.add(
+                        "registry",
+                        "present",
+                        f"{asset.asset_id} {latest.version} has this content; planned "
+                        f"{asset.version} would not be created, the instance would use "
+                        f"{latest.version}",
+                    )
                 return self.add(
                     "registry", "present", f"{asset.asset_id} {latest.version} has this content"
                 )
@@ -377,6 +391,8 @@ class _Run:
         )
         if outcome.error is not None:
             return self.add("registry", "failed", outcome.detail, outcome.error.remediation)
+        if outcome.version is not None:
+            self.version = outcome.version
         status: StepStatus = "created" if outcome.status == "published" else "present"
         return self.add("registry", status, f"{asset.asset_id}: {outcome.detail}")
 
@@ -392,7 +408,7 @@ class _Run:
             "spec": {
                 "groupId": asset.group_id,
                 "assetId": asset.asset_id,
-                "version": asset.version,
+                "version": self.version,
             },
             "endpoint": {
                 "type": self.plan.endpoint_type,
@@ -423,7 +439,7 @@ class _Run:
             # An agent published before #226 is stored with protocol a2a_v1, which
             # API Manager will not front (docs/verified-apis.md §12.5).
             raise RegistryError(
-                f"API Manager will not front {asset.asset_id} {asset.version}: Exchange has "
+                f"API Manager will not front {asset.asset_id} {self.version}: Exchange has "
                 f"it with an agent protocol API Manager does not accept "
                 f"(HTTP 400 {excerpt(response.text)})",
                 remediation=(
@@ -432,7 +448,10 @@ class _Run:
                 ),
             )
         _check(response, f"creating instance {label}", _scopes.API_WRITE, self.cfg.org_id)
-        created = _Instance(int(response.json()["id"]), response.json())
+        body = _scopes.json_body(response, f"creating instance {label}")
+        created = _Instance(
+            _int_id(_scopes.json_key(body, "id", f"creating instance {label}"), label), body
+        )
         self.add("instance", "created", f"{label} ({created.id}), upstream {self.plan.upstream}")
         return created
 
@@ -504,8 +523,8 @@ class _Run:
             f"{self.apim}/apis/{api.id}", f"instance {api.id}", _scopes.API_READ
         )
         notes = []
-        if row.get("assetVersion") != self.asset.version:
-            notes.append(f"asset version {row.get('assetVersion')}, not {self.asset.version}")
+        if row.get("assetVersion") != self.version:
+            notes.append(f"asset version {row.get('assetVersion')}, not {self.version}")
         uri = (api.data.get("endpoint") or {}).get("uri")
         if uri != self.plan.upstream:
             notes.append(f"upstream {uri}, not {self.plan.upstream}")
@@ -637,7 +656,16 @@ class _Run:
         _check(
             response, f"deploying {self.label} to {gateway.name}", _scopes.DEPLOY, self.cfg.org_id
         )
-        return await self.applied(proxies, str(response.json()["id"]), gateway, "created")
+        return await self.applied(
+            proxies,
+            str(
+                _scopes.json_key(
+                    _scopes.json_body(response, "the deployment"), "id", "the deployment"
+                )
+            ),
+            gateway,
+            "created",
+        )
 
     async def applied(
         self, proxies: str, deployment_id: str, gateway: _Gateway, done: StepStatus
@@ -670,10 +698,17 @@ class _Run:
     ) -> dict[str, Any]:
         response = await self.http.get(self.base + path, params=params)
         _check(response, f"the read of {what}", scope, self.cfg.org_id)
-        body = response.json()
+        body = _scopes.json_body(response, f"the read of {what}")
         if not isinstance(body, dict):
             raise RegistryError(f"Anypoint returned an unexpected body for {what}.")
         return body
+
+
+def _int_id(value: object, label: str) -> int:
+    try:
+        return int(str(value))
+    except ValueError as exc:
+        raise RegistryError(f"creating instance {label}: the id {value!r} is not a number") from exc
 
 
 def _check(response: httpx.Response, action: str, scope: str, org_id: str | None) -> None:

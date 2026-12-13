@@ -39,6 +39,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from ..core import _verify
+from ..core.endpoints import require_secure_url
 from ..core.errors import DonkeyError
 
 __all__ = ["DerivationMode", "DescriptorMismatch", "derive_descriptor"]
@@ -107,6 +108,10 @@ async def derive_descriptor(
                 f"a URL entrypoint needs mode='auto:live', not {mode!r}: "
                 "only a running MCP server has a URL."
             )
+        if headers:
+            # The headers are credentials (an Authorization bearer): refuse to send
+            # them over plain http, as every other client path does (#2253).
+            require_secure_url(entrypoint, name="the MCP server URL")
         tools = await _live_mcp_url(entrypoint, headers)
     else:
         if headers is not None:

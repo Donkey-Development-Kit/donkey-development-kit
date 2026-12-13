@@ -27,6 +27,9 @@ export function validateVideoMap(map, pageExists) {
     for (const f of FIELDS) {
       if (!(f in v)) problems.push(`${id}: missing "${f}"`)
     }
+    if ('code' in v && !(Array.isArray(v.code) && v.code.length && v.code.every(g => typeof g === 'string' && g))) {
+      problems.push(`${id}: code must be a non-empty list of glob strings`)
+    }
     if (typeof v.title !== 'string' || !v.title) problems.push(`${id}: title must be a non-empty string`)
     if (typeof v.module !== 'string' || !v.module) problems.push(`${id}: module must be a non-empty string`)
     if (!TAGS.includes(v.tag)) problems.push(`${id}: tag must be one of ${TAGS.join(', ')}, got ${JSON.stringify(v.tag)}`)

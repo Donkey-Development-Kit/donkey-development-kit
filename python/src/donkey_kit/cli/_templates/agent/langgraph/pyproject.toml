@@ -7,7 +7,7 @@ name = "$project_name"
 version = "0.1.0"
 description = "A governed $framework agent."
 requires-python = ">=3.10"
-dependencies = ["donkey-kit[$framework,a2a,local]>=$donkey_kit_version"]
+dependencies = ["donkey-kit[$framework,a2a,local,cli]>=$donkey_kit_version"]
 
 [dependency-groups]
 dev = ["pytest>=8"]

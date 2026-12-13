@@ -1162,6 +1162,16 @@ discipline with two automated backstops (#797):
   video's entry in `website/public/videos.json` changes in the same diff (its
   `dur` and `mb` move on a re-publish). A video with no manifest entry is
   "coming soon" and never blocks; docs, tests and the ledger are not code.
+  A video entry in `website/data/videos.json` may carry a `code` list of globs
+  (relative to `python/src/donkey_kit/`) naming the code it actually shows; it is
+  then stale only when a changed file matches one. `ddk-new-agent` lists only
+  the LangGraph starter, so another framework's starter, a `new mcp` template or
+  an additive change to the shared `new.py`/`_starter.py` does not stale it
+  (#2231, #2239). Edit the LangGraph starter, or change what `new agent`
+  writes, and re-record. `ddk-init-doctor` and `ddk-scan-scaffold` do not list
+  `cli/doctor.py`: the generated-project checks (#2196) run only inside a
+  generated project, which those demos never enter. If `donkey doctor` ever
+  changes what the init demo prints, re-record and add `cli/doctor.py` back.
   Run it locally with `nox -s video-sync` (or
   `python scripts/check_video_sync.py --base origin/develop`).
   There is no waiver: a refactor that truly leaves the picture unchanged still

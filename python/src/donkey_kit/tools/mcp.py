@@ -155,8 +155,14 @@ async def open_session(
             errors[index] = response
 
     http_lib = getattr(streamable, "httpx2", None) or streamable.httpx
+    # The default client carries the same 30 s connect and 300 s read as the binding's
+    # factory: ``mcp`` uses a client it is handed as-is (#2261).
     http = (
-        http_factory(url, headers) if http_factory else http_lib.AsyncClient(headers=dict(headers))
+        http_factory(url, headers)
+        if http_factory
+        else http_lib.AsyncClient(
+            headers=dict(headers), timeout=http_lib.Timeout(_TIMEOUT, read=_READ_TIMEOUT)
+        )
     )
     http.event_hooks.setdefault("response", []).append(record)
     async with (

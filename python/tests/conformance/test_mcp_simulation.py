@@ -512,6 +512,11 @@ async def test_openai_agents_old_stacks_refuse_before_auth(
     _require(BINDINGS["openai_agents"])
     import importlib.metadata
 
+    # ``agents.mcp`` loads its server module lazily and reads the installed ``mcp``
+    # major once, at that first import. Load it before the version patch, or this
+    # test caches a fake MCP 1.x for every later test in the process (#2243).
+    import agents.mcp.server  # noqa: F401
+
     actual = importlib.metadata.version
     monkeypatch.setattr(
         importlib.metadata, "version", lambda name: installed if name == package else actual(name)

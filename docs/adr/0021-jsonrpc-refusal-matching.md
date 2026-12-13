@@ -29,7 +29,9 @@ Adding the shared matcher changes the exhaustive core-layer contract (§1.1).
     are excluded. The application owns its custom policy header contract.
 3. The one process-wide registry retains its duplicate, specificity, tie,
    unregister and isolated_classify semantics. Registrations without jsonrpc_code
-   remain HTTP-only. Classifier fills a hook in the shared matcher, as in ADR 0012,
+   remain HTTP-only: they apply to model calls and `classify()`, not to a plain-HTTP
+   error body returned to a per-tool MCP binding (`binding_refusal` consults only the
+   built-in matchers there). Classifier fills a hook in the shared matcher, as in ADR 0012,
    so the shared matcher never imports the registry above it.
 4. `core.errors.classify` routes explicit JSON-RPC error envelopes through one
     installed hook; the public Classifier delegates to it. Verified HTTP built-ins

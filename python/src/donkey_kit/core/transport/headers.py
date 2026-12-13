@@ -353,6 +353,9 @@ def _apply_base_headers(
     # header-name override without core/errors importing DonkeyConfig (#363).
     # Idempotent across retries — same name each send.
     request.extensions["donkey_correlation_header"] = correlation_header
+    # This client's own log-export switch: the process-wide one only says a provider
+    # exists, so a logs-off client must not ship because another asked for it (#2256).
+    request.extensions["donkey_logs"] = cfg.telemetry and cfg.telemetry_logs
     if ids_only or a2a_scope(request) is not None:
         return
     for name, value in attribution_headers(cfg).items():
@@ -411,6 +414,10 @@ def _apply_call_id_header(request: httpx.Request, call_id_header: str) -> None:
     request.extensions["donkey_call_id_header"] = call_id_header
 
 
+_STAMPED_AUTH = "donkey_stamped_auth"
+"""Request extension recording the credential the SDK stamped, to tell it from a caller's."""
+
+
 def _apply_auth(
     cfg: DonkeyConfig, request: httpx.Request, token: str | None, *, control_plane: bool
 ) -> None:
@@ -435,8 +442,14 @@ def _apply_auth(
         request.headers[header] = value
     else:
         # Control plane: the OpenAI SDK is not in this path, so yield to any
-        # call-site Authorization rather than clobber it.
-        request.headers.setdefault(header, value)
+        # call-site Authorization rather than clobber it. A header this function
+        # stamped on an earlier send of the same request (a 401 refresh re-sends
+        # the one request object) is ours, not the caller's, so it is replaced
+        # with the fresh token (#2249); anything else keeps ``setdefault``.
+        current = request.headers.get(header)
+        if current is None or current == request.extensions.get(_STAMPED_AUTH):
+            request.headers[header] = value
+            request.extensions[_STAMPED_AUTH] = value
 
 
 def _apply_user_token(cfg: DonkeyConfig, request: httpx.Request, token: str) -> None:

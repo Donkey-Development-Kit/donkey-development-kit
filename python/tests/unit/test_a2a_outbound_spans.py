@@ -143,6 +143,21 @@ def test_an_untrusted_remote_task_links_the_client_span_on_a_new_trace(spans: An
     assert remote_span.attributes["donkey.correlation_id.caller"] == outbound.correlation_id
 
 
+@pytest.mark.parametrize("exc", [asyncio.CancelledError, TimeoutError, KeyboardInterrupt])
+def test_an_inbound_task_that_is_cancelled_or_aborted_ends_its_span_as_an_error(
+    spans: Any, exc: type[BaseException]
+) -> None:
+    """#2280: only ``Exception`` was caught, so a client disconnect (a
+    ``CancelledError``) left the span UNSET and the dashboard counted a success."""
+    with pytest.raises(exc):
+        with inbound_task({}, telemetry=True, refusals=None):
+            raise exc()
+    (task,) = spans.get_finished_spans()
+    assert task.attributes["error.type"] == exc.__name__
+    assert task.status.status_code.name == "ERROR"
+    assert not task.events
+
+
 def test_cost_overrides_exclude_enduser_and_leave_scope_unchanged(spans: Any) -> None:
     overrides = CostTags(project="run-project", enduser_id="private-user")
     with run_scope("r1", cost=overrides):

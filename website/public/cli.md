@@ -10,6 +10,8 @@ pip install "donkey-kit[cli]"
 
 ```bash
 donkey init          # writes a commented .donkey-kit.toml, names every missing env var at once
+donkey new agent     # writes a small, governed starter agent that runs offline, with no credentials
+donkey new mcp       # writes a starter MCP server on the official MCP SDK, tested offline
 donkey doctor        # checks creds, reaches the gateway, reports budget state
 donkey mock          # the local simulator — --scenario scripts failures
 donkey dev my:agent  # serves an @donkey.agent behind a simulated A2A ingress
@@ -104,7 +106,7 @@ is refused, and the message never shows the URL.
 
 ### Starting a new agent project
 
-`donkey new agent NAME --framework langgraph` (or `openai-agents` or `adk`) writes a small, governed agent into
+`donkey new agent NAME --framework langgraph` (or `openai-agents`, `adk`, `strands`, `agent_framework`, `llamaindex` or `anthropic`) writes a small, governed agent into
 `./NAME`: one tool, one model call, an offline test and a `.donkey-kit.toml` that
 `donkey scaffold` has already filled in. It writes local files only and never
 touches a gateway. The generated project runs with no credentials:
@@ -117,11 +119,17 @@ donkey test --agent agent:build   # the conformance scenarios, offline
 donkey dev agent:handle           # serve it over A2A behind a simulated gateway
 ```
 
-LangGraph, the OpenAI Agents SDK and Google ADK have starters. A framework is
+LangGraph, the OpenAI Agents SDK, Google ADK, Strands Agents, Microsoft Agent Framework, LlamaIndex and the Anthropic SDK have starters. A framework is
 offered only once its adapter passes conformance, so others follow one at a time. The
 command refuses a directory that already has files unless you pass `--force`.
 [Start a new project](https://docs.donkey-kit.dev/cli/new.md) has the generated files, the options and the
 refusals.
+
+`donkey new mcp NAME` writes a starter MCP server instead: one tool on the
+official MCP SDK's `MCPServer` (`mcp>=2.0`), an offline test that lists and
+calls it in memory, and the `.donkey-kit.toml` tables `donkey scan` and
+`donkey expose` read. It takes no `--framework`. See
+[Start an MCP server](https://docs.donkey-kit.dev/cli/new.md#start-an-mcp-server).
 
 ### Command reference
 
@@ -190,6 +198,15 @@ Global options go before the command (`donkey --json init`):
 | `--force` | off | Write into a non-empty NAME, replacing files the starter provides. |
 | `--json` | off | Emit the result as one JSON document. |
 
+`donkey new mcp`: Write a starter MCP server project on the official MCP SDK.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `name` | none | Project name: lowercase letters, digits, hyphens. |
+| `--dir` | `.` | The directory to create NAME in; the project is written to PATH/NAME. |
+| `--force` | off | Write into a non-empty NAME, replacing files the starter provides. |
+| `--json` | off | Emit the result as one JSON document. |
+
 `donkey preflight`: Check, read-only, that a service can be exposed.
 
 | Option | Default | Meaning |
@@ -239,6 +256,7 @@ Global options go before the command (`donkey --json init`):
 |---|---|---|
 | `path` | `.` | The repository (or one .py file) to verify. |
 | `--json` | off | Emit the plan with each asset's outcome as JSON. |
+| `--allow-empty` | off | Exit 0 even when no asset could be verified. |
 
 ### Where each command is documented
 

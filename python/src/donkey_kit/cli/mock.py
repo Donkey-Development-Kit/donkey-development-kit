@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import typer
 
+from ..core.endpoints import is_loopback_host
 from ._app import app
 
 __all__ = ["mock"]
@@ -55,6 +56,14 @@ def mock(
         raise typer.Exit(2) from exc
 
     config = SimulatorConfig(scenarios=scenarios) if scenarios else None
+    if not is_loopback_host(host):
+        typer.secho(
+            f"Warning: binding {host}, which other machines can reach. The simulator "
+            "authenticates no caller, so anyone who reaches this port can call it and "
+            "read or advance its scenario counters.",
+            fg="yellow",
+            err=True,
+        )
     try:
         server.serve(host=host, port=port, config=config)
     except ImportError as exc:

@@ -107,7 +107,8 @@
       "matchUpdateTypes": ["major"]
     },
 
-    // The actions that run in a job holding a credential: the lock bot's app
+    // The actions that run in a job holding a credential (a secret, an environment,
+    // or an OIDC id-token; every step of the job, not only the one handed it): the lock bot's app
     // key, the AI review key, an OIDC id-token for PyPI or Pages, or the write
     // scopes that publish. A maintainer reads every bump of these before it
     // merges (#1980, ADR 0036). Their non-major updates get their own group,
@@ -123,7 +124,11 @@
         "actions/download-artifact",
         "actions/configure-pages",
         "actions/upload-pages-artifact",
-        "actions/deploy-pages"
+        "actions/deploy-pages",
+        "actions/checkout",
+        "actions/setup-python",
+        "actions/cache",
+        "actions/upload-artifact"
       ],
       "matchUpdateTypes": ["patch", "minor", "digest", "pin", "pinDigest"],
       "groupName": "github-actions-privileged",

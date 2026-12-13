@@ -13,6 +13,8 @@ sits next to the docs page it relates to.
 - [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4): Feature, 2:17. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
 - [Why gateway-aware agents?](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-why-gateway-aware.mp4): Intro, 2:00. Related docs: [/](https://docs.donkey-kit.dev/)
 - [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4): Intro, 2:21. Related docs: [/feature-overview](https://docs.donkey-kit.dev/feature-overview.md)
+- [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4): Feature, 2:32. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
+- [Start an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-mcp.mp4): Feature, 2:30. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
 
 ## Tutorials
 
@@ -21,17 +23,17 @@ sits next to the docs page it relates to.
 ## Connect
 
 - [Native objects, never wrappers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-native-objects.mp4): Feature, 2:21. Related docs: [/frameworks/langgraph](https://docs.donkey-kit.dev/frameworks/langgraph.md)
-- [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4): Feature, 2:39. Related docs: [/frameworks/routing](https://docs.donkey-kit.dev/frameworks/routing.md)
+- [Routing and fallback](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-routing-fallback.mp4): Feature, 2:38. Related docs: [/frameworks/routing](https://docs.donkey-kit.dev/frameworks/routing.md)
 - [Version compatibility and the extras](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-version-compat.mp4): Feature, 1:14. Related docs: [/frameworks/compatibility](https://docs.donkey-kit.dev/frameworks/compatibility.md)
 - [Governed MCP tools](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-tools.mp4): Feature, 1:33. Related docs: [/tool-access](https://docs.donkey-kit.dev/tool-access.md)
 - [Calling other agents](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-call.mp4): Feature, 1:48. Related docs: [/a2a/call](https://docs.donkey-kit.dev/a2a/call.md)
 
 ## Registry & catalog
 
-- [Discovery in Exchange](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-discovery.mp4): Feature, 1:08. Related docs: [/registry/discovery/mcp](https://docs.donkey-kit.dev/registry/discovery/mcp.md)
+- [Discovery in Exchange](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-discovery.mp4): Feature, 1:10. Related docs: [/registry/discovery/mcp](https://docs.donkey-kit.dev/registry/discovery/mcp.md)
 - [Pinning and donkey.lock](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-lockfile.mp4): Feature, 1:52. Related docs: [/registry/lockfile](https://docs.donkey-kit.dev/registry/lockfile.md)
 - [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4): Feature, 1:46. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
-- [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:57. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
+- [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:54. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
 - [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4): Feature, 1:50. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
 
 ## Governance
@@ -42,5 +44,11 @@ sits next to the docs page it relates to.
 - [Budget and pacing](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-budget-pacing.mp4): Feature, 3:28. Related docs: [/budget](https://docs.donkey-kit.dev/budget.md)
 - [Custom policies](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-custom-policies.mp4): Feature, 4:20. Related docs: [/custom-policies](https://docs.donkey-kit.dev/custom-policies.md)
 - [Identity: on behalf of a user](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-identity-obo.mp4): Feature, 3:43. Related docs: [/identity](https://docs.donkey-kit.dev/identity.md)
-- [Human-in-the-loop: tool approvals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-hitl-approvals.mp4): Feature, 3:47. Related docs: [/hitl](https://docs.donkey-kit.dev/hitl.md)
+- [Human-in-the-loop: tool approvals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-hitl-approvals.mp4): Feature, 3:48. Related docs: [/hitl](https://docs.donkey-kit.dev/hitl.md)
 - [Gateway step-up and challenges](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-gateway-step-up.mp4): Feature, 3:29. Related docs: [/hitl/gateway-step-up](https://docs.donkey-kit.dev/hitl/gateway-step-up.md)
+
+## Observability
+
+- [OpenTelemetry spans](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-otel-spans.mp4): Feature, 2:06. Related docs: [/telemetry](https://docs.donkey-kit.dev/telemetry.md)
+- [Correlation IDs](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-correlation-ids.mp4): Feature, 1:40. Related docs: [/correlation](https://docs.donkey-kit.dev/correlation.md)
+- [Cost attribution](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-cost-attribution.mp4): Feature, 2:05. Related docs: [/cost-attribution](https://docs.donkey-kit.dev/cost-attribution.md)

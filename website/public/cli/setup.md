@@ -178,6 +178,36 @@ configuration itself is invalid.
 [i]  budget              not yet observed — no call has returned a budget window
 ```
 
+### In a generated project
+
+Run in the folder `donkey new` made (or any folder with a `pyproject.toml` that
+depends on `donkey-kit[<framework>]`, or on both `donkey-kit` and `mcp` as
+`donkey new mcp` writes, next to a `.donkey-kit.toml`), `doctor`
+adds lines about the project. They are read from its files, so they show with or
+without `--offline` and make no network call:
+
+- `project` names the project and its framework, or says `MCP server`.
+- `floor` fails when the installed `donkey-kit` is older than the `>=` floor in
+  `pyproject.toml`, and prints the `pip install -U` command that fixes it.
+- `mcp floor` (an MCP server only) fails when the installed `mcp` is older than
+  the `>=` floor in `pyproject.toml`. It is informational when `mcp` is not
+  installed in this environment.
+- `gitignore` fails when `.gitignore` does not ignore `.donkey-kit.local.toml`,
+  the file that holds credentials.
+- `scan` fails when [`donkey scan`](https://docs.donkey-kit.dev/cli/ship.md) reports issues. `publish` and
+  one `expose` line per service show what each still needs. A workflow that is
+  not ready is an informational line, not a failure: a fresh starter is not
+  ready to publish.
+
+```text
+[i]  project               my-agent (langgraph), read offline
+[ok] floor                 installed donkey-kit 0.5.1 meets >=0.5.1
+[ok] gitignore             .donkey-kit.local.toml is ignored by git
+[ok] scan                  valid
+[i]  publish               incomplete, missing [donkey.publication] version
+[i]  expose starter-agent  incomplete, missing [donkey.expose] target, [donkey.expose.services.starter-agent] upstream
+```
+
 [Air-gapped and private-cloud operation](https://docs.donkey-kit.dev/air-gapped.md) says what else to check
 before you run DDK without internet access.
 

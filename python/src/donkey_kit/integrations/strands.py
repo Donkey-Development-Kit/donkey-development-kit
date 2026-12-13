@@ -162,7 +162,26 @@ class StrandsAdapter(Adapter):
             )
 
         governed = _governed_model_class(OpenAIModel)
-        return governed(model_id=model, **{**self.connection_kwargs(), **kw})
+        governed_kw = self.connection_kwargs()
+        if isinstance(client_args, Mapping):
+            kw = {**kw, "client_args": _merged_client_args(governed_kw["client_args"], client_args)}
+        return governed(model_id=model, **{**governed_kw, **kw})
+
+
+def _merged_client_args(governed: Mapping[str, Any], given: Mapping[str, Any]) -> dict[str, Any]:
+    """The OpenAI client options for ``model(..., client_args=given)``: the caller's own
+    options on top of the governed ones, except that the shared ``http_client``,
+    ``max_retries=0`` and the gateway credential headers always stay, so an override
+    never makes the model ungoverned (#2266). ``base_url`` and ``api_key`` follow the
+    caller; extra ``default_headers`` are added to the governed ones."""
+    headers = {**dict(given.get("default_headers") or {}), **governed["default_headers"]}
+    return {
+        **governed,
+        **given,
+        "http_client": governed["http_client"],
+        "max_retries": governed["max_retries"],
+        "default_headers": headers,
+    }
 
 
 @functools.cache

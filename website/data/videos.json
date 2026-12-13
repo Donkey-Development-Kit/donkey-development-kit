@@ -18,14 +18,25 @@
     "module": "Get started",
     "tag": "Feature",
     "page": "/cli/setup",
-    "issue": 2029
+    "issue": 2029,
+    "code": [
+      "cli/init.py",
+      "cli/_app.py",
+      "cli/_common.py",
+      "cli/_files.py"
+    ]
   },
   "ddk-quickstart": {
     "title": "Quickstart",
     "module": "Get started",
     "tag": "Feature",
     "page": "/quickstart",
-    "issue": 2029
+    "issue": 2029,
+    "code": [
+      "donkey.py",
+      "llm/__init__.py",
+      "llm/client.py"
+    ]
   },
   "ddk-tutorial-support-triage": {
     "title": "Support triage with LangGraph",
@@ -88,7 +99,12 @@
     "module": "Registry & catalog",
     "tag": "Feature",
     "page": "/registry/discovery/mcp",
-    "issue": 2031
+    "issue": 2031,
+    "code": [
+      "registry/criteria.py",
+      "registry/introspect.py",
+      "registry/models.py"
+    ]
   },
   "ddk-lockfile": {
     "title": "Pinning and donkey.lock",
@@ -102,7 +118,14 @@
     "module": "Registry & catalog",
     "tag": "Feature",
     "page": "/cli/ship",
-    "issue": 2031
+    "issue": 2031,
+    "code": [
+      "cli/scan.py",
+      "cli/scaffold.py",
+      "cli/_app.py",
+      "cli/_common.py",
+      "cli/_files.py"
+    ]
   },
   "ddk-publish-verify": {
     "title": "Publish and verify",
@@ -116,7 +139,12 @@
     "module": "Registry & catalog",
     "tag": "Feature",
     "page": "/registry/serve",
-    "issue": 2031
+    "issue": 2031,
+    "code": [
+      "a2a/__init__.py",
+      "registry/expose.py",
+      "registry/expose_plan.py"
+    ]
   },
   "ddk-gateway-policies": {
     "title": "Gateway policies: what your code sees",
@@ -173,5 +201,46 @@
     "tag": "Feature",
     "page": "/hitl/gateway-step-up",
     "issue": 2032
+  },
+  "ddk-new-agent": {
+    "title": "Start a new agent",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/cli/new",
+    "issue": 2198,
+    "code": [
+      "cli/_templates/agent/langgraph/*"
+    ]
+  },
+  "ddk-new-mcp": {
+    "title": "Start an MCP server",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/cli/new",
+    "issue": 2200,
+    "code": [
+      "cli/_templates/mcp/*"
+    ]
+  },
+  "ddk-otel-spans": {
+    "title": "OpenTelemetry spans",
+    "module": "Observability",
+    "tag": "Feature",
+    "page": "/telemetry",
+    "issue": 2033
+  },
+  "ddk-correlation-ids": {
+    "title": "Correlation IDs",
+    "module": "Observability",
+    "tag": "Feature",
+    "page": "/correlation",
+    "issue": 2033
+  },
+  "ddk-cost-attribution": {
+    "title": "Cost attribution",
+    "module": "Observability",
+    "tag": "Feature",
+    "page": "/cost-attribution",
+    "issue": 2033
   }
 }
