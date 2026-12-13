@@ -31,7 +31,12 @@
     "module": "Get started",
     "tag": "Feature",
     "page": "/quickstart",
-    "issue": 2029
+    "issue": 2029,
+    "code": [
+      "donkey.py",
+      "llm/__init__.py",
+      "llm/client.py"
+    ]
   },
   "ddk-tutorial-support-triage": {
     "title": "Support triage with LangGraph",
@@ -52,7 +57,12 @@
     "module": "Get started",
     "tag": "Intro",
     "page": "/feature-overview",
-    "issue": 2028
+    "issue": 2028,
+    "code": [
+      "donkey.py",
+      "llm/__init__.py",
+      "llm/client.py"
+    ]
   },
   "ddk-native-objects": {
     "title": "Native objects, never wrappers",
@@ -94,7 +104,12 @@
     "module": "Registry & catalog",
     "tag": "Feature",
     "page": "/registry/discovery/mcp",
-    "issue": 2031
+    "issue": 2031,
+    "code": [
+      "registry/criteria.py",
+      "registry/introspect.py",
+      "registry/models.py"
+    ]
   },
   "ddk-lockfile": {
     "title": "Pinning and donkey.lock",
@@ -129,7 +144,12 @@
     "module": "Registry & catalog",
     "tag": "Feature",
     "page": "/registry/serve",
-    "issue": 2031
+    "issue": 2031,
+    "code": [
+      "a2a/__init__.py",
+      "registry/expose.py",
+      "registry/expose_plan.py"
+    ]
   },
   "ddk-gateway-policies": {
     "title": "Gateway policies: what your code sees",
