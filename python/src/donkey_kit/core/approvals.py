@@ -140,22 +140,9 @@ class Approvals:
 
         Raises:
             ApprovalNotFound: No approval with this id is pending on this client.
-            ApprovalTimedOut: The approval expired before it was read; it is
-                dropped and recorded as a ``donkey.approval.timed_out`` event, as
-                :meth:`resolve` and :meth:`pending` do (#2287).
+            ApprovalTimedOut: It expired unread; it is dropped as in :meth:`resolve` (#2287).
         """
-        with self._lock:
-            pending = self._find(approval_id)
-            expired = pending.approval.expired
-            if expired:
-                del self._pending[approval_id]
-        if expired:
-            _expire(pending.approval)
-            raise ApprovalTimedOut(
-                f"approval {approval_id} for tool {pending.approval.tool!r} timed out",
-                approval=pending.approval,
-            )
-        return pending.approval
+        return self._find_live(approval_id, take=False).approval
 
     def resolve(self, approval_id: str, *, approved_by: str) -> Any:  # noqa: ANN401
         """Approve the call, record ``approved_by``, and run the tool.
@@ -214,15 +201,18 @@ class Approvals:
             ) from None
 
     def _take(self, approval_id: str) -> _Pending:
+        return self._find_live(approval_id, take=True)
+
+    def _find_live(self, approval_id: str, *, take: bool) -> _Pending:
+        """The pending approval, removed when ``take`` or when it has expired, in
+        which case it is reported as timed out."""
         with self._lock:
             pending = self._find(approval_id)
-            del self._pending[approval_id]
-        if pending.approval.expired:
-            _expire(pending.approval)
-            raise ApprovalTimedOut(
-                f"approval {approval_id} for tool {pending.approval.tool!r} timed out",
-                approval=pending.approval,
-            )
+            expired = pending.approval.expired
+            if take or expired:
+                del self._pending[approval_id]
+        if expired:
+            raise _timed_out(pending.approval)
         return pending
 
     def _sweep(self) -> None:
@@ -462,6 +452,12 @@ def _identity(value: str, name: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{name} must name who decided, not {value!r}")
     return value.strip()
+
+
+def _timed_out(approval: Approval) -> ApprovalTimedOut:
+    """Record the expiry as a span event, and the error that reports it."""
+    _expire(approval)
+    return ApprovalTimedOut(f"{_what(approval)} timed out", approval=approval)
 
 
 def _expire(approval: Approval) -> None:
