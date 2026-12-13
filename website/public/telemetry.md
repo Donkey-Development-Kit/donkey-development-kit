@@ -2,7 +2,7 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [OpenTelemetry spans](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-otel-spans.mp4) (2:05)
+Video: [OpenTelemetry spans](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-otel-spans.mp4) (2:06)
 
 DDK answers two questions about every governed call: *what happened?* and *who
 pays for it?* It does so with OpenTelemetry GenAI spans. Per-run correlation

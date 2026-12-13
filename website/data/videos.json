@@ -57,12 +57,7 @@
     "module": "Get started",
     "tag": "Intro",
     "page": "/feature-overview",
-    "issue": 2028,
-    "code": [
-      "donkey.py",
-      "llm/__init__.py",
-      "llm/client.py"
-    ]
+    "issue": 2028
   },
   "ddk-native-objects": {
     "title": "Native objects, never wrappers",
