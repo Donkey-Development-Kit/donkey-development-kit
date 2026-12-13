@@ -302,7 +302,7 @@ print(response.answers)
 print(donkey.last_call)  # served model, token counts, request id
 ```
 
-`MODEL` names a model the proxy routes, for example `openai/gpt-5-mini`.
+`MODEL` names a model the proxy routes, for example `openai/gpt-5.4-mini`.
 In a spike against a live model-routing proxy this ran with both strict
 structured output and the adapter's prompted-JSON fallback, and the SDK's
 headers, retries, spans and `donkey.last_call` applied. It is not part of the

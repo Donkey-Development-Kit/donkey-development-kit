@@ -1311,7 +1311,7 @@ print(response.answers)
 print(donkey.last_call)  # served model, token counts, request id
 ```
 
-`MODEL` names a model the proxy routes, for example `openai/gpt-5-mini`.
+`MODEL` names a model the proxy routes, for example `openai/gpt-5.4-mini`.
 In a spike against a live model-routing proxy this ran with both strict
 structured output and the adapter's prompted-JSON fallback, and the SDK's
 headers, retries, spans and `donkey.last_call` applied. It is not part of the
@@ -1515,10 +1515,10 @@ donkey = Donkey.from_env(on_model_substitution="raise")
 `"off"`**.
 
 On a model-based routing proxy you address models as `provider/model` (for
-example `openai/gpt-5-mini`), and the gateway reports the served model without
-the prefix (`gpt-5-mini`), with the provider in its own header. A prefix that
+example `openai/gpt-5.4-mini`), and the gateway reports the served model without
+the prefix (`gpt-5.4-mini`), with the provider in its own header. A prefix that
 names the served provider is not counted as a difference, so asking for
-`openai/gpt-5-mini` and being served `gpt-5-mini` by `openai` is not a
+`openai/gpt-5.4-mini` and being served `gpt-5.4-mini` by `openai` is not a
 substitution. The same model served by a different provider still is. On a
 proxy with more than one provider, a bare name the gateway cannot pin to one
 provider is rejected with a `400` before any upstream call, and DDK raises
@@ -4899,7 +4899,7 @@ into a `ModelSubstituted` error.
 When the gateway cannot route the request at all, it answers `400` before any
 upstream call and DDK raises `ModelNotRoutable`. That happens for a bare model
 name on a proxy with more than one provider (use `provider/model`, for example
-`openai/gpt-5-mini`), a missing model, or a provider with no route and no
+`openai/gpt-5.4-mini`), a missing model, or a provider with no route and no
 fallback. `.model` and `.provider` say which. See
 [Routing & fallback](https://docs.donkey-kit.dev/frameworks/routing.md) for how DDK's retries
 stay out of the way of a gateway failover.
@@ -5658,7 +5658,7 @@ never burn an exhausted budget or replay a blocked prompt.
 | `ToolNotInProfile` | An MCP `tools/call` answered with HTTP `200` and the JSON-RPC error `-32008` `"Unable to access"` (the gateway's MCP Global Access or Attribute-Based Access Control policy). The LangGraph, LlamaIndex and Anthropic `ToolSet` bindings raise it; `tool_access_denial(exc)`, `jsonrpc_refusal(exc)` or an explicit `classify(response)` can convert it elsewhere. The transport does not automatically inspect successful 200 bodies. See [Tools outside your access profile](https://docs.donkey-kit.dev/tool-access/binding.md#tools-outside-your-access-profile). | **No** — a `PolicyViolation`, never retried; a configuration problem that no retry or rephrasing fixes. | The gateway refused this MCP tool: it is not in this consumer's access profile. This is a configuration problem and was NOT retried. Ask the server's owner to grant the tool in the MCP access policy (Global Access or Attribute-Based Access Control) on its API instance in API Manager, or stop offering the tool to the agent. |
 | `PolicyViolation` (generic) | a `4xx` matching **no** known rejection shape | **No** — terminal. | A gateway policy refused this request; it is terminal and was not retried. Read the refusal on .response to see which policy fired and change what it objected to. If the refusal looks wrong, ask the proxy owner to review that policy in API Manager, quoting .correlation_id and .request_id. |
 | `UpstreamRequestError` | non-`429` `4xx`, nested `error` with `code`/`type`/`param` (object **or** Gemini list envelope) | **No** — a client-side request mistake passed through the gateway, terminal. | The upstream provider rejected the request (a 4xx passed through the gateway). If `code`/`param` names the model (e.g. model_not_found), the requested model is not available on this proxy — request it in API Manager or choose a model this instance routes. Otherwise fix the flagged parameter (inspect .code / .param / .response). |
-| `ModelNotRoutable` | `400`, flat `error` saying the model "is not in the known unique model map" (model-based routing with more than one provider), "Missing 'model' field in request", or "Unsupported provider '…'. No fallback configuration." | **No** — a client configuration mistake, terminal; the upstream was never called. | This proxy routes to more than one provider, so it cannot resolve a bare model name. Use the 'provider/model' form for the model, e.g. openai/gpt-5-mini instead of gpt-5-mini. **Missing model:** The gateway found no model where this proxy's ingress format expects one: the 'model' body field for OpenAI ingress, or the URL path for native Gemini ingress. Send the model, and use the client that matches the proxy's format. **Unsupported provider:** This proxy has no route for the provider named in the model's 'provider/' prefix, and no fallback is configured. Use a provider the proxy routes to, or ask the proxy owner to add a route or a fallback for it. |
+| `ModelNotRoutable` | `400`, flat `error` saying the model "is not in the known unique model map" (model-based routing with more than one provider), "Missing 'model' field in request", or "Unsupported provider '…'. No fallback configuration." | **No** — a client configuration mistake, terminal; the upstream was never called. | This proxy routes to more than one provider, so it cannot resolve a bare model name. Use the 'provider/model' form, e.g. openai/gpt-5.4-mini instead of gpt-5.4-mini. **Missing model:** The gateway found no model where this proxy's ingress format expects one: the 'model' body field for OpenAI ingress, or the URL path for native Gemini ingress. Send the model, and use the client that matches the proxy's format. **Unsupported provider:** This proxy has no route for the provider named in the model's 'provider/' prefix, and no fallback is configured. Use a provider the proxy routes to, or ask the proxy owner to add a route or a fallback for it. |
 | `UpstreamModelError` | `5xx` | **Yes** — the transport already retries a `503`, and a `502` / `504` too unless the request was a model call (set `retry_model_calls_on_gateway_errors` to include those); a persistent `5xx` is safe for you to retry once you accept a possible second charge. | The upstream provider failed (5xx); the transport already retried a 503, and a 502/504 too unless the request was a model call (retried only with retry_model_calls_on_gateway_errors). Retry later, and if it persists escalate to the provider quoting .request_id. |
 | `GatewayUnavailable` | transport failure — DNS, refused connection, TLS, timeout — with **no** HTTP response | **Not automatically** — terminal here; you may retry or fall back. | The gateway could not be reached and no HTTP response came back. The three usual causes: (1) the host is unreachable — DNS failure or the gateway is down; (2) the configured base URL is wrong; or (3) network egress to the gateway is blocked — a firewall or air-gapped environment. Run `donkey doctor` to diagnose connectivity, and check `base_url` on this error against your gateway's address. |
 | `ApprovalError` | client-side base of `ApprovalRejected` (a reviewer refused a [framework-paused](https://docs.donkey-kit.dev/hitl/frameworks.md#the-framework-approval-helpers) tool) and `GatewayApprovalDenied` (the user refused the gateway's step-up). Catch it to handle both refusals at once. | **No** — the call was refused at its approval step. | The call was refused at its approval step, so it did not run. Tell the user or the agent that the action was not authorized; do not retry it unchanged. |
@@ -6056,7 +6056,7 @@ valid JSON, so you only see it from a hand-built request. On a
 and then answered with a `text/plain` `404`. Both come back as an unconfirmed
 `PolicyViolation`.
 
-One `400` that used to land here is now typed: a bare model name (`gpt-5-mini`)
+One `400` that used to land here is now typed: a bare model name (`gpt-5.4-mini`)
 sent to a model-based proxy with more than one provider. The gateway rejects it
 before any upstream call, and `classify()` returns `ModelNotRoutable`. It keeps
 the gateway's text and is not a `PolicyViolation`. The same goes for the
@@ -13699,7 +13699,7 @@ python "demos/human-made/openai/02 - basic-responses-gw.py"
 
   Three things trip people up with the framework scripts. **The model id:**
   they hardcode `gpt-4o`, while the provisioned DDK proxies route
-  `gpt-5-mini` — change the string, or expect a routing refusal or a
+  `gpt-5.4-mini` — change the string, or expect a routing refusal or a
   `ModelSubstituted`. **Filenames have spaces:** always quote the path.
   **Policies decide refusals:** a `typed-refusals-live` script prints `NO
   REFUSAL` when the proxy does not have that policy applied — that is the
@@ -16018,7 +16018,7 @@ set -a; source .env.local; set +a                                    # proxy cre
 ```
 
   The scripts ask for `gpt-4o`. The provisioned DDK proxies route
-  `gpt-5-mini` — change the model string to one your proxy routes, or expect
+  `gpt-5.4-mini` — change the model string to one your proxy routes, or expect
   a routing refusal or `ModelSubstituted`.
 
 ## 01 — Stock OpenAI, no gateway
@@ -19604,7 +19604,7 @@ is raised.
 | `GatewayApprovalPending` | `DonkeyError` | The gateway is waiting for the user to approve this call out of band (CIBA). |
 | `GatewayAuthRequired` | `DonkeyError` | An A2A task needs authorization, not CIBA polling or a local approval. |
 | `GatewayUnavailable` | `DonkeyError` | The gateway could not be reached at all — a transport-level failure (DNS, refused connection, TLS error, timeout) with NO HTTP response behind it. |
-| `ModelNotRoutable` | `DonkeyError` | The gateway could not pick a provider for the model, so it rejected the request before any upstream call: a bare model name on a multi-provider proxy (`gpt-5-mini`, ambiguous unless exactly one provider knows it; the flat-string `error` asks for `provider/model`), a missing model, or a provider with no route or fallback. A client configuration mistake, NOT a refusal (not a `PolicyViolation`) and NOT an upstream rejection (not an `UpstreamRequestError`). Terminal, never retried. `model` / `provider`: the model or unrouted provider the gateway echoed, else `None`. |
+| `ModelNotRoutable` | `DonkeyError` | The gateway could not pick a provider for the model, so it rejected the request before any upstream call: a bare model name on a multi-provider proxy (`gpt-5.4-mini`, ambiguous unless exactly one provider knows it; the flat-string `error` asks for `provider/model`), a missing model, or a provider with no route or fallback. A client configuration mistake, NOT a refusal (not a `PolicyViolation`) and NOT an upstream rejection (not an `UpstreamRequestError`). Terminal, never retried. `model` / `provider`: the model or unrouted provider the gateway echoed, else `None`. |
 | `ModelSubstituted` | `DonkeyError` | The gateway served a *different* model than the one requested — a routing fallback substituted the model, and `on_model_substitution="raise"` opted the caller into treating that as an error. |
 | `PIIDetected` | `PolicyViolation` | PII policy refusal; MCP adds safe `phase` / `findings` metadata. |
 | `PolicyViolation` | `DonkeyError` | Base for gateway-enforced refusals. NEVER retried. |
@@ -19750,7 +19750,7 @@ for why a LangGraph message's own `model_provider` field disagrees with these.
 | `served_model` | `str \| None` | The model the gateway actually served (`x-llm-proxy-llm-model`). May differ from `requested_model` after a fallback. |
 | `routing_type` | `str \| None` | The routing strategy the gateway applied (`x-llm-proxy-routing-type`), e.g. `"ModelBased"` or `"Semantic"`. |
 | `fallback` | `bool \| None` | Whether the gateway performed a routing **fallback**. `None` when the header is absent (non-proxy / simulated response) — distinct from a definitive `False` ("no fallback occurred"). |
-| `substituted` | `bool` | `True` iff the gateway served a *different* model than requested — a silent substitution your cost model and evals are otherwise blind to. A `provider/` prefix on the requested model that names the served vendor is ignored (`openai/gpt-5-mini` served as `gpt-5-mini` by `openai` or `mulesoft:openai` is not a substitution). So is any prefix when the response carries no provider header. Requires both models known; a missing either side is not a substitution claim. |
+| `substituted` | `bool` | `True` iff the gateway served a *different* model than requested — a silent substitution your cost model and evals are otherwise blind to. A `provider/` prefix on the requested model that names the served vendor is ignored (`openai/gpt-5.4-mini` served as `gpt-5.4-mini` by `openai` or `mulesoft:openai` is not a substitution). So is any prefix when the response carries no provider header. Requires both models known; a missing either side is not a substitution claim. |
 | `matched_topic` | `str \| None` | On a **semantic-routing** proxy, the topic the prompt matched (`x-llm-proxy-semantic-routing-success`). `None` on a model-based proxy (the header is semantic-only) or when the message did not parse. |
 | `routing_score` | `float \| None` | On a **semantic-routing** proxy, the similarity score of the matched topic (a bare `0.xx` float). `None` on a model-based proxy or when the score did not parse. |
 

@@ -39,7 +39,7 @@ set -a; source .env.local; set +a                                    # proxy cre
 ```
 
   The scripts ask for `gpt-4o`. The provisioned DDK proxies route
-  `gpt-5-mini` — change the model string to one your proxy routes, or expect
+  `gpt-5.4-mini` — change the model string to one your proxy routes, or expect
   a routing refusal or `ModelSubstituted`.
 
 ## 01 — Stock OpenAI, no gateway

@@ -176,7 +176,7 @@ def test_bare_model_name_400_classifies_as_model_not_routable() -> None:
     assert err.model == "gpt-5-mini"
     assert "provider/model" in str(err)
     assert body["error"] in str(err)
-    assert "openai/gpt-5-mini" in err.remediation
+    assert "openai/gpt-5.4-mini" in err.remediation
     assert policy_type_slug(err) is None  # telemetry does not record a refusal
 
 

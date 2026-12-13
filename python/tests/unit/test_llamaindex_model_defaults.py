@@ -74,7 +74,9 @@ def _llm(model: str, **kw: Any) -> Any:
     return LlamaIndexAdapter(cfg, DonkeyAsyncClient(cfg, None)).llm(model, **kw)
 
 
-@pytest.mark.parametrize("model", ["openai/gpt-5-mini", "azureopenai/gpt-5-mini"])
+@pytest.mark.parametrize(
+    "model", ["openai/gpt-5.4-mini", "openai/gpt-5-mini", "azureopenai/gpt-5-mini"]
+)
 async def test_prefixed_reasoning_model_gets_reasoning_wire_shape(model: str) -> None:
     body = await _wire_body(model, max_tokens=50, reasoning_effort="low")
     assert body["model"] == model  # the proxy still routes on the prefixed name
@@ -124,6 +126,8 @@ async def test_reasoning_effort_unset_is_not_sent() -> None:
 @pytest.mark.parametrize(
     ("model", "window"),
     [
+        ("gpt-5.4-mini", 400_000),
+        ("openai/gpt-5.4-mini", 400_000),
         ("gpt-5-mini", 400_000),
         ("openai/gpt-5-mini", 400_000),
         ("azureopenai/gpt-4o-mini", 128_000),

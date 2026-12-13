@@ -234,7 +234,7 @@ into a `ModelSubstituted` error.
 When the gateway cannot route the request at all, it answers `400` before any
 upstream call and DDK raises `ModelNotRoutable`. That happens for a bare model
 name on a proxy with more than one provider (use `provider/model`, for example
-`openai/gpt-5-mini`), a missing model, or a provider with no route and no
+`openai/gpt-5.4-mini`), a missing model, or a provider with no route and no
 fallback. `.model` and `.provider` say which. See
 [Routing & fallback](https://docs.donkey-kit.dev/frameworks/routing.md) for how DDK's retries
 stay out of the way of a gateway failover.

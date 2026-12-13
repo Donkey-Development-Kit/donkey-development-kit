@@ -184,10 +184,10 @@ landed last. `last_call` stays per call, as it does for the
   `OpenAILike` outside the adapter.
 - **`llm()` sets model defaults from the bare name.** LlamaIndex looks models
   up by their exact OpenAI name, so a provider-prefixed name like
-  `openai/gpt-5-mini` would miss its reasoning-model handling and its
+  `openai/gpt-5.4-mini` would miss its reasoning-model handling and its
   context-window table. `llm()` strips one `<provider>/` prefix before both
   lookups, and still sends the prefixed name to the proxy:
-  - `context_window` comes from LlamaIndex's table (400,000 for `gpt-5-mini`).
+  - `context_window` comes from LlamaIndex's table (400,000 for `gpt-5.4-mini`).
     For a name the table doesn't list, such as a Gemini or Bedrock model, it
     stays at `OpenAILike`'s default of 3,900 tokens. That default also caps
     agent memory and RAG prompt packing, so pass `context_window=` for those
