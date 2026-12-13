@@ -1,8 +1,10 @@
 """Model catalog (BG §1.1).
 
-``list_models()`` returns the logical model names the proxy exposes, not raw
-provider names. Prefer the proxy's own ``/models`` endpoint if it has one; fall
-back to the registry, then to a bundled heuristic capability table.
+``list_models()`` is unavailable: the gateway has no ``/models`` endpoint (it
+answers 404) and offline there is no other source, so it raises ``ConfigError``;
+``list_models(live=True)`` reports the verified 404. ``resolve()`` takes a
+model's capabilities from the ``llm_capabilities`` override when one is set,
+then from a bundled heuristic capability table (#2285).
 
 ``ModelHandle`` carries enough capability metadata to feed any framework that
 requires explicit capability flags and to let a developer branch on

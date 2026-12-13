@@ -750,7 +750,7 @@ class _Exchange:
             )
         # A pre-signed link, like the POM's: no credential goes to this host.
         response = await self.download(link, f"the {classifier} of {coordinates}")
-        body = response.json()
+        body = _scopes.json_body(response, f"the {classifier} of {coordinates}")
         if not isinstance(body, dict):
             raise RegistryError(f"The {classifier} of {coordinates} is not a JSON object")
         return body
@@ -800,7 +800,7 @@ class _Exchange:
         draft = _url(_PORTAL_DRAFT_PATH, group=group, asset=asset_id, version=version)
         response = await self._http.get(self._base + draft)
         _check(response, f"reading the page of {group}:{asset_id}:{version}")
-        body = response.json()
+        body = _scopes.json_body(response, f"reading the page of {group}:{asset_id}:{version}")
         if not isinstance(body, dict) or body.get("draftStatus") != "PUBLISHED":
             return False
         pages = body.get("pages") or ()
@@ -843,7 +843,9 @@ class _Exchange:
         ``scope`` is the one a ``401``/``403`` names."""
         response = await self.post(_GRAPHQL_PATH, json={"query": query, "variables": variables})
         _check(response, "querying Exchange", scope=scope)
-        body = response.json()
+        body = _scopes.json_body(response, "querying Exchange")
+        if not isinstance(body, dict):
+            raise RegistryError("Exchange GraphQL query failed: the response is not an object")
         errors = body.get("errors") or ()
         if errors:
             if all((e.get("extensions") or {}).get("status") == 404 for e in errors):

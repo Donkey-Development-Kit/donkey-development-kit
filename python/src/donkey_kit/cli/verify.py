@@ -68,6 +68,9 @@ def verify(
     as_json: bool = typer.Option(
         False, "--json", help="emit the plan with each asset's outcome as JSON"
     ),
+    allow_empty: bool = typer.Option(
+        False, "--allow-empty", help="exit 0 even when no asset could be verified"
+    ),
 ) -> None:
     """Check published MCP servers and A2A agents against their live side, read-only."""
     as_json = as_json or bool((ctx.obj or {}).get("json"))
@@ -102,6 +105,10 @@ def verify(
     else:
         _summary(outcomes)
     if any(o.status in ("drift", "error") for o in outcomes):
+        raise typer.Exit(1)
+    if not any(o.status == "match" for o in outcomes) and not allow_empty:
+        # A drift gate that compared nothing must not pass (#2281).
+        typer.secho("nothing verifiable: no asset was compared", fg="red", err=True)
         raise typer.Exit(1)
 
 
@@ -187,5 +194,11 @@ def _summary(outcomes: tuple[VerifyOutcome, ...]) -> None:
     verified = sum(o.status != "skipped" for o in outcomes)
     typer.echo(
         f"verified {verified} asset{'' if verified == 1 else 's'}: "
-        + ("all match" if not drifted else f"{drifted} did not")
+        + (
+            "nothing verifiable"
+            if not verified
+            else "all match"
+            if not drifted
+            else f"{drifted} did not"
+        )
     )

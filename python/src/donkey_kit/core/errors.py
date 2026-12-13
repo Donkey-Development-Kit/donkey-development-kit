@@ -351,9 +351,10 @@ class ModelSubstituted(DonkeyError):
     passively on ``donkey.last_call.substituted`` instead. Carries the response,
     so a handler can still read the served completion if it decides to accept it.
 
-    ``request_id`` (the gateway's own id) is inherited from :class:`DonkeyError`
+    ``request_id`` (the upstream provider's id) is inherited from :class:`DonkeyError`
     and populated from the response, so a substitution can be quoted in a ticket
-    on the same terms as any other gateway event."""
+    on the same terms as any other gateway event; ``correlation_id`` is the
+    gateway-side join key."""
 
     remediation: str = (
         "The gateway served a different model than requested (a routing "
@@ -578,7 +579,7 @@ class GatewayUnavailable(DonkeyError):
     without re-parsing the message) and ``cause`` (the underlying httpx
     exception, also chained via ``raise ... from``). ``request_id`` is inherited
     from :class:`DonkeyError` and is always ``None`` here — there was no response
-    to read the gateway's own id from — while ``correlation_id`` / ``call_id``
+    to read the provider's id from — while ``correlation_id`` / ``call_id``
     (the ids the client sent) are populated from the request that failed.
 
     ``remediation`` is a class attribute so it has a single canonical wording,

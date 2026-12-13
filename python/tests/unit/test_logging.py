@@ -136,7 +136,9 @@ async def test_401_refresh_emits_debug_record(caplog: pytest.LogCaptureFixture) 
 
     with caplog.at_level(logging.DEBUG, logger=_TRANSPORT_LOGGER):
         async with DonkeyAsyncClient(
-            DonkeyConfig(), StaticToken("t"), transport=httpx.MockTransport(handler)
+            DonkeyConfig(llm_proxy_url="https://proxy.example/v1/"),
+            StaticToken("t"),
+            transport=httpx.MockTransport(handler),
         ) as client:
             resp = await client.get("https://proxy.example/v1/chat")
 

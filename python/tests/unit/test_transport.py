@@ -282,7 +282,9 @@ async def test_401_triggers_single_token_refresh() -> None:
         calls["n"] += 1
         return httpx.Response(401) if calls["n"] == 1 else httpx.Response(200)
 
-    async with _client(handler, DonkeyConfig(), StaticToken("t")) as client:
+    # The gateway origin: only a request that carried the credential is re-sent (#2279).
+    cfg = DonkeyConfig(llm_proxy_url="https://x")
+    async with _client(handler, cfg, StaticToken("t")) as client:
         resp = await client.get("https://x")
     assert resp.status_code == 200
     assert calls["n"] == 2  # refreshed once, retried once (BG §1.1)
@@ -910,7 +912,9 @@ async def test_hooks_fire_once_across_the_401_refresh_path() -> None:
         return httpx.Response(401) if calls["n"] == 1 else httpx.Response(200)
 
     client = _RecordingAsync(
-        DonkeyConfig(), StaticToken("t"), transport=httpx.MockTransport(handler)
+        DonkeyConfig(llm_proxy_url="https://x"),
+        StaticToken("t"),
+        transport=httpx.MockTransport(handler),
     )
     async with client:
         resp = await client.get("https://x")
@@ -931,7 +935,9 @@ async def test_401_refresh_retries_even_on_the_final_attempt() -> None:
         return httpx.Response(401) if calls["n"] == 1 else httpx.Response(200)
 
     client = _RecordingAsync(
-        DonkeyConfig(max_retries=0), StaticToken("t"), transport=httpx.MockTransport(handler)
+        DonkeyConfig(max_retries=0, llm_proxy_url="https://x"),
+        StaticToken("t"),
+        transport=httpx.MockTransport(handler),
     )
     async with client:
         resp = await client.get("https://x")
@@ -2740,3 +2746,22 @@ async def test_unrelated_runtime_error_is_not_retyped() -> None:
             with pytest.raises(RuntimeError, match="something else") as ei:
                 await client.post("https://gw.example/chat", json={"model": "m", "input": "x"})
     assert not isinstance(ei.value, ConfigError)
+
+
+async def test_a_401_from_an_unchecked_origin_keeps_the_token_and_does_not_resend() -> None:
+    """No credential goes to a host outside the gateway, so its 401 says nothing about
+    the cached token: it is not invalidated and the request is not re-sent (#2279)."""
+    seen: list[httpx.Request] = []
+    provider = _RotatingToken()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(401)
+
+    async with _client(handler, _jwt_cfg(), provider) as client:
+        resp = await client.get("https://third-party.example.invalid/x")
+
+    assert resp.status_code == 401
+    assert len(seen) == 1
+    assert "authorization" not in seen[0].headers
+    assert provider.n == 0  # never asked for a token, never told to drop one

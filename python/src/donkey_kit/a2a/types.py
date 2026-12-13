@@ -24,9 +24,11 @@ class A2ATask:
         context_id: The A2A context (conversation) ID the task belongs to.
         message: The native ``a2a.types.Message``, for any part this view
             leaves out (files, URLs, metadata).
-        correlation_id: The run correlation ID the task is bound to (#225): the
-            caller's ``X-Correlation-Id`` when it sent one, a fresh ID when not.
-            Every governed call the handler makes sends it.
+        correlation_id: The run correlation ID the task is bound to (#225): a
+            fresh ID minted per task. The caller's ``X-Correlation-Id`` is
+            adopted only with ``trust_inbound_correlation`` (ADR 0037); it is
+            otherwise recorded as ``donkey.correlation_id.caller``. Every
+            governed call the handler makes sends it.
     """
 
     input: str

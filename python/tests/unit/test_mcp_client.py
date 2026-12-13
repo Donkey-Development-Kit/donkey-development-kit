@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
+import threading
 import time
 import types
 from collections.abc import AsyncIterator, Mapping
@@ -542,6 +543,59 @@ async def test_crewai_stops_the_adapters_when_the_block_raises(
     with pytest.raises(RuntimeError, match="agent failed"):
         async with _toolset("inv-a").crewai():
             raise RuntimeError("agent failed")
+    assert _Adapter.stopped == ["https://gw.example.test/inv-a/"]
+
+
+async def test_one_failing_stop_does_not_skip_the_other_adapters(
+    crewai_tools: type[_Adapter], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_stop = _Adapter.stop
+
+    def stop(self: _Adapter) -> None:
+        real_stop(self)
+        if self.params["url"].endswith("inv-b/"):
+            raise RuntimeError("stop failed")
+
+    monkeypatch.setattr(_Adapter, "stop", stop)
+    with pytest.raises(RuntimeError, match="stop failed"):
+        # Distinct tool names, or the set refuses two servers with the same one.
+        ts = _toolset("inv-a", "inv-b").filter(deny=["inv-a__lookup", "inv-b__add"])
+        async with ts.crewai():
+            pass
+    assert sorted(_Adapter.stopped) == [
+        "https://gw.example.test/inv-a/",
+        "https://gw.example.test/inv-b/",
+    ]
+
+
+async def test_cancelling_a_startup_stops_the_adapter_being_built(
+    crewai_tools: type[_Adapter], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started, release = threading.Event(), threading.Event()
+    real_init = _Adapter.__init__
+
+    def slow_init(self: _Adapter, params: Mapping[str, Any], *names: str) -> None:
+        started.set()
+        release.wait(5)
+        real_init(self, params, *names)
+
+    monkeypatch.setattr(_Adapter, "__init__", slow_init)
+
+    async def run() -> None:
+        async with _toolset("inv-a").crewai():
+            pass
+
+    task = asyncio.ensure_future(run())
+    while not started.is_set():
+        await asyncio.sleep(0.01)
+    task.cancel()
+    release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    for _ in range(200):  # the worker thread stops it once built
+        if _Adapter.stopped:
+            break
+        await asyncio.sleep(0.01)
     assert _Adapter.stopped == ["https://gw.example.test/inv-a/"]
 
 

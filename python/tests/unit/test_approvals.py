@@ -497,6 +497,25 @@ def test_an_unresolved_approval_times_out_with_a_typed_error(clock: _Clock, donk
         donkey.approvals.get(err.approval.id)
 
 
+def test_get_does_not_return_an_expired_approval_as_pending(clock: _Clock, donkey: Donkey) -> None:
+    """#2287: a review UI that deep-links by id must not be shown an approve button
+    that then fails; ``get`` honours expiry as ``pending`` and ``resolve`` do."""
+
+    @donkey.tool(approval="required", approval_timeout=timedelta(minutes=1))
+    def issue_refund(ticket_id: str) -> None:
+        """Refund a ticket."""
+
+    approval = _requested(lambda: issue_refund("T-1")).approval
+    assert donkey.approvals.get(approval.id) == approval
+    clock.now += 61
+    with pytest.raises(ApprovalTimedOut) as info:
+        donkey.approvals.get(approval.id)
+    assert info.value.approval == approval
+    assert donkey.approvals.pending() == ()  # dropped, not left to the next sweep
+    with pytest.raises(KeyError):
+        donkey.approvals.get(approval.id)
+
+
 def test_pending_drops_expired_approvals(clock: _Clock, donkey: Donkey) -> None:
     @donkey.tool(approval="required", approval_timeout=timedelta(minutes=1))
     def issue_refund(ticket_id: str) -> None:

@@ -46,6 +46,9 @@ __all__ = ["DonkeyAsyncClient", "build_http_client"]
 
 _log = logging.getLogger(__name__)
 
+#: The request extension that records whether the SDK stamped credentials on it (#2279).
+_CREDENTIALED = "donkey_credentialed"
+
 
 class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
     """An ``httpx.AsyncClient`` that injects attribution/correlation/auth headers
@@ -181,11 +184,14 @@ class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
             call_id = request.headers[self._call_id_header]
             supplied = await scope.headers(request)
             scope.validate(request)
+            request.extensions[_CREDENTIALED] = True
             request.headers.update(supplied)
             self._stamp(request)
             request.headers[self._call_id_header] = call_id
             return
-        if not self._stamp(request):
+        credentialed = self._stamp(request)
+        request.extensions[_CREDENTIALED] = credentialed
+        if not credentialed:
             return
         provider = self._token_provider
         token = await provider.token() if provider is not None else None
@@ -360,7 +366,11 @@ class DonkeyAsyncClient(_GovernedPipeline, httpx.AsyncClient):
                 response,
                 attempt=attempt,
                 attempts=attempts,
-                can_refresh=provider is not None and not refreshed_once,
+                # A 401 from an origin that was sent no credentials says nothing about
+                # the cached token: do not drop it or re-send there (#2279).
+                can_refresh=provider is not None
+                and not refreshed_once
+                and response.request.extensions.get(_CREDENTIALED, True),
                 gspan=gspan,
             )
             if isinstance(decision, Finish):

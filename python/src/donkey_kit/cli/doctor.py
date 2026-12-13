@@ -685,6 +685,28 @@ def _release(version: str) -> tuple[int, ...] | None:
     return tuple(int(part) for part in match[0].split(".")) if match else None
 
 
+def _is_prerelease(version: str) -> bool:
+    """Whether ``version`` is an alpha, beta, release candidate or dev build (PEP 440)."""
+    return bool(
+        re.match(r"\d+(?:\.\d+)*[.\-_]?(?:a|b|c|rc|alpha|beta|pre|preview|dev)", version.lower())
+    )
+
+
+def _older(installed: str, floor: str) -> bool | None:
+    """Whether ``installed`` does not satisfy ``>=floor``, or ``None`` when either
+    has no readable release. A pre-release of the floor's own release sorts before
+    it, so ``0.6.0rc1`` is older than ``>=0.6.0`` (#2282)."""
+    have, want = _release(installed), _release(floor)
+    if have is None or want is None:  # pragma: no cover - the regex guarantees digits
+        return None
+    width = max(len(have), len(want))
+    pad = (0,) * width
+    have, want = (have + pad)[:width], (want + pad)[:width]
+    if have != want:
+        return have < want
+    return _is_prerelease(installed) and not _is_prerelease(floor)
+
+
 def _requirement(project: _Project) -> str:
     """``donkey-kit`` with the project's extra, as its pyproject writes it."""
     return "donkey-kit" if project.kind == "mcp" else f"donkey-kit[{project.kind}]"
@@ -704,14 +726,12 @@ def _mcp_floor_check(project: _Project) -> DoctorCheck | None:
         return DoctorCheck(
             "mcp floor", Level.INFO, f"mcp>={project.mcp_floor}; mcp is not installed here"
         )
-    floor, have = _release(project.mcp_floor), _release(installed)
-    if floor is None or have is None:  # pragma: no cover - the regex guarantees digits
+    older = _older(installed, project.mcp_floor)
+    if older is None:  # pragma: no cover - the regex guarantees digits
         return DoctorCheck(
             "mcp floor", Level.INFO, f"mcp>={project.mcp_floor}, installed {installed}"
         )
-    width = max(len(floor), len(have))
-    pad = (0,) * width
-    if (have + pad)[:width] < (floor + pad)[:width]:
+    if older:
         return DoctorCheck(
             "mcp floor",
             Level.FAIL,
@@ -726,14 +746,12 @@ def _mcp_floor_check(project: _Project) -> DoctorCheck | None:
 def _floor_check(project: _Project) -> DoctorCheck:
     if project.floor is None:
         return DoctorCheck("floor", Level.INFO, "the project declares no donkey-kit version floor")
-    floor, installed = _release(project.floor), _release(__version__)
-    if floor is None or installed is None:  # pragma: no cover - the regex guarantees digits
+    older = _older(__version__, project.floor)
+    if older is None:  # pragma: no cover - the regex guarantees digits
         return DoctorCheck(
             "floor", Level.INFO, f"donkey-kit>={project.floor}, installed {__version__}"
         )
-    width = max(len(floor), len(installed))
-    pad = (0,) * width
-    if (installed + pad)[:width] < (floor + pad)[:width]:
+    if older:
         return DoctorCheck(
             "floor",
             Level.FAIL,

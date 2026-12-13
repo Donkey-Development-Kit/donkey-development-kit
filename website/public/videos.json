@@ -17,7 +17,7 @@
   },
   "ddk-correlation-ids": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 99.0,
+   "dur": 99.5,
    "mb": 1.4
   },
   "ddk-cost-attribution": {
@@ -47,7 +47,7 @@
   },
   "ddk-hitl-approvals": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 227.0,
+   "dur": 227.5,
    "mb": 3.3
   },
   "ddk-identity-obo": {
@@ -87,7 +87,7 @@
   },
   "ddk-otel-spans": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 125.4,
+   "dur": 125.7,
    "mb": 2.2
   },
   "ddk-publish-verify": {
@@ -122,7 +122,7 @@
   },
   "ddk-site-tour": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 140.7,
+   "dur": 140.6,
    "mb": 2.4
   },
   "ddk-three-minutes": {
@@ -132,8 +132,8 @@
   },
   "ddk-typed-refusals": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 228.9,
-   "mb": 4.0
+   "dur": 226.9,
+   "mb": 3.9
   },
   "ddk-version-compat": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",

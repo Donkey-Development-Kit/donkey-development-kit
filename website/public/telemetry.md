@@ -2,7 +2,7 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [OpenTelemetry spans](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-otel-spans.mp4) (2:05)
+Video: [OpenTelemetry spans](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-otel-spans.mp4) (2:06)
 
 DDK answers two questions about every governed call: *what happened?* and *who
 pays for it?* It does so with OpenTelemetry GenAI spans. Per-run correlation
@@ -16,12 +16,14 @@ To send DDK's decisions to a log pipeline, see
 ## OpenTelemetry GenAI spans
 
 Every governed model call produces a span following the OpenTelemetry **GenAI
-semantic conventions** — `gen_ai.system`, `gen_ai.request.model`,
-`gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` — plus attributes
+semantic conventions** — `gen_ai.operation.name` (`chat`), `gen_ai.system`,
+`gen_ai.request.model`, `gen_ai.usage.input_tokens`,
+`gen_ai.usage.output_tokens` — plus attributes
 for the governance layer that generic instrumentation cannot know about.
 `gen_ai.system` is the bare vendor the gateway served (`openai`), even when the
 proxy reports a qualified `mulesoft:openai`; `donkey.last_call.served_provider`
-keeps the qualified value.
+keeps the qualified value. The span is named `donkey.llm.chat` and has kind
+`CLIENT`, so GenAI-aware backends classify it as a model call.
 
 ```
 donkey.policy.decision      = allow | refuse

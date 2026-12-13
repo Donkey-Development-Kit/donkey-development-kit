@@ -421,9 +421,11 @@ has no card to compare. With `--json` it prints the verify document
 
 It reads the `ANYPOINT_*` control-plane credentials for Exchange and the
 gateway credential (`DONKEY_LLM_PROXY_CLIENT_ID` and
-`DONKEY_LLM_PROXY_CLIENT_SECRET`) for the live side, and exits `0` when every
-verified asset matches, `1` on drift, a failed read or a declaration issue
-(nothing is read then), and `2` on a missing path, invalid config, or missing
+`DONKEY_LLM_PROXY_CLIENT_SECRET`) for the live side, and exits `0` when at least one
+asset was verified and every verified asset matches, `1` on drift, a failed
+read, a declaration issue (nothing is read then), or when no asset could be
+verified at all (every one `skipped`, or none declared; `--allow-empty` makes
+that `0`), and `2` on a missing path, invalid config, or missing
 control-plane credentials or gateway credential. The CLI has no token
 provider, so in `jwt` or `bearer` mode it has no gateway credential: verify
 with `DONKEY_LLM_PROXY_AUTH=client-id`, or call `Publication.verify()` from

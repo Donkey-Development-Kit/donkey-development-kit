@@ -55,6 +55,7 @@ import copy
 import dataclasses
 import functools
 import logging
+import threading
 import time
 import warnings
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
@@ -1168,11 +1169,54 @@ class ToolSet:
                     "httpx_client_factory": client_factory(server.endpoint_url, headers),
                 }
                 # The adapter connects in its constructor, on its own thread and loop.
-                adapters.append(await asyncio.to_thread(MCPServerAdapter, params, *sorted(names)))
+                adapters.append(await _start_adapter(MCPServerAdapter, params, sorted(names)))
             yield [tool for adapter in adapters for tool in adapter.tools]
         finally:
-            for adapter in reversed(adapters):
-                await asyncio.to_thread(adapter.stop)
+            await _stop_adapters(adapters)
+
+
+async def _start_adapter(factory: Any, params: dict[str, Any], names: list[str]) -> Any:  # noqa: ANN401
+    """``factory(params, *names)`` on a worker thread, stopped if the awaiting task
+    is cancelled before it takes the result: the adapter connects in its
+    constructor, so an abandoned one would keep its session, client and thread (#2276)."""
+    lock = threading.Lock()
+    state: dict[str, Any] = {"abandoned": False, "built": None}
+
+    def build() -> Any:  # noqa: ANN401
+        adapter = factory(params, *names)
+        with lock:
+            abandoned = state["abandoned"]
+            if not abandoned:
+                state["built"] = adapter
+        if abandoned:
+            adapter.stop()
+        return adapter
+
+    future = asyncio.ensure_future(asyncio.to_thread(build))
+    # A constructor that fails after the cancel has nobody to report to.
+    future.add_done_callback(lambda f: f.cancelled() or f.exception())
+    try:
+        return await asyncio.shield(future)
+    except asyncio.CancelledError:
+        with lock:
+            state["abandoned"] = True
+            built = state["built"]
+        if built is not None:
+            await asyncio.shield(asyncio.to_thread(built.stop))
+        raise
+
+
+async def _stop_adapters(adapters: list[Any]) -> None:
+    """Stop every adapter, newest first; one that raises does not skip the rest.
+    The first error is raised once all were tried (#2276)."""
+    errors: list[Exception] = []
+    for adapter in reversed(adapters):
+        try:
+            await asyncio.to_thread(adapter.stop)
+        except Exception as exc:  # noqa: BLE001 - every adapter must be tried
+            errors.append(exc)
+    if errors:
+        raise errors[0]
 
 
 def _require_replay_versions(binding: str, packages: Mapping[str, tuple[int, int, int]]) -> None:

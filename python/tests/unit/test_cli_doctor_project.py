@@ -300,3 +300,26 @@ def test_a_repository_without_any_rule_fails(
     project = _starter(tmp_path, monkeypatch)
     (project / ".gitignore").unlink()
     assert _by_name(run_diagnostics("gpt-4o", offline=True))["gitignore"].level is Level.FAIL
+
+
+@pytest.mark.parametrize(
+    ("installed", "floor", "older"),
+    [
+        ("0.6.0rc1", "0.6.0", True),  # a pre-release does not satisfy >=0.6.0 (#2282)
+        ("0.6.0.dev3", "0.6.0", True),
+        ("0.6.0a2", "0.6.0", True),
+        ("0.6.0", "0.6.0", False),
+        ("0.6.0.post1", "0.6.0", False),
+        ("0.6.1rc1", "0.6.0", False),  # a later release's pre-release is past the floor
+        ("0.6.0", "0.6.0rc1", False),
+        ("0.6.0rc2", "0.6.0rc1", False),  # both pre-releases: the release segment decides
+        ("0.5.9", "0.6.0", True),
+        ("1", "1.0.0", False),
+    ],
+)
+def test_a_prerelease_of_the_floor_is_older_than_the_floor(
+    installed: str, floor: str, older: bool
+) -> None:
+    from donkey_kit.cli.doctor import _older
+
+    assert _older(installed, floor) is older
