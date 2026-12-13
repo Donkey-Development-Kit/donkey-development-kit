@@ -4,13 +4,13 @@ fraction compared to ``1 - reserve`` let the boundary request through."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 import pytest
 
 from donkey_kit.core._window import Window, reached
 
-NOW = datetime(2026, 1, 1, tzinfo=UTC)
+NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
 def _window(limit: int, remaining: int) -> Window:
