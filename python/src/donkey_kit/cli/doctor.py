@@ -265,11 +265,14 @@ def _endpoint_checks(cfg: DonkeyConfig) -> list[DoctorCheck]:
             cfg.check_endpoints(need="control_plane")
         except ConfigError as exc:
             remediation = str(exc)
+    # The host is base_url when it is set, otherwise the region's host, so the
+    # label must come from whichever field supplied it (#2309).
+    host_source = cfg.source_of("base_url") if cfg.base_url else cfg.source_of("region")
     checks.append(
         DoctorCheck(
             "control plane",
             Level.INFO,
-            _endpoint_detail(cfg.control_plane_url, cfg.source_of("base_url")),
+            _endpoint_detail(cfg.control_plane_url, host_source),
             remediation,
         )
     )
