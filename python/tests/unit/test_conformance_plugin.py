@@ -337,3 +337,27 @@ def _scenario_names() -> list[str]:
     from donkey_kit.conformance.suite import SCENARIOS
 
     return [s.name for s in SCENARIOS]
+
+
+def test_k_selects_only_the_matching_scenarios(pytester: pytest.Pytester) -> None:
+    # #2308: `donkey test -k pii` (and pytest -k in general) must filter the
+    # conformance items, not be ignored; the summary table lists only the run ones.
+    pytest.importorskip("openai")
+    from donkey_kit.conformance.suite import SCENARIOS
+
+    pytester.makepyfile(goodagent=_GOOD_AGENT)
+    result = pytester.runpytest_subprocess(
+        "--donkey-conformance", "--agent=goodagent:build", "-k", "pii"
+    )
+    result.assert_outcomes(passed=1, deselected=len(SCENARIOS) - 1)
+    result.stdout.no_fnmatch_line("*Retries*")
+
+
+def test_k_matching_no_scenario_runs_nothing(pytester: pytest.Pytester) -> None:
+    pytest.importorskip("openai")
+    pytester.makepyfile(goodagent=_GOOD_AGENT)
+    result = pytester.runpytest_subprocess(
+        "--donkey-conformance", "--agent=goodagent:build", "-k", "nomatch"
+    )
+    assert result.ret == pytest.ExitCode.NO_TESTS_COLLECTED
+    result.assert_outcomes(deselected=4)
