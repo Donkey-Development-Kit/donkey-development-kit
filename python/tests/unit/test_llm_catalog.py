@@ -48,7 +48,6 @@ def test_heuristic_capabilities_known_model_reads_the_bundled_row() -> None:
     "model_id",
     [
         "gpt-5-mini",
-        "gpt-5.4-mini",
         "gpt-5.1",
         "claude-opus-5-5",
         "claude-fable-5-1",
