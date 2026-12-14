@@ -7,13 +7,13 @@
     "node": ">=24.11.0"
   },
   "devDependencies": {
-    "renovate": "44.257.9"
+    "renovate": "44.264.1"
   },
   "overrides": {
     "renovate": {
-      "glob": "14.0.7",
+      "glob": "14.0.8",
       "minimatch": "11.0.10",
-      "tar": "8.0.2",
+      "tar": "8.0.5",
       "css-select": "7.0.0",
       "css-what": "8.1.0"
     }
