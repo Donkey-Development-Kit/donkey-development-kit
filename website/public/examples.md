@@ -112,7 +112,7 @@ python "demos/human-made/openai/02 - basic-responses-gw.py"
 
   Three things trip people up with the framework scripts. **The model id:**
   they hardcode `gpt-4o`, while the provisioned DDK proxies route
-  `gpt-5-mini` — change the string, or expect a routing refusal or a
+  `gpt-5.4-mini` — change the string, or expect a routing refusal or a
   `ModelSubstituted`. **Filenames have spaces:** always quote the path.
   **Policies decide refusals:** a `typed-refusals-live` script prints `NO
   REFUSAL` when the proxy does not have that policy applied — that is the

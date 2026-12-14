@@ -91,7 +91,7 @@ jobs:
           [[proxy]]
           key = "openai-model-routing"
           base_url = "${PROXY_URL}"
-          model = "gpt-5-mini"
+          model = "gpt-5.4-mini"
           client_id_env = "DONKEY_LLM_PROXY_CLIENT_ID"
           client_secret_env = "DONKEY_LLM_PROXY_CLIENT_SECRET"
           EOF

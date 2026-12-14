@@ -650,7 +650,7 @@ python scripts/capture_fixture.py \
     --method POST --url https://<sandbox-host>/v1/chat/completions \
     --header "client_id: $DONKEY_LLM_PROXY_CLIENT_ID" \
     --header "client_secret: $DONKEY_LLM_PROXY_CLIENT_SECRET" \
-    --data '{"model": "openai/gpt-5-mini", "messages": [...]}' \
+    --data '{"model": "openai/gpt-5.4-mini", "messages": [...]}' \
     --provenance "Captured 2026-10-05 against sandbox instance 123, model-wallet policy v2."
 ```
 

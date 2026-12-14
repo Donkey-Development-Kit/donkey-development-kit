@@ -686,7 +686,7 @@ valid JSON, so you only see it from a hand-built request. On a
 and then answered with a `text/plain` `404`. Both come back as an unconfirmed
 `PolicyViolation`.
 
-One `400` that used to land here is now typed: a bare model name (`gpt-5-mini`)
+One `400` that used to land here is now typed: a bare model name (`gpt-5.4-mini`)
 sent to a model-based proxy with more than one provider. The gateway rejects it
 before any upstream call, and `classify()` returns `ModelNotRoutable`. It keeps
 the gateway's text and is not a `PolicyViolation`. The same goes for the
