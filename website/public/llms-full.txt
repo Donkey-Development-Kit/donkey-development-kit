@@ -11165,7 +11165,7 @@ carries, so the fix is in the output rather than in a runbook. The budget line
 states how old the reading is, since the proxy has no budget endpoint.
 
 Before the call, `doctor` prints each endpoint's host and where it came from:
-`env`, `project file`, `local overlay`, `user file` or `default`. If the LLM
+`env`, `project file`, `local overlay`, `user file` or `default`. The `control plane` line names the field that sets its host: `base_url`, or the region when `base_url` is unset. If the LLM
 proxy URL comes from the working directory's config files but its credentials
 don't (a loopback URL such as the simulator's included), the `config` line
 fails with the
