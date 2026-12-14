@@ -242,5 +242,12 @@
     "tag": "Feature",
     "page": "/cost-attribution",
     "issue": 2033
+  },
+  "ddk-simulator": {
+    "title": "The local simulator",
+    "module": "Test & simulate",
+    "tag": "Feature",
+    "page": "/simulator",
+    "issue": 2034
   }
 }
