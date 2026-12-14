@@ -64,6 +64,7 @@ _FACTORY_KEY = pytest.StashKey[Callable[..., Any]]()
 _KNOWN_KEY = pytest.StashKey[dict[str, str]]()
 _MODE_KEY = pytest.StashKey[Mode]()
 _RESULTS_KEY = pytest.StashKey[list[Result]]()
+_SELECTED_KEY = pytest.StashKey[frozenset[str]]()
 
 
 class _ConformanceFailure(AssertionError):
@@ -277,6 +278,12 @@ def pytest_collection(session: pytest.Session) -> bool | None:
     config.stash[_MODE_KEY] = _resolve_mode(config)
     collector = _ConformanceCollector.from_parent(session, name="donkey-conformance")
     session.items = list(session.genitems(collector))
+    # Returning True skips pytest's own collection, and with it the
+    # modifyitems hook that applies -k and -m (#2308). Run that hook here so the
+    # selection reaches the conformance items too.
+    config.hook.pytest_collection_modifyitems(session=session, config=config, items=session.items)
+    # Each item is named after its scenario (see _ConformanceCollector.collect).
+    config.stash[_SELECTED_KEY] = frozenset(item.name for item in session.items)
     session.testscollected = len(session.items)
     return True
 
@@ -294,7 +301,10 @@ def _result_for(config: pytest.Config, scenario_name: str) -> Result:
         factory = config.stash[_FACTORY_KEY]
         known = config.stash[_KNOWN_KEY]
         mode = config.stash[_MODE_KEY]
-        results = asyncio.run(run_conformance(factory, known_limitations=known, mode=mode))
+        only = config.stash[_SELECTED_KEY]
+        results = asyncio.run(
+            run_conformance(factory, known_limitations=known, mode=mode, only=only)
+        )
         config.stash[_RESULTS_KEY] = results
     for result in results:
         if result.scenario == scenario_name:

@@ -581,6 +581,7 @@ async def run_conformance(
     known_limitations: object = None,
     run_input: str = DEFAULT_RUN_INPUT,
     mode: Mode = "in-process",
+    only: frozenset[str] | None = None,
 ) -> list[Result]:
     """Run every scenario against ``agent_factory`` and return the table rows.
 
@@ -590,19 +591,29 @@ async def run_conformance(
     is validated up front, so a bad key or empty reason raises before any agent
     is built.
 
+    ``only`` (#2308) limits the run to the named scenarios, in canonical order;
+    ``None`` runs them all. A name that is not a scenario raises ``ValueError``.
+
     ``mode="server"`` (#322) runs every scenario against one local gateway
     simulator on an ephemeral port instead of an in-process transport; it needs
     the ``[local]`` extra and raises the :class:`ImportError` naming it otherwise.
 
     Raises:
-        ValueError: ``mode`` is not one of :data:`~.suite.MODES`.
+        ValueError: ``mode`` is not one of :data:`~.suite.MODES`, or ``only``
+            names an unknown scenario.
     """
     if mode not in MODES:
         raise ValueError(f"mode must be one of {list(MODES)}, got {mode!r}")
     known = validate_known_limitations(known_limitations)
+    if only is not None:
+        unknown = only - {scenario.name for scenario in SCENARIOS}
+        if unknown:
+            raise ValueError(f"unknown scenario(s) in only: {sorted(unknown)}")
     results: list[Result] = []
     with _gateway_for(mode) as gateway:
         for scenario in SCENARIOS:
+            if only is not None and scenario.name not in only:
+                continue
             if scenario.name in known:
                 results.append(
                     Result(scenario.name, scenario.title, "exempt", known[scenario.name])
