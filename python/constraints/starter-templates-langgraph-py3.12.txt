@@ -67,7 +67,7 @@ pytest-randomly==5.1.0
 pytest-socket==0.8.1
 pytest-timeout==2.4.0
 pyyaml==6.0.4
-regex==2026.12.2
+regex==2026.12.6
 requests==2.34.2
 requests-toolbelt==1.0.0
 respx==0.23.1
