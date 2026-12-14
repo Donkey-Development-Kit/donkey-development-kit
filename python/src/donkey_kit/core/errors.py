@@ -539,7 +539,7 @@ class UpstreamRequestError(DonkeyError):
 
 class ModelNotRoutable(DonkeyError):
     """The gateway could not pick a provider for the model, so it rejected the request before any
-    upstream call (#825): a bare model name on a multi-provider proxy (``gpt-5-mini``, ambiguous
+    upstream call (#825): a bare model name on a multi-provider proxy (``gpt-5.4-mini``, ambiguous
     unless exactly one provider knows it; the flat-string ``error`` asks for ``provider/model``,
     docs/verified-apis.md §4), a missing model (#1547), or a provider with no route or fallback
     (#1740). A client configuration mistake, NOT a refusal (not a :class:`PolicyViolation`) and
@@ -549,7 +549,7 @@ class ModelNotRoutable(DonkeyError):
     #: Single source of next-step wording for the bare-model-name rejection.
     remediation: str = (
         "This proxy routes to more than one provider, so it cannot resolve a bare model name. "
-        "Use the 'provider/model' form for the model, e.g. openai/gpt-5-mini instead of gpt-5-mini."
+        "Use the 'provider/model' form, e.g. openai/gpt-5.4-mini instead of gpt-5.4-mini."
     )
     missing_model_remediation: str = MODEL_MISSING_REMEDIATION  #: the #1547 variant's wording
     unsupported_provider_remediation: str = PROVIDER_UNSUPPORTED_REMEDIATION  #: #1740's wording

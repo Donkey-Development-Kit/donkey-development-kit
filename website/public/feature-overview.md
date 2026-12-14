@@ -7,7 +7,7 @@ agent. The gateway enforces policy; DDK makes each decision visible and
 actionable in your code, so the agent reacts to a refusal, paces its budget and
 reports what it did.
 
-Video: [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4) (2:21)
+Video: [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4) (2:20)
 
 Everything below hangs off a single shared transport inside your process — the
 one place where every request enters and every response leaves. Each capability
