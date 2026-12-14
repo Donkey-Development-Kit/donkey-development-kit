@@ -19,7 +19,8 @@ no gateway and no Exchange. Like `donkey.a2a`, it is provisional.
 ```python
 import pytest
 from a2a.types import Message, Part, Role, SendMessageRequest
-from donkey_kit import Donkey, ToolInvocationError
+from donkey_kit import Donkey
+from donkey_kit.experimental import ToolInvocationError
 
 request = SendMessageRequest(
     message=Message(message_id="m1", role=Role.ROLE_USER, parts=[Part(text="Email a@b.c")])
