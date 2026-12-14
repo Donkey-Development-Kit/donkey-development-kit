@@ -9900,7 +9900,10 @@ with donkey.simulate_mcp("pii-request", servers=servers):
   is answered by `call_tool(name, arguments)`. If you pass no `call_tool`, the
   answer is a single text item.
 - Bind inside the block. After the block exits, those bindings refuse every
-  request instead of reaching a network. Blocks do not nest.
+  request instead of reaching a network, with `RuntimeError("MCP replay scope is
+  closed")`. An MCP client that runs calls in a task group, such as
+  `langchain-mcp-adapters`, reports that error inside an `ExceptionGroup`.
+  Blocks do not nest.
 - The model client is untouched. Combine it with `donkey.simulate(...)` to
   inject into both.
 
@@ -10183,7 +10186,8 @@ no gateway and no Exchange. Like `donkey.a2a`, it is provisional.
 ```python
 import pytest
 from a2a.types import Message, Part, Role, SendMessageRequest
-from donkey_kit import Donkey, ToolInvocationError
+from donkey_kit import Donkey
+from donkey_kit.experimental import ToolInvocationError
 
 request = SendMessageRequest(
     message=Message(message_id="m1", role=Role.ROLE_USER, parts=[Part(text="Email a@b.c")])

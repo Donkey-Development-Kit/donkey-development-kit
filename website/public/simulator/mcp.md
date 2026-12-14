@@ -44,7 +44,10 @@ with donkey.simulate_mcp("pii-request", servers=servers):
   is answered by `call_tool(name, arguments)`. If you pass no `call_tool`, the
   answer is a single text item.
 - Bind inside the block. After the block exits, those bindings refuse every
-  request instead of reaching a network. Blocks do not nest.
+  request instead of reaching a network, with `RuntimeError("MCP replay scope is
+  closed")`. An MCP client that runs calls in a task group, such as
+  `langchain-mcp-adapters`, reports that error inside an `ExceptionGroup`.
+  Blocks do not nest.
 - The model client is untouched. Combine it with `donkey.simulate(...)` to
   inject into both.
 
