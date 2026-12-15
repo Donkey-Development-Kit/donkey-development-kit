@@ -15,6 +15,9 @@ passes straight through to its underlying OpenAI client.
   the OpenAI Agents SDK and Google ADK; see
   [Support triage with Strands Agents](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md).
 
+**Listed upstream.** Strands Agents lists DDK as "Donkey Development Kit" in its
+[integrations catalog](https://strandsagents.com/integrations/?q=donkey).
+
 ## Install
 
 ```bash
