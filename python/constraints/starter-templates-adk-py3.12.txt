@@ -31,7 +31,7 @@ filelock==4.3.3
 frozenlist==1.8.0
 fsspec==2026.9.0
 google-adk==2.16.0
-google-api-core==2.45.0
+google-api-core==2.46.0
 google-auth==2.63.3
 google-genai==3.7.0
 googleapis-common-protos==1.76.0
@@ -68,7 +68,7 @@ mdurl==0.1.2
 multidict==7.2.1
 mypy==2.4.1
 mypy-extensions==1.2.0
-openai==3.65.0
+openai==3.66.0
 opentelemetry-api==1.45.2
 opentelemetry-sdk==1.45.2
 opentelemetry-semantic-conventions==0.66b2
@@ -117,7 +117,7 @@ typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
-uvicorn==0.55.0
+uvicorn==0.56.0
 vulture==2.16
 watchdog==7.1.1
 websockets==15.0.1

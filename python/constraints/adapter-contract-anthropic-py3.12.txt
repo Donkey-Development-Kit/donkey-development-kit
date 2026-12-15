@@ -5,7 +5,7 @@
 #
 annotated-doc==0.0.7
 annotated-types==0.8.0
-anthropic==2.17.0
+anthropic==2.18.0
 anyio==4.16.0
 ast-serialize==0.13.1
 attrs==26.1.0
@@ -34,7 +34,7 @@ mcp-types==2.3.0
 mdurl==0.1.2
 mypy==2.4.1
 mypy-extensions==1.2.0
-openai==3.65.0
+openai==3.66.0
 opentelemetry-api==1.46.1
 packaging==26.4
 pathspec==1.1.1
@@ -64,5 +64,5 @@ truststore==0.10.5
 typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
-uvicorn==0.55.0
+uvicorn==0.56.0
 vulture==2.16

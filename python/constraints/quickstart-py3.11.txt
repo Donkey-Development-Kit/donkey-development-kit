@@ -16,7 +16,7 @@ httpx==0.29.0
 httpx2==2.18.1
 idna==3.21
 jiter==0.19.0
-openai==3.65.0
+openai==3.66.0
 opentelemetry-api==1.46.1
 opentelemetry-exporter-http-transport==0.67b1
 opentelemetry-exporter-otlp-common==0.67b1
@@ -35,4 +35,4 @@ truststore==0.10.5
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
-uvicorn==0.55.0
+uvicorn==0.56.0

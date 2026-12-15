@@ -7,7 +7,7 @@ a2a-sdk==1.4.0
 aiologic==0.17.1
 annotated-doc==0.0.7
 annotated-types==0.8.0
-anthropic==2.17.0
+anthropic==2.18.0
 anyio==4.16.0
 ast-serialize==0.13.1
 certifi==2026.11.20
@@ -18,7 +18,7 @@ coverage==7.18.0
 cryptography==51.0.1
 culsans==0.11.0
 docstring-parser==0.18.0
-google-api-core==2.45.0
+google-api-core==2.46.0
 google-auth==2.63.3
 googleapis-common-protos==1.76.0
 grimp==3.20
@@ -37,7 +37,7 @@ markdown-it-py==4.3.0
 mdurl==0.1.2
 mypy==2.4.1
 mypy-extensions==1.2.0
-openai==3.65.0
+openai==3.66.0
 opentelemetry-api==1.46.1
 packaging==26.4
 pathspec==1.1.1
@@ -69,6 +69,6 @@ typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
-uvicorn==0.55.0
+uvicorn==0.56.0
 vulture==2.16
 wrapt==2.5.2

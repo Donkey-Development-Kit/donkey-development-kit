@@ -66,7 +66,7 @@ nest-asyncio==1.6.0
 networkx==3.7
 nltk==3.10.4
 numpy==2.5.5
-openai==3.65.0
+openai==3.66.0
 opentelemetry-api==1.46.1
 packaging==26.4
 pathspec==1.1.1
@@ -109,7 +109,7 @@ typing-extensions==4.16.0
 typing-inspect==0.9.0
 typing-inspection==0.4.5
 urllib3==2.8.0
-uvicorn==0.55.0
+uvicorn==0.56.0
 vulture==2.16
 wrapt==2.5.2
 yarl==1.25.1

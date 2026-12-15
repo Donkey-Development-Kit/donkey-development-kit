@@ -45,7 +45,7 @@ mcp==1.30.0
 mdurl==0.1.2
 mypy==2.4.1
 mypy-extensions==1.2.0
-openai==3.65.0
+openai==3.66.0
 orjson==3.13.0
 ormsgpack==1.13.1
 packaging==26.4
@@ -85,7 +85,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
 uuid-utils==0.20.0
-uvicorn==0.55.0
+uvicorn==0.56.0
 vulture==2.16
 websockets==17.4
 xxhash==4.1.0

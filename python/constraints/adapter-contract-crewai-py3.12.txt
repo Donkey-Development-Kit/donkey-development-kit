@@ -154,7 +154,7 @@ typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
 uv==0.13.13
-uvicorn==0.55.0
+uvicorn==0.56.0
 vulture==2.16
 websockets==17.4
 yarl==1.25.1
