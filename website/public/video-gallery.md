@@ -52,3 +52,7 @@ sits next to the docs page it relates to.
 - [OpenTelemetry spans](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-otel-spans.mp4): Feature, 2:06. Related docs: [/telemetry](https://docs.donkey-kit.dev/telemetry.md)
 - [Correlation IDs](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-correlation-ids.mp4): Feature, 1:40. Related docs: [/correlation](https://docs.donkey-kit.dev/correlation.md)
 - [Cost attribution](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-cost-attribution.mp4): Feature, 2:05. Related docs: [/cost-attribution](https://docs.donkey-kit.dev/cost-attribution.md)
+
+## Test & simulate
+
+- [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4): Feature, 3:05. Related docs: [/simulator](https://docs.donkey-kit.dev/simulator.md)
