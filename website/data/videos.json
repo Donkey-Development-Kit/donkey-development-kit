@@ -249,5 +249,61 @@
     "tag": "Feature",
     "page": "/simulator",
     "issue": 2034
+  },
+  "ddk-simulate-in-tests": {
+    "title": "Simulate refusals in your tests",
+    "module": "Test & simulate",
+    "tag": "Feature",
+    "page": "/testing",
+    "issue": 2034
+  },
+  "ddk-testing-conformance": {
+    "title": "Conformance tests for your agent",
+    "module": "Test & simulate",
+    "tag": "Feature",
+    "page": "/testing",
+    "issue": 2034
+  },
+  "ddk-mcp-faults": {
+    "title": "MCP faults and captures",
+    "module": "Test & simulate",
+    "tag": "Feature",
+    "page": "/simulator/mcp",
+    "issue": 2034
+  },
+  "ddk-a2a-faults": {
+    "title": "A2A faults and replay",
+    "module": "Test & simulate",
+    "tag": "Feature",
+    "page": "/simulator/a2a",
+    "issue": 2034
+  },
+  "ddk-decorators": {
+    "title": "The decorators",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/decorators",
+    "issue": 2034
+  },
+  "ddk-ci": {
+    "title": "Donkey in CI",
+    "module": "Registry & catalog",
+    "tag": "Feature",
+    "page": "/registry/publish/ci",
+    "issue": 2034
+  },
+  "ddk-troubleshooting": {
+    "title": "Troubleshooting",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/troubleshooting",
+    "issue": 2034
+  },
+  "ddk-air-gapped": {
+    "title": "Air-gapped operation",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/air-gapped",
+    "issue": 2034
   }
 }

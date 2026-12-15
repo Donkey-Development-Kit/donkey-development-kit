@@ -2,6 +2,10 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [Simulate refusals in your tests](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulate-in-tests.mp4) (4:00)
+
+Video: [Conformance tests for your agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-testing-conformance.mp4) (3:39)
+
 Three test-time tools, all serving the same captured gateway rejections:
 
 - **`simulate()`** — make the next N calls through a `Donkey` return a chosen

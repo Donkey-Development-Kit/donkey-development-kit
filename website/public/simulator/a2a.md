@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4) (4:53)
+
 The [local simulator](https://docs.donkey-kit.dev/simulator.md) replays model-route refusals. This page covers
 its A2A counterparts: refusing an outbound call made through `donkey.a2a` with
 `donkey.simulate_a2a()`, and replaying captured A2A ingress refusals. For the

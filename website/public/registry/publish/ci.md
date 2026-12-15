@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [Donkey in CI](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-ci.mp4) (3:31)
+
 Each recipe runs `donkey publish` in your pipeline. The plan, the JSON artifact
 and the exit code behave the same on every provider. The overview of what
 publishing does is on [Scan & publish](https://docs.donkey-kit.dev/registry/publish.md).

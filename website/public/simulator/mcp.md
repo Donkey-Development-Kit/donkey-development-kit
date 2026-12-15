@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [MCP faults and captures](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-faults.mp4) (4:09)
+
 The [local simulator](https://docs.donkey-kit.dev/simulator.md) replays model-route refusals. This page covers
 its MCP counterpart: refusing an MCP **tool call** in-process with
 `donkey.simulate_mcp()`, and replaying the packaged MCP gateway captures
