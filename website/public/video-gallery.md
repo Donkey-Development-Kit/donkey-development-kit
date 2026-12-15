@@ -64,3 +64,9 @@ sits next to the docs page it relates to.
 - [Conformance tests for your agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-testing-conformance.mp4): Feature, 3:39. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
 - [MCP faults and captures](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-faults.mp4): Feature, 4:09. Related docs: [/simulator/mcp](https://docs.donkey-kit.dev/simulator/mcp.md)
 - [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4): Feature, 4:53. Related docs: [/simulator/a2a](https://docs.donkey-kit.dev/simulator/a2a.md)
+
+## Starting from an A2D design
+
+- Scaffold an MCP server: Feature, Coming soon. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
+- Serve an A2D agent: Feature, Coming soon. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
+- Debug, then publish: Feature, Coming soon. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)

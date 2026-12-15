@@ -28,6 +28,10 @@ Action, every merge updates it.
 
 Video: [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4) (0:54)
 
+Starting from an A2D design instead? This one debugs the scaffolded server with F5, then runs a `donkey publish` dry run:
+
+Video (coming soon): Debug, then publish
+
 ## `donkey scan` — the model of your code Live
 
 ```bash

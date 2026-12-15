@@ -9,6 +9,10 @@ simulated gateway) ship today.
 
 Video: [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4) (1:50)
 
+Starting from an A2D design instead? This one scaffolds a DDK A2A agent from it and serves it with `donkey dev`:
+
+Video (coming soon): Serve an A2D agent
+
 ## The setup it replaces
 
 Today, accepting a task from a partner agent means:

@@ -305,5 +305,42 @@
     "tag": "Feature",
     "page": "/air-gapped",
     "issue": 2034
+  },
+  "ddk-a2d-scaffold-mcp": {
+    "title": "Scaffold an MCP server",
+    "module": "Starting from an A2D design",
+    "tag": "Feature",
+    "page": "/cli/ship",
+    "issue": 2035,
+    "code": [
+      "cli/scan.py",
+      "cli/scaffold.py",
+      "cli/_app.py",
+      "cli/_common.py",
+      "cli/_files.py"
+    ]
+  },
+  "ddk-a2d-scaffold-agent": {
+    "title": "Serve an A2D agent",
+    "module": "Starting from an A2D design",
+    "tag": "Feature",
+    "page": "/registry/serve",
+    "issue": 2035,
+    "code": [
+      "a2a/__init__.py",
+      "cli/dev.py"
+    ]
+  },
+  "ddk-a2d-f5-publish": {
+    "title": "Debug, then publish",
+    "module": "Starting from an A2D design",
+    "tag": "Feature",
+    "page": "/registry/publish",
+    "issue": 2035,
+    "code": [
+      "cli/publish.py",
+      "registry/publish_plan.py",
+      "registry/exchange_publish.py"
+    ]
   }
 }
