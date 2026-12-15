@@ -31,10 +31,10 @@ install takes each framework's newest release.
 | Framework | Tier | Extra | Package | Minimum supported | Tested on every PR | Known incompatible |
 |---|---|---|---|---|---|---|
 | LangGraph | **Conformance-tested** | `[langgraph]` | `langgraph` | 0.4 | 1.2.25 | `langgraph==0.5.0` with `langchain-core>=1.0` |
-|  |  |  | `langchain-openai` | 0.3.9 | 1.8.7 |  |
-|  |  |  | `langchain-core` | 0.3.45 | 1.9.1 |  |
+|  |  |  | `langchain-openai` | 0.3.9 | 1.8.8 |  |
+|  |  |  | `langchain-core` | 0.3.45 | 1.9.2 |  |
 | Google ADK | **Conformance-tested** | `[adk]` | `google-adk` | 2.4 | 2.16.0 | None known |
-|  |  |  | `litellm` | 1.84 | 1.112.2 |  |
+|  |  |  | `litellm` | 1.84 | 1.112.3 |  |
 | Strands | **Conformance-tested** | `[strands]` | `strands-agents` | 1.57.1 | 1.69.0 | None known |
 | MS Agent Framework | **Conformance-tested** | `[agent_framework]` | `agent-framework` | 1.13 | 1.26.0 | None known |
 | OpenAI Agents SDK | **Conformance-tested** | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.2 | None known |
