@@ -9,8 +9,8 @@ anyio==4.16.0
 ast-serialize==0.13.1
 attrs==26.1.0
 aws-bedrock-token-generator==1.1.0
-boto3==1.44.19
-botocore==1.44.19
+boto3==1.44.20
+botocore==1.44.20
 certifi==2026.11.20
 cffi==2.1.1
 charset-normalizer==3.5.3
@@ -22,9 +22,9 @@ googleapis-common-protos==1.76.0
 grimp==3.20
 h11==0.16.0
 httpcore==1.0.9
-httpcore2==2.18.0
+httpcore2==2.18.1
 httpx==0.29.0
-httpx2==2.18.0
+httpx2==2.18.1
 idna==3.21
 import-linter==2.17
 iniconfig==2.3.1
@@ -39,7 +39,7 @@ mcp-types==2.3.0
 mdurl==0.1.2
 mypy==2.4.1
 mypy-extensions==1.2.0
-openai==3.65.0
+openai==3.66.0
 opentelemetry-api==1.46.1
 opentelemetry-exporter-http-transport==0.67b1
 opentelemetry-exporter-otlp-common==0.67b1
@@ -85,7 +85,7 @@ typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
-uvicorn==0.55.0
+uvicorn==0.56.0
 vulture==2.16
 watchdog==6.0.0
 wrapt==2.5.2
