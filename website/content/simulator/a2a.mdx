@@ -3,7 +3,11 @@ description: Refuse outbound A2A calls on cue with simulate_a2a(), and replay ca
 status: live
 ---
 
+import { Watch } from '../../components'
+
 # A2A faults & replay
+
+<Watch id="ddk-a2a-faults" />
 
 The [local simulator](/simulator) replays model-route refusals. This page covers
 its A2A counterparts: refusing an outbound call made through `donkey.a2a` with

@@ -3,7 +3,11 @@ description: Refuse MCP tool calls on cue with simulate_mcp(), and replay packag
 status: live
 ---
 
+import { Watch } from '../../components'
+
 # MCP faults & captures
+
+<Watch id="ddk-mcp-faults" />
 
 The [local simulator](/simulator) replays model-route refusals. This page covers
 its MCP counterpart: refusing an MCP **tool call** in-process with

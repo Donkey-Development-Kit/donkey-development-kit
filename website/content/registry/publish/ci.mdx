@@ -4,9 +4,11 @@ status: live
 ---
 
 import { Callout } from 'nextra/components'
-import { Badge } from '../../../components'
+import { Badge, Watch } from '../../../components'
 
 # CI pipelines
+
+<Watch id="ddk-ci" />
 
 Each recipe runs `donkey publish` in your pipeline. The plan, the JSON artifact
 and the exit code behave the same on every provider. The overview of what

@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [Air-gapped operation](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-air-gapped.mp4) (3:55)
+
 Some deployments allow traffic to one gateway and nothing else. This page says
 what DDK itself contacts, how to see that before you run anything, how to keep
 your tests from reaching out, and which defaults in the frameworks around DDK

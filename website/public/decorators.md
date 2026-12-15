@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [The decorators](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-decorators.mp4) (3:54)
+
 <span id="decorators" />
 
 ## `@donkey.governed`

@@ -5,10 +5,25 @@
    "dur": 107.5,
    "mb": 1.4
   },
+  "ddk-a2a-faults": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 292.7,
+   "mb": 4.6
+  },
+  "ddk-air-gapped": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 234.7,
+   "mb": 3.3
+  },
   "ddk-budget-pacing": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 208.3,
    "mb": 3.4
+  },
+  "ddk-ci": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 210.8,
+   "mb": 2.8
   },
   "ddk-coding-agent": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
@@ -29,6 +44,11 @@
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 259.7,
    "mb": 3.8
+  },
+  "ddk-decorators": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 234.4,
+   "mb": 4.0
   },
   "ddk-discovery": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
@@ -64,6 +84,11 @@
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 111.6,
    "mb": 1.4
+  },
+  "ddk-mcp-faults": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 248.5,
+   "mb": 3.6
   },
   "ddk-mcp-tools": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
@@ -120,6 +145,11 @@
    "dur": 110.2,
    "mb": 1.6
   },
+  "ddk-simulate-in-tests": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 240.1,
+   "mb": 3.4
+  },
   "ddk-simulator": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 185.3,
@@ -130,10 +160,20 @@
    "dur": 140.4,
    "mb": 2.3
   },
+  "ddk-testing-conformance": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 218.8,
+   "mb": 3.3
+  },
   "ddk-three-minutes": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 144.5,
    "mb": 2.3
+  },
+  "ddk-troubleshooting": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 238.2,
+   "mb": 4.0
   },
   "ddk-typed-refusals": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",

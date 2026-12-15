@@ -15,6 +15,9 @@ sits next to the docs page it relates to.
 - [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4): Intro, 2:20. Related docs: [/feature-overview](https://docs.donkey-kit.dev/feature-overview.md)
 - [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4): Feature, 2:32. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
 - [Start an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-mcp.mp4): Feature, 2:30. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
+- [The decorators](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-decorators.mp4): Feature, 3:54. Related docs: [/decorators](https://docs.donkey-kit.dev/decorators.md)
+- [Troubleshooting](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-troubleshooting.mp4): Feature, 3:58. Related docs: [/troubleshooting](https://docs.donkey-kit.dev/troubleshooting.md)
+- [Air-gapped operation](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-air-gapped.mp4): Feature, 3:55. Related docs: [/air-gapped](https://docs.donkey-kit.dev/air-gapped.md)
 
 ## Tutorials
 
@@ -35,6 +38,7 @@ sits next to the docs page it relates to.
 - [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4): Feature, 1:46. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
 - [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:54. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
 - [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4): Feature, 1:50. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
+- [Donkey in CI](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-ci.mp4): Feature, 3:31. Related docs: [/registry/publish/ci](https://docs.donkey-kit.dev/registry/publish/ci.md)
 
 ## Governance
 
@@ -56,3 +60,7 @@ sits next to the docs page it relates to.
 ## Test & simulate
 
 - [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4): Feature, 3:05. Related docs: [/simulator](https://docs.donkey-kit.dev/simulator.md)
+- [Simulate refusals in your tests](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulate-in-tests.mp4): Feature, 4:00. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
+- [Conformance tests for your agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-testing-conformance.mp4): Feature, 3:39. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
+- [MCP faults and captures](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-faults.mp4): Feature, 4:09. Related docs: [/simulator/mcp](https://docs.donkey-kit.dev/simulator/mcp.md)
+- [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4): Feature, 4:53. Related docs: [/simulator/a2a](https://docs.donkey-kit.dev/simulator/a2a.md)
