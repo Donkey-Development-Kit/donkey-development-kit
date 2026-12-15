@@ -12,6 +12,9 @@
   when every changed pin is a patch bump.
 - **Amended by:** [ADR 0031](0031-lock-refresh-two-lanes.md) (2026-12-02,
   #1941): the refresh opens two PRs, one per lane.
+- **Amended by:** [ADR 0034](0034-lock-refresh-privilege-split.md) (2026-12-03,
+  #1979): each lane's refresh is two jobs, and the job that runs the new lock
+  holds no write access.
 
 ## Context
 

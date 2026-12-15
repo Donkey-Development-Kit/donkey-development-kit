@@ -99,8 +99,18 @@ refused code, and it shapes the base install:
   behind the console script changes.
 - `CONTRIBUTING.md` §4 (the docs-sync map row for `provisioning/cli.py`),
   `ARCHITECTURE.md` ("Not in the stack — `provisioning/`") and
-  `website/content/cli.mdx` follow the move.
+  `website/content/cli/index.mdx` follow the move.
 - The acceptance repo checks the entry points, `__all__` and the extras, so
   #730 updates it in the same release.
 - `pydantic.mypy` in `pyproject.toml` goes away with the last pydantic model,
   or stays scoped to it (ADR 0001).
+
+## Outcome (#730)
+
+The decision stands, and #730 took the "deleted" option in decision 2. The
+`provisioning/` package this ADR names (`spec.py`, `cli.py`, `doctor.py`,
+`applier.py`) and the top-level `governance.py` are gone from the shipped
+package, and no `_legacy/` package was kept. The console script is
+`donkey = "donkey_kit.cli:main"` (`python/pyproject.toml`, `[project.scripts]`).
+The supported commands are in `donkey_kit/cli/`. The `provisioning` names in
+the Context and Consequences above describe the tree before #730.

@@ -167,13 +167,16 @@ Beside it:
   allowlist twin is `test_core_depends_only_on_httpx_and_the_stdlib`
   (`tests/unit/test_architecture.py`): httpx and the stdlib backfills at module
   level, plus the optional `opentelemetry` lazily.
-- **core is layered too:** `runtime` → `transport | approvals | inbound` → `budget | cache |
-  cachecontrol | identity | telemetry | toolspec` → `auth | correlation | spanflush` → `config | runspan | listener` →
-  `classifier | cost | endpoints | header_names | reactions | refusals` →
+- **core is layered too:** `runtime` → `transport | approvals | inbound` → `logship` →
+  `budget | cache | cachecontrol | identity | telemetry | toolspec` → `auth | correlation | spanflush` → `config | runspan | listener` →
+  `capability_overrides | classifier | cost | endpoints | header_names | reactions | refusals | residency` →
    `tool_access` → `_policy_spec` → `jsonrpc_refusals` →
    `runledger | step_up | wallet | _tool_access` → `approval_types` → `errors` →
   `_refusal_body | lastcall | masking` → `_verify` →
-   `_wire | _response | _budget_headers | _window | _policy_sample | _scope_entry`.
+   `_wire | _errorpickle | _response | _budget_headers | _window | _policy_sample | _scope_entry | toml_text | _config_values | excerpt | bodies`.
+  `logship` holds the opt-in OTLP log records (#1945): it sits under `transport`
+  and `approvals`, which emit through it, and over `telemetry` and `spanflush`,
+  which it reads.
   `lastcall` sits below `errors` because a `DonkeyError` reads its request id
   through it. `listener` holds the Host, Origin and JSON content-type checks every
   local listener (`donkey.serve()`, `donkey dev`, `donkey mock`, the `gateway`
@@ -376,7 +379,8 @@ request either plane sends passes the same origin check.
   client's origin set. CrewAI, whose provider builds its own client, gets an
   `interceptor` that removes the credential headers the same way.
 - **Outbound A2A is a scoped plane** (#1395,
-  [ADR 0022](docs/adr/0022-scoped-a2a-outbound-plane.md)). `donkey.a2a` owns an
+  [ADR 0022](docs/adr/0022-scoped-a2a-outbound-plane.md), still Proposed: the
+  implementation is in, user acceptance of the decision is pending). `donkey.a2a` owns an
   `A2AFacade` over the official SDK's JSON-RPC v1/v0.3 transports. `send()`
   takes SDK `SendMessageRequest` and returns SDK `SendMessageResponse`;
   `async with stream(...) as events` yields SDK `StreamResponse`. Each
@@ -392,7 +396,7 @@ request either plane sends passes the same origin check.
   resources and the span, never the remote task or the shared pool. REST,
   gRPC, OAuth completion, resubscription and framework `as_tool()` are not
   implemented. The facade is the provisional root-export exception
-  (ADR 0022): its docstring and the public-API snapshot agree. Evidence remains
+  (ADR 0022, Proposed): its docstring and the public-API snapshot agree. Evidence remains
   **OFFLINE-VERIFIED** (ledger §8.5): successful gateway send and SSE are NOT
   live verified by this implementation yet; refusal fixtures do not prove
   streaming success.
@@ -504,6 +508,7 @@ request either plane sends passes the same origin check.
   | Module | Holds |
   | --- | --- |
   | `headers.py` | header policy: correlation/call ids, attribution, cost tags, credentials, checked endpoints |
+  | `unchecked_origin.py` | the header strip for a request to an origin the SDK did not check (a redirect hop, a framework-supplied URL): no credential, attribution, cost or cache header leaves for it (#1994, #2005) |
   | `policy.py` | the sans-IO decisions: `decide_retry()` (`Refresh` / `Retry` / `Finish`), the refusal (`classify()` of a final 4xx) and the substitution check |
   | `pipeline.py` | `_GovernedPipeline`, the IO-free halves of a send both clients run |
   | `observe.py` | budget and `last_call` observation, span recording, retry/finish logs |

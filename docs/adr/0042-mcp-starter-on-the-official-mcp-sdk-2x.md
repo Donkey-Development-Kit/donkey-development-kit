@@ -1,6 +1,6 @@
 # ADR 0042: The `donkey new mcp` starter runs on the official MCP SDK's 2.x server, floored at `mcp>=2.0`
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-15, #2322: the starter template and the `mcp-starter-template` CI job were already in)
 - **Date:** 2026-12-11
 - **Issue:** #2194 (part of #2193)
 

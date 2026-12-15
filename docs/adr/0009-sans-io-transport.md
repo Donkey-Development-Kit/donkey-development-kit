@@ -1,12 +1,14 @@
 # ADR 0009: A sans-IO transport policy shared by both clients, and no default retry of model POSTs on 502/504
 
 - **Status:** Accepted
+- **Extended by:** [ADR 0022](0022-scoped-a2a-outbound-plane.md) (Proposed):
+  outbound A2A reuses this transport.
 - **Date:** 2026-10-03
 - **Issue:** #728 (part of #707). Recorded under the ADR process from #731.
 
 ## Context
 
-`core/transport.py` holds the governed transport: header injection, the retry
+`core/transport.py` (now the package `core/transport/`, decision 2) holds the governed transport: header injection, the retry
 loop, the 401 refresh, span recording, the model-substitution check, the SSE
 wrappers, and two clients, `DonkeyAsyncClient` and its blocking twin
 `DonkeyClient`. The two clients each carry their own copy of the request
@@ -21,9 +23,9 @@ change to retries or classification has to be made twice. Other findings in
   nothing.
 - `core/errors.py` `classify()` is one long ordered if-chain.
 - The httpx2 bridge, which is a transport concern, sits in
-  `integrations/_httpx2_bridge.py` and serves only the anthropic adapter.
+  `integrations/_httpx2_bridge.py` (now `core/transport/httpx2.py`) and serves only the anthropic adapter.
 
-**Retry of model POSTs.** `_RETRYABLE_STATUS` in `core/transport.py` is
+**Retry of model POSTs.** `_RETRYABLE_STATUS` in `core/transport/policy.py` (`core/transport.py` when this ADR was written) is
 `{502, 503, 504}`, and both clients retry those statuses with backoff, up to
 `max_retries`, for every request, unless the gateway marked the response as a
 routing fallback (`is_fallback`, #309). A model call is a POST and is not
@@ -83,12 +85,12 @@ this path.
   call: one failed attempt instead of up to `max_retries` attempts. It ships
   with a `MIGRATION.md` entry and the config switch named in the release notes.
 - `website/content/errors.mdx` and the retry description in
-  `ARCHITECTURE.md` and the `core/transport.py` module docstring say which
+  `ARCHITECTURE.md` and the `core/transport/__init__.py` module docstring say which
   statuses and methods retry.
 - Open gap, tracked as #953: when the transport decides not to retry a 502 or
   504 on a model POST (rule 6, an unsafe finish), it doesn't stamp
   `x-should-retry: false` on the response it hands back. Today only a final
-  4xx is stamped (`_mark_terminal` in `core/transport.py`, #734). A provider
+  4xx is stamped (`_mark_terminal` in `core/transport/policy.py`, #734). A provider
   SDK above the transport that retries 5xx by itself can therefore re-send the
   POST on top of the transport's decision. Until #953 lands, the adapters'
   SDK-retries-off setting is what prevents it.

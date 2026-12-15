@@ -68,7 +68,8 @@ The matching Bitbucket tag points to commit `4b11a63` and must not be moved.
 
 A Bitbucket Pipe runs as a Docker container: `pipe.yml` identifies its image,
 the `Dockerfile` installs the pinned SDK, and the entrypoint invokes
-`donkey publish`. Docker Hub stores the image; Bitbucket stores the source.
+`donkey publish`. All three live in the Pipe repository, as
+`scripts/release.py` does, not in this one. Docker Hub stores the image; Bitbucket stores the source.
 Customers need neither a local Docker installation nor registry credentials
 to use a public image from Bitbucket Pipelines.
 
@@ -102,9 +103,11 @@ update branch, then choose a new Pipe version and use the signed tag release
 pipeline. A daily Bitbucket schedule on the trusted default branch remains to
 be activated; the custom pipeline alone does not enable recurring runs.
 [Pipeline #9](https://bitbucket.org/donkey-development-kit/donkey-publish-pipe/pipelines/results/9)
-successfully ran this custom pipeline with the current SDK `0.2.1`, including
-lock generation, candidate image rebuild and tests. A future-version update
-is covered by offline tests, not yet by a real newer PyPI release.
+successfully ran this custom pipeline when `0.2.1` was the SDK pin (the pin of
+Pipe `0.1.0`; the SDK in this repository is now `0.5.2`), including lock
+generation, candidate image rebuild and tests. An update to a newer SDK is
+covered by offline tests, and no Pipe release has yet been built on a newer
+SDK pin.
 
 ## Verification and troubleshooting
 

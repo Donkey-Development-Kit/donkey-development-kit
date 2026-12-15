@@ -78,7 +78,7 @@ connect", the configuration paragraph):
 - Precedence tests cover each layer, including the user file filling a field
   the project files leave unset (#727).
 - `ARCHITECTURE.md`'s configuration paragraph and
-  `website/content/reference/configuration.mdx` describe the new order, and
+  `website/content/reference/configuration/index.mdx` describe the new order, and
   the latter is generated from or tested against the field table.
 - The build plan's `§2.1` wording ("kwargs → env vars → `.donkey-kit.toml` →
   default") is left as written: the decision refines its file layer into three

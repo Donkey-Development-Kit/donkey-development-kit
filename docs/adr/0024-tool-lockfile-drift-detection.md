@@ -1,6 +1,9 @@
 # ADR 0024: The tool lockfile pins gateway-visible tool descriptors and detects drift; it never controls access
 
 - **Status:** Accepted
+- **Amended by:** [ADR 0033](0033-locked-sets-bind-per-tool-only.md)
+  (2026-12-03, #1981): adds a rule. A locked tool set binds only through a
+  per-tool binding. This decision stands.
 - **Date:** 2026-11-07
 - **Issue:** #1646 (BG §2.7). The wire contract it rests on was settled in
   #1642 (`docs/verified-apis.md` §9, "Lockfile contract under Progressive

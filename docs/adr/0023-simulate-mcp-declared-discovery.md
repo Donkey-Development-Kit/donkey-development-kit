@@ -73,7 +73,7 @@ Two questions needed a decision:
 ## Consequences
 
 - `ARCHITECTURE.md` names two ignored imports instead of one.
-- `website/content/simulator.mdx` and the generated API reference document
+- `website/content/simulator/index.mdx` (with `simulator/mcp.mdx`) and the generated API reference document
   `donkey.simulate_mcp()` as the normal path. The low-level helper stays
   documented for a hand-built `ToolSet`.
 - The public API snapshot gains `Donkey.simulate_mcp`. The acceptance repo

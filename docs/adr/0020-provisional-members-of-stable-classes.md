@@ -71,10 +71,19 @@
 - `test_public_api_snapshot.py` has a third hard-coded list,
   `PROVISIONAL_MEMBERS`, and its update script prints it.
 - `CONTRIBUTING.md` ("Public API surface") names the exception, and
-  `website/content/publishing.mdx` says the two methods are provisional.
+  `website/content/registry/publish/publication.mdx` says the two methods are provisional.
 - The provisional tier is now defined in two places, ADR 0006 rule 1 and this
   ADR. The `docs/api-stability.md` that ADR 0006 rule 5 asks for (#236) lists
   both.
 - A reviewer checks a new public member of `Donkey`, `ToolsFacade` or
   `ToolSet` for its tier: a member with no mark is a stable promise.
 - The planned TypeScript port needs the same per-member tier.
+
+## Amendment (2026-12-15, #2322)
+
+The list of provisional members has grown past the two this ADR named. The
+current list is `PROVISIONAL_MEMBERS` in
+`python/tests/unit/test_public_api_snapshot.py`, and it is the source of
+truth: `Donkey.a2a` (ADR 0022), `Donkey.evaluate`, `Donkey.simulate_a2a`,
+`ToolsFacade.live_card`, `ToolsFacade.live_tools` and `ToolsFacade.lock`
+(ADR 0024). The rule is unchanged.

@@ -1,6 +1,9 @@
 # ADR 0018: Each Donkey owns its pending approvals; a gated call records on the client that runs it, else the one it was declared on
 
 - **Status:** Accepted
+- **Amended by:** [ADR 0026](0026-approval-snapshots-and-requester-loss.md)
+  (2026-11-09, #1693): decision 4's requester-loss fallback is superseded; a
+  native pause whose requester is lost fails closed. The rest stands.
 - **Date:** 2026-10-30
 - **Issue:** #1423 (part of #1414). The approval gate is from #211 (BG §2.3);
   the requester memory is from #1416.
@@ -107,7 +110,7 @@ import-linter contract (rule 6), `tests/unit/test_error_taxonomy.py` and
   `donkey.run()` or declare them on an instance.
 - `ToolSet` carries the discovering client's registry. A `ToolSet` built by
   hand has none, so its gated calls need a client block.
-- `donkey.approvals` docs (`hitl.mdx`, the API reference) describe the
+- `donkey.approvals` docs (`hitl/index.mdx`, the API reference) describe the
   per-client scope and the routing; `errors.mdx` lists `ApprovalError`,
   `ApprovalNotFound` and `DescriptorMismatch`.
 - A whole-server binding (ADK, Strands, OpenAI Agents, Agent Framework,
