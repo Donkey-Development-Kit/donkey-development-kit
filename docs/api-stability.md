@@ -58,6 +58,11 @@ each `__all__`.
 - **`donkey_kit.simulator` and `donkey_kit.conformance`**, outside the stable
   names above. The simulator's `simulate()` and `donkey mock` are shipped
   features, but their module surface is not frozen.
+- **`donkey_kit.experimental`.** Types for surfaces still blocked on
+  verification. Its docstring says they "may change in any release"
+  (ADR 0006); do not rely on them.
+- **`ToolLockDrift` and `A2AFacade`.** Provisional root exports, an exception to
+  the stable-root rule (ADR 0024, ADR 0022).
 - **`donkey new agent`, `donkey new mcp` (#2194) and the projects they write.**
   The commands' names, options,
   exit codes and `--json` document (`new_format` 1) are shipped but not frozen,
@@ -67,8 +72,7 @@ each `__all__`.
   a `project` group, with `donkey new agent` kept as a documented alias. The MCP
   starter's `mcp>=2.0` floor is the generated project's, not the SDK's: the
   `[mcp]` extra keeps its own floor (ADR 0042).
-- **Provisional members of stable classes.** A public member of a stable class
-  is provisional when its docstring says `Provisional (ADR 0020)` and the
+- **Provisional members of stable classes.** A public member of a stable class is provisional when its docstring says `Provisional (ADR 0020)` and the
   snapshot test lists it in `PROVISIONAL_MEMBERS`
   (`python/tests/unit/test_public_api_snapshot.py`). That list is the source
   of truth for which members are provisional.
@@ -83,10 +87,22 @@ A stable name that is going away follows this sequence:
 2. The release `0.N+1` may remove the old name. Its migration guide entry
    says what to change.
 
-Deprecations already shipped under this rule include `Donkey.run_context()`
-and the `donkey_kit.registry.governance` alias. Removals that shipped without a
-shim before this policy are listed in [MIGRATION.md](../MIGRATION.md) under
-their release.
+The shared helper that would build that message is not implemented yet. Each
+shim writes its own `DeprecationWarning`, and today none of them names the
+removal release (ADR 0006 rule 3, still open under #236). Deprecations
+already shipped under this rule:
+
+- `Donkey.run_context()`, and `donkey_kit.core.run_context()`. Use
+  `donkey.run(id=...)`.
+- The `donkey_kit.registry.governance` alias. Use `donkey_kit.registry`.
+- `donkey_kit.simulator.scenarios.Scenario`. Use `FaultScenario`.
+- The conformance `--agent` option. Use `--donkey-agent`.
+- The `donkey_kit.<name>` spelling of the names that moved to
+  `donkey_kit.experimental` (#730), and the `donkey_kit.experimental.<name>`
+  spelling of the ones that moved back up in 0.2.0 (#1425).
+
+Removals that shipped without a shim before this policy are listed in
+[MIGRATION.md](../MIGRATION.md) under their release.
 
 A change to the tiers or to this policy needs an ADR
 ([`docs/adr/README.md`](adr/README.md)).

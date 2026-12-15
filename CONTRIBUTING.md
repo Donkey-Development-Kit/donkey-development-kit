@@ -249,9 +249,13 @@ nox -l                          # list the sessions
 
 Each session that installs something builds its own virtualenv and installs
 exactly what its job installs, with the job's `-c constraints/...` lock, so its
-result is the job's result. The six that install nothing (`new-dependencies`,
-`commit-identities`, `video-sync`, `docs-llms-drift`, `docs-site`, `workflow-lint`) run on
-your current interpreter and `PATH`. `nox -s test` runs all five test legs
+result is the job's result. The ten that install nothing (`new-dependencies`,
+`commit-identities`, `video-sync`, `docs-llms-drift`, `docs-site`, `renovate-config`,
+`workflow-lint`, `dependency-review`, `action-self-test-scope`, `action-self-test`) run on
+your current interpreter and `PATH`; the last three only skip locally. The ones that run
+Python (`new-dependencies`, `commit-identities`, `video-sync`) call bare `python`, not
+`python3`, so a virtualenv must come first on `PATH`, or nox fails with `Program python
+not found`. `nox -s test` runs all five test legs
 (3.10 to 3.14), each in a fresh virtualenv, so it is slow; `nox -R -s <session>` reruns one in its existing virtualenv without
 reinstalling. CI installs into the runner's Python and runs the same session
 with `nox --no-venv --no-install`; `tests/unit/test_noxfile.py` fails when a job
@@ -265,12 +269,15 @@ and its session drift apart.
 | `all-extra-resolves` | `pip install --dry-run ".[all]"` resolves within 5 minutes, per Python |
 | `anthropic-stacks(...)`, `adk-stacks(...)`, `agent-framework-middleware`, `llamaindex-transport`, `agents-strands-last-call` | each framework's tests, with that framework installed |
 | `adapter-contract(<extra>)` | the whole suite and the strict example smoke, one leg per `ADAPTERS` extra |
+| `starter-templates(<extra>)` | a `donkey new agent` starter renders, type-checks and passes its own tests and conformance against the simulator, with that framework installed from this checkout |
+| `mcp-starter-template` | the `donkey new mcp` server starter renders, type-checks, passes its own tests, scans as one MCP server and is ready to expose offline, with the MCP SDK at its 2.x floor or later |
 | `benchmark`, `quickstart`, `langgraph-demo`, `openai-agents-demo`, `adk-demo`, `strands-demo`, `agent-framework-demo`, `anthropic-demo`, `llamaindex-demo` | the span-overhead budget, the gateway-free quickstart, and the deep adapters' Scenario-A demos with their conformance runs |
 | `new-dependencies`, `commit-identities` | a new direct dependency exists on PyPI; no placeholder git identity in the branch's commits. Both compare against `origin/develop`, so `git fetch origin` first |
 | `video-sync` | no published gallery video is made stale by the diff: code a video shows changed without its entry in `website/public/videos.json` (compares against `origin/develop`) |
 | `openai-1x` | `[llm]` with openai held below 2: the default suite and `-m local_gateway` (#769) |
 | `docs-llms-drift` | the website's `npm test`, and the committed llms artifacts match a fresh generation (needs Node) |
 | `docs-site` | the website's `npm ci`, typecheck, lint, production build and internal-link check (needs Node; the build fetches the roadmap from the GitHub API, and `GITHUB_TOKEN` lifts its rate limit) |
+| `renovate-config` | `.github/renovate.json5` is a valid Renovate config: `npm ci --ignore-scripts` installs the pinned Renovate validator from `tools/renovate-validator`, then `renovate-config-validator --strict --no-global` (needs Node). It checks the file's shape; `tests/unit/test_renovate_config.py` asserts the policy |
 | `pip-audit(base)`, `pip-audit(all)` | resolve the base and `[all]` installs to exact pins, then audit them for known vulnerabilities |
 | `workflow-lint` | `actionlint` and `zizmor --format=github .github/ action/`, from the repository root (both on `PATH`) |
 | `dependency-review` | nothing locally: it skips. The job is GitHub's dependency-review action over the PR's dependency graph diff |
@@ -402,11 +409,13 @@ Never rebase-merge into `develop`, never squash or fast-forward `develop` into
 [`docs/releasing.md` → Hotfix releases](docs/releasing.md#hotfix-releases). **(fork)** You can't run this step — a maintainer
 squash-merges your PR and closes the linked issue with the merge SHA.
 
-**Dependency bot PRs are the one exception to merging by hand.** Once
-[ADR 0027](docs/adr/0027-dependency-cooldown-and-bot-automerge.md) is in effect
-(#1903), a Renovate PR for GitHub Actions or `website/` npm that is a patch,
-minor or digest update merges itself, by squash, after its wait and a green
-`ci-ok`. A major update and the `bot/lock-refresh` PR (the manual lane) are merged by a
+**Dependency bot PRs are the one exception to merging by hand.** Under
+[ADR 0027](docs/adr/0027-dependency-cooldown-and-bot-automerge.md), a Renovate PR
+for GitHub Actions or `website/` npm that is a patch, minor or digest update
+merges itself, by squash, after its wait and a green `ci-ok`. The exception is an
+action that runs with a credential (the Renovate group `github-actions-privileged`,
+`automerge: false` in `.github/renovate.json5`): a maintainer merges it
+([ADR 0036](docs/adr/0036-no-bot-merge-of-credentialed-actions.md)). A major update and the `bot/lock-refresh` PR (the manual lane) are merged by a
 maintainer. The `bot/lock-refresh-auto` PR merges itself. The rules and the overrides are in
 [`docs/dependency-updates.md`](docs/dependency-updates.md).
 
@@ -421,7 +430,7 @@ issues**; the release PR's title carries the milestone and version (e.g.
 
 ## 2. Testing strategy
 
-The repo has **six distinct test surfaces**, each mapped to a specific CI or
+The repo has **seven distinct test surfaces**, each mapped to a specific CI or
 local gate. Getting the surface wrong either weakens a real gate (a framework test
 slipped into `tests/unit`) or produces a false negative (a skipped conformance
 scenario nobody reviews). Pick by what the change exercises:
@@ -436,7 +445,7 @@ scenario nobody reviews). Pick by what the change exercises:
 | A framework's constructor signature/kwargs | `scripts/verify_frameworks.py` (not pytest) |
 | A downstream package-root import/call combination that source-only analysis cannot exercise | **`tests/typecheck/`** — checked by `mypy`, not pytest |
 
-If a change fits none of these, stop and ask — don't invent a seventh surface.
+If a change fits none of these, stop and ask — don't invent an eighth surface.
 
 ### `tests/unit/` — the framework-free gate
 
@@ -536,7 +545,8 @@ item per registry entry, so a new entry that skips one fails CI.
    `pyproject.toml`.
 6. **The adapter contract suite, run with the real framework in CI.** That
    means a driver per factory in `tests/conformance/contract_drivers.py`, a
-   case in `test_framework_retries.py` and `test_missing_framework_error.py`,
+   case in `tests/unit/test_framework_retries.py` and
+   `tests/unit/test_missing_framework_error.py`,
    and the extra in the `adapter-contract` matrix in `.github/workflows/ci.yml`.
    The suite asserts these things:
    - governed headers and the run's correlation id;
@@ -1056,7 +1066,7 @@ rule, add its row; a rule that nothing can check is a review note, not a rule.
 | `from __future__ import annotations` in every module | ruff `I002` (`isort.required-imports`) | `ruff check .` |
 | Formatting is the formatter's (#765) | `ruff format` (`[tool.ruff.format]`; the byte-exact fixtures excluded) | `typecheck-and-lint`: `ruff format --check .`; pre-commit hook |
 | Framework-free core, layering | import-linter contracts in `pyproject.toml` (whole-package and in-core layers, both exhaustive; the CLI on top, so nothing imports it; the root package loads only production layers; core's forbidden third-party packages, #729); `tests/unit/test_architecture.py` (core's third-party imports as an allowlist, imports inside functions included; `import donkey_kit` in a fresh interpreter loads no dev-only module or the CLI) | `lint-imports`, `pytest` |
-| Small core modules (#729) | `tests/unit/test_architecture.py` (500-line budget; a ratchet for the four modules already past it) | `pytest` |
+| Small core modules (#729) | `tests/unit/test_architecture.py` (500-line budget; a ratchet for the five modules already past it) | `pytest` |
 | Lazy framework imports | `import donkey_kit` and `tests/unit` with no extras installed | `base-only` job |
 | Verification guards | `scripts/check_verification_claims.py` (no status claims outside `core/_verify.py`); not inventing a value is review-only | `typecheck-and-lint` |
 | Extras are floors, never ceilings | `tests/unit/test_house_style_config.py` (only `>=`/`!=` specifiers) | `pytest` |
@@ -1154,8 +1164,9 @@ discipline with two automated backstops (#797):
   misses a mapped file outside the package.
 - **The video-sync gate.** Unlike the reminder above, this one blocks.
   [`python/scripts/check_video_sync.py`](python/scripts/check_video_sync.py)
-  reads the same surface -> page map plus `website/data/videos.json` (each
-  gallery video's docs `page`): code that changes under a surface whose page
+  reads the same surface -> page map plus the page map `website/data/videos.json`
+  (each gallery video's docs `page`) and the published manifest
+  `website/public/videos.json`: code that changes under a surface whose page
   carries a **published** video makes that video stale. The `video-sync` job in
   `ci.yml` (part of `ci-ok`) fails the PR until the video is re-recorded and
   republished first (the video-making skill's `gallery/publish.sh`), and the
@@ -1210,7 +1221,7 @@ start with `docs/` or are `README.md`, pages under `website/content/`):
 | `tools/session.py` | `tool-access/binding.mdx` |
 | `a2a/_server.py` (the `donkey.serve()` listener) | `registry/serve.mdx` |
 | `a2a/client.py` (`donkey.a2a.send()` / `stream()`) | `a2a/call.mdx` |
-| `cli/*` (`init`, `doctor`, `mock`, `dev`, `test`, `scan`, `publish`, `verify`, `expose`, `preflight`, the blocked `status`), except `cli/new.py`, `cli/_starter.py`, `cli/__init__.py` and `cli/_templates/*` | `cli/index.mdx`, `cli/setup.mdx`, `cli/local.mdx`, `cli/ship.mdx` (the site has no provisioning section; don't add one, the control plane is refused, ADR 0008 in `docs/adr/`) |
+| `cli/*` (`init`, `doctor`, `mock`, `dev`, `test`, `scan`, `publish`, `verify`, `expose`, `preflight`), except `cli/new.py`, `cli/_starter.py`, `cli/__init__.py` and `cli/_templates/*` | `cli/index.mdx`, `cli/setup.mdx`, `cli/local.mdx`, `cli/ship.mdx` (the site has no provisioning section; don't add one, the control plane is refused, ADR 0008 in `docs/adr/`) |
 | `cli/new.py`, `cli/_starter.py`, `cli/__init__.py`, `cli/_templates/*` (`donkey new` and its starters, #2184, #2186; no gallery video shows it yet, #2198) | `cli/index.mdx`, `cli/new.mdx` |
 | `experimental.py` | `reference/unsupported-boundary.mdx`, plus the page of the surface whose types moved (`registry/publish/publication.mdx`, `registry/discovery/mcp.mdx`) |
 | `README.md` (install/status/extras) | `quickstart.mdx`, `index.mdx` |

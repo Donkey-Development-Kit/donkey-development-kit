@@ -1,7 +1,9 @@
 # CLI Architecture
 
 Maintainer-facing explanation of the shipped `donkey` CLI, reviewed against
-`27d7e6a25d3c79052ee1b013a5dfb3915d488c2a` on 2026-11-14. This is not a new
+`27d7e6a25d3c79052ee1b013a5dfb3915d488c2a` on 2026-11-14. The `donkey new agent`
+(#2184) and `donkey new mcp` (#2194) material postdates that baseline and was
+added afterwards, not re-reviewed against it. This is not a new
 architecture invariant or a claim that milestone 28 has shipped. The
 [consumer CLI reference](https://docs.donkey-kit.dev/cli) explains usage;
 [CLI design guidance](cli-design.md) explains the review and testing bar.
@@ -33,8 +35,11 @@ flowchart TD
 
 `cli` is the highest package layer and may call the SDK's lower layers. No
 library module may import it back. Typer and Rich belong to `[cli]`, never the
-base SDK import path. Import-linter forbids library imports of `donkey_kit.cli`
-and explicitly forbids `core` from importing Typer or Rich. It does not prohibit
+base SDK import path. Import-linter enforces that no library module imports
+`donkey_kit.cli` in two ways: the `layers` contract puts `cli` on top of every
+other package (it is `exhaustive`, so `a2a` is covered too), and a `forbidden`
+contract names the library layers one by one. It also explicitly forbids `core`
+from importing Typer or Rich. It does not prohibit
 every other library layer from importing those dependencies directly; keeping
 terminal concerns out of those layers is also a review responsibility. The
 existing contracts are documented in

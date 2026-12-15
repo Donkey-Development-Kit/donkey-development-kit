@@ -95,9 +95,9 @@ user file.
   `core.identity` exports `USER_TOKEN_LABEL`, so both checks name the user token
   the same way.
 - `ARCHITECTURE.md` (the configuration paragraph) and
-  `website/content/reference/configuration.mdx` ("Which credentials a URL
+  `website/content/reference/configuration/index.mdx` ("Which credentials a URL
   receives") list the derived URLs and the credentials checked for them.
-  `tool-access/binding.mdx` and `publishing.mdx` say when binding and `verify`
+  `tool-access/binding.mdx` and `registry/publish/publication.mdx` say when binding and `verify`
   refuse.
 - A future endpoint read from a configured one, such as an A2A client target
   that discovery resolves, follows rule 1. It gets its check where its headers

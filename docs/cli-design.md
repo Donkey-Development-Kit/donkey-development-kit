@@ -155,13 +155,17 @@ concurrent threads because they mutate interpreter state; see
 [Diataxis](https://diataxis.fr/) separates tutorial, how-to, reference and
 explanation. Apply that distinction without multiplying pages unnecessarily:
 
-- `website/content/cli/index.mdx`: consumer CLI page and generated command
-  reference. Its "From code to a publish plan" section (#1751) is the
-  onboarding tutorial: `init`, `scan`, `scaffold --dry-run`, `scaffold --set`,
-  readiness, remediation and `publish --dry-run` offline, then the live gate.
-  Its example output comes from a clean install outside the checkout, and the
-  sibling acceptance harness runs the same journey against the published
-  package.
+- `website/content/cli/index.mdx`: consumer CLI overview (global flags, exit
+  codes, JSON output) and the generated command reference. Each command is on
+  the page for its workflow stage: `setup.mdx` (`init`, `doctor`), `local.mdx`
+  (`mock`, `dev`, `test`), `ship.mdx` (`scan`, `scaffold`, `publish`, `verify`,
+  `expose`) and `new.mdx` (below).
+- `website/content/cli/ship.mdx`: its "From code to a publish plan" section
+  (#1751) is the onboarding tutorial: `init`, `scan`, `scaffold --dry-run`,
+  `scaffold --set`, readiness, remediation and `publish --dry-run` offline, then
+  the live gate. Its example output comes from a clean install outside the
+  checkout, and the sibling acceptance harness runs the same journey against the
+  published package.
 - `website/content/cli/new.mdx`: the how-to for `donkey new agent` and
   `donkey new mcp` (what each writes, running the starter offline, the path to
   a gateway). Its example

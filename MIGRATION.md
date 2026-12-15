@@ -7,6 +7,7 @@ when they may change, is in [API stability](docs/api-stability.md).
 <!-- toc -->
 **Contents**
 
+- [0.4.2 to 0.5.2: no breaking changes](#042-to-052-no-breaking-changes)
 - [0.4.1: a refused approval resume refuses the pause for good](#041-a-refused-approval-resume-refuses-the-pause-for-good)
   - [1. A pause whose resume was refused cannot be resumed again](#1-a-pause-whose-resume-was-refused-cannot-be-resumed-again)
 - [0.4.0: the hidden donkey status command is removed, and local servers, approvals and tool filters are stricter](#040-the-hidden-donkey-status-command-is-removed-and-local-servers-approvals-and-tool-filters-are-stricter)
@@ -24,6 +25,15 @@ when they may change, is in [API stability](docs/api-stability.md).
   - [1. The 0.2.0 donkey expose and donkey preflight forms are removed](#1-the-020-donkey-expose-and-donkey-preflight-forms-are-removed)
   - [2. A spent model wallet raises WalletExhausted](#2-a-spent-model-wallet-raises-walletexhausted)
 - [0.2.2: approval and credential hardening](#022-approval-and-credential-hardening)
+  - [1. Approval-gated tools run detached argument snapshots](#1-approval-gated-tools-run-detached-argument-snapshots)
+  - [2. Native framework resumes need the requester's evidence in the same process](#2-native-framework-resumes-need-the-requesters-evidence-in-the-same-process)
+  - [3. OpenAI Agents SDK tools register requester evidence in needs_approval](#3-openai-agents-sdk-tools-register-requester-evidence-in-needs_approval)
+  - [4. User-token sends check the receiving client's endpoints](#4-user-token-sends-check-the-receiving-clients-endpoints)
+  - [5. ChainedAuth and refusal-handler diagnostics say less](#5-chainedauth-and-refusal-handler-diagnostics-say-less)
+  - [6. Locked MCP bindings and MCP HTTP errors are stricter](#6-locked-mcp-bindings-and-mcp-http-errors-are-stricter)
+  - [7. Publication documentation sources are restricted](#7-publication-documentation-sources-are-restricted)
+  - [8. Local gateway recordings always redact correlation, call-ID and cost values](#8-local-gateway-recordings-always-redact-correlation-call-id-and-cost-values)
+  - [9. The simulator limits request bodies](#9-the-simulator-limits-request-bodies)
 - [0.2.1: CLI argument swap, an async lock() and narrower refusal types](#021-cli-argument-swap-an-async-lock-and-narrower-refusal-types)
   - [1. donkey expose and donkey preflight take the path, not the service](#1-donkey-expose-and-donkey-preflight-take-the-path-not-the-service)
   - [2. donkey.tools.lock() is async](#2-donkeytoolslock-is-async)
@@ -95,6 +105,11 @@ when they may change, is in [API stability](docs/api-stability.md).
   - [16. An Agent Kill Switch block raises AgentKilled](#16-an-agent-kill-switch-block-raises-agentkilled)
   - [17. donkey-kit[all] leaves out the seven connection_kwargs() frameworks](#17-donkey-kitall-leaves-out-the-seven-connection_kwargs-frameworks)
 <!-- tocstop -->
+
+## 0.4.2 to 0.5.2: no breaking changes
+
+Nothing in `0.4.2` through `0.5.2` needs a code change: the public API
+snapshot and the extras are unchanged since `0.4.1`.
 
 ## 0.4.1: a refused approval resume refuses the pause for good
 
@@ -330,72 +345,147 @@ so wait for `retry_after` or ask the wallet's owner to raise the limit. See
 
 ## 0.2.2: approval and credential hardening
 
-- Approval-gated tools now execute detached argument snapshots. Mutating the
-  original arguments or nested `Approval.arguments` values cannot change the
-  pending call. Use acyclic exact built-in containers and scalar values;
-  custom objects, subclasses and cycles in reviewed arguments raise `ConfigError`.
-  Convert custom user values to built-in data before requesting a fresh approval.
-  Snapshots are limited to 64 nested containers along any path, including the
-  outer parameter mapping. Deeper data raises actionable `ConfigError`; reduce
-  nesting before requesting a fresh approval.
-  The ADK plugin's trusted injected `ToolContext` remains supported as an
-  execution-only, identity-checked value excluded from review and snapshots.
-  Python defaults are captured for execution even with a custom `__signature__`;
-  only explicitly marked MCP schema invokers send supplied fields without
-  filling omitted schema defaults. Those defaults still appear for review.
-- Native framework resumes need the requester and argument evidence retained
-  in the same process for the latest 1,024 pauses. A restart, another process or
-  eviction loses that evidence and raises `AuthError` without running the tool.
-  Changed approval arguments raise `ConfigError`, including changes between
-  equal-looking but different exact types such as `True`, `1` and `1.0`.
-  Matching also requires identical `range` parameters (`start`, `stop`, `step`),
-  not just equal sequences. Float and complex-component binary representations
-  must match, so signed zero is preserved and NaNs match only identical binary
-  representations. Code that normalizes these representations between pause and
-  resume must request a fresh approval instead.
-  Request a fresh approval in
-  the original requester's context; `as_user()` alone cannot restore lost state.
-  Durable checkpoints and run states retain the framework pause, not DDK's
-  requester evidence.
-- OpenAI Agents SDK tools register requester evidence in the initial
-  `needs_approval` callback, not when `pending_approvals()` inspects the pause.
-  Run the agent in the requester's scope. Repeated same-process inspection
-  leaves retained evidence unchanged and emits no new pending event; inspecting
-  restored pauses never reconstructs missing evidence, even inside `as_user()`.
-  Approval ids use canonical JSON arguments, so key order or whitespace changes
-  do not change the id; this does not make a restored pause safe to execute.
-- User-token sends check the receiving client's endpoint configuration on
-  every send. Reused requests no longer retain SDK-injected user headers from
-  a finished scope. Both JWT and bearer provider tokens are endpoint-checked
-  before token requests, including raw shared-client sends.
-- `ChainedAuth` reports only the last provider exception type if all providers
-  fail, without exception chaining. Refusal-handler diagnostics omit callback
-  messages and tracebacks; the original refusal still propagates.
-- Locked per-tool MCP bindings use the validated descriptor snapshot instead
-  of a second listing. Whole-server bindings retain their later-listing limit.
-  MCP HTTP error classification accepts only complete identity-encoded bodies
-  within 64 KiB and a five-second total deadline shared with best-effort cleanup.
-  Cancellation does not wait behind cleanup. Authentication statuses still raise
-  `AuthError` and other listing failures raise `ToolInvocationError`.
-- Publication documentation must be a UTF-8 `.md` or `.markdown` source inside
-  the scanned root. Hidden path components and components named `credentials`
-  or `secrets` before the first dot (case-insensitive), including symlink targets,
-  are refused. `config.md`, `docs/configuration.md` and configuration directories
-  remain valid sources. Review both the dry-run source path and the file content;
-  path checks are not content sanitization.
-- Local gateway recordings always redact correlation, call-ID and cost values,
-  even without `recording_config`. Tests that asserted those recorded values
-  must instead inspect the request at an appropriate test seam. Only client/wallet
-  IDs, reserved application/business-group attribution and content-type values
-  remain visible. Valid SDK config reserves those names against custom credentials;
-  non-SDK clients must not place secrets there. Header names alone cannot make
-  arbitrary values safe. `recording_config` remains available on
-  `Gateway.configure()` and `start_gateway()` for configured secret-name redaction.
-- The simulator limits model request bodies to 4 MiB and answers larger bodies
-  with its own plain-text `413`, not a captured gateway refusal. Too-deep JSON
-  uses existing invalid-body behavior: an empty payload on OpenAI routes (default
-  happy-path `200` absent a scenario), and captured invalid-JSON `400` on native
-  Anthropic/Gemini routes, not an uncaught parser error.
+Nine changes since `0.2.1` can affect existing code. They harden approval
+snapshots and resumes, credential and endpoint checks, MCP bindings, publication
+documentation sources and the local simulator.
+
+### 1. Approval-gated tools run detached argument snapshots
+
+**Who:** code that passes arguments to an approval-gated tool, or mutates them
+or nested `Approval.arguments` values after the approval is requested.
+
+**Symptom:** approval-gated tools now execute detached argument snapshots, so
+mutating the original arguments or nested `Approval.arguments` values cannot
+change the pending call. Custom objects, subclasses and cycles in reviewed
+arguments raise `ConfigError`. Snapshots are limited to 64 nested containers
+along any path, including the outer parameter mapping. Deeper data raises
+actionable `ConfigError`.
+
+**Fix:** use acyclic exact built-in containers and scalar values. Convert custom
+user values to built-in data before requesting a fresh approval, and reduce
+nesting before requesting a fresh approval.
+The ADK plugin's trusted injected `ToolContext` remains supported as an
+execution-only, identity-checked value excluded from review and snapshots.
+Python defaults are captured for execution even with a custom `__signature__`;
+only explicitly marked MCP schema invokers send supplied fields without
+filling omitted schema defaults. Those defaults still appear for review.
+
+### 2. Native framework resumes need the requester's evidence in the same process
+
+**Who:** code that resumes a framework-native approval after a restart, in
+another process, or after many other pauses.
+
+**Symptom:** native framework resumes need the requester and argument evidence
+retained in the same process for the latest 1,024 pauses. A restart, another
+process or eviction loses that evidence and raises `AuthError` without running
+the tool. Changed approval arguments raise `ConfigError`, including changes
+between equal-looking but different exact types such as `True`, `1` and `1.0`.
+Matching also requires identical `range` parameters (`start`, `stop`, `step`),
+not just equal sequences. Float and complex-component binary representations
+must match, so signed zero is preserved and NaNs match only identical binary
+representations.
+
+**Fix:** code that normalizes these representations between pause and resume
+must request a fresh approval instead. Request a fresh approval in
+the original requester's context; `as_user()` alone cannot restore lost state.
+Durable checkpoints and run states retain the framework pause, not DDK's
+requester evidence.
+
+### 3. OpenAI Agents SDK tools register requester evidence in `needs_approval`
+
+**Who:** code that uses OpenAI Agents SDK approval tools.
+
+**Symptom:** OpenAI Agents SDK tools register requester evidence in the initial
+`needs_approval` callback, not when `pending_approvals()` inspects the pause.
+Repeated same-process inspection leaves retained evidence unchanged and emits no
+new pending event; inspecting restored pauses never reconstructs missing
+evidence, even inside `as_user()`. Approval ids use canonical JSON arguments, so
+key order or whitespace changes do not change the id; this does not make a
+restored pause safe to execute.
+
+**Fix:** run the agent in the requester's scope.
+
+### 4. User-token sends check the receiving client's endpoints
+
+**Who:** code that sends with a user token, or reuses a request after the scope
+that built it has ended.
+
+**Symptom:** user-token sends check the receiving client's endpoint
+configuration on every send. Reused requests no longer retain SDK-injected user
+headers from a finished scope. Both JWT and bearer provider tokens are
+endpoint-checked before token requests, including raw shared-client sends.
+
+**Fix:** send inside the scope that carries the user's token, to an endpoint the
+receiving client checks.
+
+### 5. `ChainedAuth` and refusal-handler diagnostics say less
+
+**Who:** code that reads provider failures from `ChainedAuth`, or callback
+messages and tracebacks from refusal-handler diagnostics.
+
+**Symptom:** `ChainedAuth` reports only the last provider exception type if all
+providers fail, without exception chaining. Refusal-handler diagnostics omit
+callback messages and tracebacks; the original refusal still propagates.
+
+**Fix:** log what you need inside your own provider or handler.
+
+### 6. Locked MCP bindings and MCP HTTP errors are stricter
+
+**Who:** code that locks per-tool MCP bindings, or depends on how MCP HTTP errors
+are classified.
+
+**Symptom:** locked per-tool MCP bindings use the validated descriptor snapshot
+instead of a second listing. Whole-server bindings retain their later-listing
+limit. MCP HTTP error classification accepts only complete identity-encoded
+bodies within 64 KiB and a five-second total deadline shared with best-effort
+cleanup. Cancellation does not wait behind cleanup. Authentication statuses
+still raise `AuthError` and other listing failures raise `ToolInvocationError`.
+
+**Fix:** catch `AuthError` for authentication statuses and `ToolInvocationError`
+for other listing failures.
+
+### 7. Publication documentation sources are restricted
+
+**Who:** code that publishes documentation with `donkey publish`.
+
+**Symptom:** publication documentation must be a UTF-8 `.md` or `.markdown`
+source inside the scanned root. Hidden path components and components named
+`credentials` or `secrets` before the first dot (case-insensitive), including
+symlink targets, are refused. `config.md`, a file named `configuration.md` and
+configuration directories remain valid sources.
+
+**Fix:** move the documentation to a source that meets these rules. Review both
+the dry-run source path and the file content; path checks are not content
+sanitization.
+
+### 8. Local gateway recordings always redact correlation, call-ID and cost values
+
+**Who:** tests that assert the recorded values of correlation, call-ID or cost
+headers.
+
+**Symptom:** local gateway recordings always redact correlation, call-ID and
+cost values, even without `recording_config`. Only client/wallet IDs, reserved
+application/business-group attribution and content-type values remain visible.
+Valid SDK config reserves those names against custom credentials; non-SDK
+clients must not place secrets there. Header names alone cannot make arbitrary
+values safe.
+
+**Fix:** inspect the request at an appropriate test seam instead of the recorded
+values. `recording_config` remains available on `Gateway.configure()` and
+`start_gateway()` for configured secret-name redaction.
+
+### 9. The simulator limits request bodies
+
+**Who:** tests that send large or deeply nested model request bodies to the
+simulator.
+
+**Symptom:** the simulator limits model request bodies to 4 MiB and answers
+larger bodies with its own plain-text `413`, not a captured gateway refusal.
+Too-deep JSON uses existing invalid-body behavior: an empty payload on OpenAI
+routes (default happy-path `200` absent a scenario), and captured invalid-JSON
+`400` on native Anthropic/Gemini routes, not an uncaught parser error.
+
+**Fix:** keep test request bodies within 4 MiB and shallow enough to parse.
 
 ## 0.2.1: CLI argument swap, an async lock() and narrower refusal types
 
@@ -1113,8 +1203,8 @@ refused provisioning control plane (#730).
   warns).
 - Sections 12 to 17 change runtime behaviour without an import error.
 
-The deprecated names stay for the rest of 0.1.x. The release that removes them
-says so here and in its Release notes' Breaking changes section. To find every
+The deprecated names stay until a later release removes them; this file and that
+release's Release notes (Breaking changes) say which release does. To find every
 call site now, run your tests with `-W error::DeprecationWarning`.
 
 ### 1. `donkey_kit.provisioning` and `donkey_kit.governance` are gone
@@ -1181,8 +1271,11 @@ alias.
 + from donkey_kit.experimental import STRICT, AssetRef, RegistryError
 ```
 
-Every surface these types serve (registry discovery and governed-state checks,
-publication, MCP tool calls) still raises `blocked on verification`. They move
+`GovernanceCriteria` is back in `donkey_kit` since 0.2.0; see 0.2.0 section 7.
+
+As of 0.1.2, every surface these types serve (registry discovery and governed-state checks,
+publication, MCP tool calls) still raises `blocked on verification`; 0.2.0
+sections 4 to 7 describe the surfaces that have since been verified. They move
 back to `donkey_kit` when their surface is verified, and until then they may
 change in any release. The submodule paths (`donkey_kit.registry`,
 `donkey_kit.core.errors`) still work.
@@ -1203,7 +1296,8 @@ the replacement.
 
 ```diff
 - from donkey_kit.registry.governance import GovernanceCriteria, STRICT
-+ from donkey_kit.experimental import GovernanceCriteria, STRICT
++ from donkey_kit import GovernanceCriteria
++ from donkey_kit.experimental import STRICT
 - from donkey_kit.simulator.scenarios import Scenario
 + from donkey_kit.simulator.scenarios import FaultScenario
 ```

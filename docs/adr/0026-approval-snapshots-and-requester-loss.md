@@ -1,6 +1,9 @@
 # ADR 0026: Approval snapshots are isolated; missing native requesters fail closed
 
 - **Status:** Accepted
+- **Amended by:** [ADR 0038](0038-native-approval-ids-bind-one-requester.md)
+  (2026-12-03): rule 6. A conflicting pause for one native approval id is
+  refused, not ignored.
 - **Date:** 2026-11-09
 - **Issue:** #1693 (private security remediation)
 - **Supersedes:** ADR 0018 decision 4's requester-loss fallback only. Its

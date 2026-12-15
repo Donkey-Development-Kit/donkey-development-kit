@@ -1,10 +1,13 @@
 # ADR 0006: Three API stability tiers, and a one-minor-release deprecation window during 0.x
 
 - **Status:** Accepted (2026-10-29, #1425: rules 1, 2, 4 and 6 are in effect,
-  and `tests/unit/test_public_api_snapshot.py` is rule 4's snapshot. Rule 3's
-  `_deprecated()` helper and rule 5's `docs/api-stability.md` are still #236's.)
+  and `tests/unit/test_public_api_snapshot.py` is rule 4's snapshot. Rule 5's
+  `docs/api-stability.md` now exists. Rule 3's `_deprecated()` helper is not
+  implemented; see the 2026-12-15 amendment.)
 - **Amended by:** [ADR 0020](0020-provisional-members-of-stable-classes.md)
   (2026-10-30, #1499): a public member of a stable class may be provisional.
+- **Amended by:** [ADR 0022](0022-scoped-a2a-outbound-plane.md) (Proposed):
+  `Donkey.a2a` is an explicit exception to the stable-root rule.
 - **Date:** 2026-10-03
 - **Issue:** #236 (the public API contract and deprecation policy; the
   architecture review's tiers proposal was folded into it rather than filed
@@ -86,8 +89,10 @@
 - `docs/releasing.md` lists "each adapter's `connection_kwargs()` shape" in
   the semver contract today. Rule 1 makes the keys provisional, so that line
   is narrowed when #236 lands, and the release that does it says so.
-- `docs/releasing.md` moves the simulator, `donkey mock` and the conformance
-  pytest options into the contract, since they are shipped features.
+- `docs/releasing.md` and `docs/api-stability.md` put the `donkey mock` command
+  and the conformance pytest options in the contract, since they are shipped
+  features. `simulate()` and the `donkey_kit.simulator` and
+  `donkey_kit.conformance` module surfaces stay provisional, as rule 1 says.
 - Removing blocked-only types from `__all__` (#730, ADR 0008) is a stable-tier
   change, so it follows rule 2 or moves the names somewhere that keeps them
   importable.
@@ -101,3 +106,26 @@ provisional tier: a public member of a stable class is provisional when its
 docstring says `Provisional (ADR 0020)` and the snapshot test lists it in
 `PROVISIONAL_MEMBERS`. The first are `ToolsFacade.live_tools()` and
 `live_card()`. The three tiers and the rest of rule 1 are unchanged.
+
+## Amendment (2026-12-15, #2322): rule 3 is not implemented
+
+Rule 3's `_deprecated()` helper does not exist (`git grep 'def _deprecated'
+python/src` finds nothing), so no shim names the release that removes the old
+name. Each shim calls `warnings.warn(..., DeprecationWarning, stacklevel=2)`
+(or pytest's `issue_config_time_warning` for the option) with its own message.
+Most say what to use instead, and none says when the old name goes. The
+shims today:
+
+- `Donkey.run_context()` and `donkey_kit.core.run_context()` name
+  `donkey.run(id=...)`.
+- `donkey_kit.registry.governance` names `donkey_kit.registry`.
+- `donkey_kit.simulator.scenarios.Scenario` names `FaultScenario`.
+- The conformance `--agent` option names `--donkey-agent` (#746).
+- The `donkey_kit.<name>` spelling of the names that moved to
+  `donkey_kit.experimental` (#730), and the `donkey_kit.experimental.<name>`
+  spelling of those that moved back (#1425), name the new import path and say
+  only that a later release removes them.
+
+Rule 3's intent stands: the warning should name the replacement and the
+removal release. Writing the helper and moving the shims onto it is still
+open under #236.

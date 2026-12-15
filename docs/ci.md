@@ -66,7 +66,10 @@ should be split.
 | Is the artifact fit to publish? | `publish-testpypi.yml`, `publish-pypi.yml` | Manual dispatch on `develop` / a published GitHub Release |
 | Does a version tag get a draft GitHub Release with its SBOM attached, before anyone publishes it? | `release-draft.yml` (the release gates, then a draft Release carrying the CycloneDX SBOM; never uploads to an index and never publishes, #2122) | A pushed `v*` tag |
 | Does the PR carry its issue's labels? | `pr-labels.yml` | PR events (`pull_request_target`) |
-| Did the PR answer "ADR needed?" where it must? | `adr-reminder.yml` (advisory: a warning, never a failure, not in `ci-ok`) | PRs that change `ARCHITECTURE.md`, the dependency-policy files or `python/pyproject.toml` |
+| Did the PR answer "ADR needed?" where it must? | `adr-reminder.yml` (advisory: a warning, never a failure, not in `ci-ok`) | PRs that change `ARCHITECTURE.md`, `docs/dependency-updates.md`, `.github/renovate.json5`, `.github/dependabot.yml` or `python/pyproject.toml` |
+| Did an SDK surface change without its website page? | `docs-sync-reminder.yml` (advisory: annotates the PR with each surface whose code changed without its mapped `website/content/` page; never fails, not in `ci-ok`, #797) | PRs that change `python/src/donkey_kit/**`, `docs/verified-apis.md`, `docs/unsupported-boundary.md` or `README.md` |
+| Does a new issue meet the team's standards? | `issue-standards.yml` (advisory: one sticky "DDK standards check" comment, never closes or edits an issue, not in `ci-ok`, #2022) | Issues opened, edited or reopened by a person |
+| Can a Dependabot security PR merge itself? | `dependabot-security-merge.yml` (arms squash auto-merge only on a website npm lock bump that is a patch or stable minor into `develop`, and disarms it when the PR stops qualifying; the merge still waits for `ci-ok`, ADR 0040, #2083) | Dependabot PRs into `develop` (`pull_request_target`) |
 
 ### `ci.yml`: the PR gate
 
@@ -669,9 +672,11 @@ nightly matrix and the publish workflows are not sessions.
 
 ### 6. Jobs are bounded and superseded runs are cancelled. **In place** (#761)
 
-- Every job in every workflow sets `timeout-minutes`: 10–15 for most jobs, 30
-  for jobs that resolve dependencies fresh (`all-extra-resolves`,
-  `anthropic-stacks`, `adk-stacks` and the nightly jobs).
+- Every job in every workflow sets `timeout-minutes`: 5 for the light
+  reminder and report jobs, 10–15 for most others, 20 for `live-contract-check.yml`
+  and one `lock-refresh.yml` job, and 30 for jobs that resolve dependencies fresh
+  (`all-extra-resolves`, `anthropic-stacks`, `adk-stacks` and the nightly jobs)
+  and for CodeQL.
 - Every matrix sets `fail-fast: false`, so each leg reports on its own.
 - `ci.yml` has one `concurrency:` group per PR (per ref for pushes). A new push
   to a PR cancels the PR's previous run. Branch pushes are never cancelled.
@@ -709,8 +714,11 @@ into a `run:` body. In place:
   `develop` for every ecosystem. Renovate (`.github/renovate.json5`, #1903)
   opens the version updates for GitHub Actions and `website/` npm, with a 7, 14
   and 30 day wait for patch and digest, minor and major. It merges patch, minor
-  and digest PRs once `ci-ok` passes
+  and digest PRs once `ci-ok` passes, except an update of an action that runs
+  with a credential: those come as one `github-actions-privileged` PR that
+  never merges itself
   ([ADR 0027](adr/0027-dependency-cooldown-and-bot-automerge.md),
+  [ADR 0036](adr/0036-no-bot-merge-of-credentialed-actions.md),
   [`dependency-updates.md`](dependency-updates.md)). Majors and the manual
   lock-refresh PR stay with a maintainer; the auto lane's PR merges itself. pip version updates stay off: `lock-refresh.yml`
   moves the lock (#763, [ADR 0011](adr/0011-nightly-lock-refresh-pr.md)), and the
@@ -785,7 +793,8 @@ the Release with the SBOM on it, and the maintainer's publish of that draft is
 what fires `publish-pypi.yml` (#2122). The upload generates PEP
 740 attestations. The acceptance run against the TestPyPI build is a listed
 gate in [`releasing.md`](releasing.md#release-gates): after the TestPyPI
-upload, `publish-testpypi.yml`'s `acceptance` job runs its offline groups
+upload, `publish-testpypi.yml`'s `acceptance` job dispatches
+`published-gate.yml` in the acceptance repository, which runs its offline groups
 against the published version and reports them as the `acceptance (published)`
 commit status, which the promotion PR shows (#1082). Still by hand: required
 reviewers on the `pypi` environment are a repository setting, so no workflow
@@ -807,7 +816,9 @@ The same rules apply in every Donkey-Development-Kit repo:
   workflows by filename, and a rename splits the Actions run history.
 - **Shared workflows.** A workflow that exists in several repos has the same
   filename and display name in each, such as `ci.yml` / `CI` and
-  `sdk-alignment.yml` / `SDK alignment`.
+  `sdk-alignment.yml` / `SDK alignment`. The latter lives in the
+  `donkey-development-kit-demos` and `donkey-development-kit-acceptance`
+  repositories, not in this one.
 - **Job names.** Renaming a workflow must not rename its jobs. Required status
   checks match on job names: `ci-ok` here, and `<branch> ↔ SDK <branch>` in
   the demos repo.

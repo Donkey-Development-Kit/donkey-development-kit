@@ -91,7 +91,7 @@ reached at the call site of an agent the developer calls.
 ## Consequences
 
 - `ARCHITECTURE.md` now lists three ignored imports.
-- `website/content/simulator.mdx` documents outbound A2A fault injection,
+- `website/content/simulator/a2a.mdx` documents outbound A2A fault injection,
   with the name table.
 - The public API snapshot gains the provisional `Donkey.simulate_a2a`.
   Acceptance tracks it (ddk-acceptance-sync).

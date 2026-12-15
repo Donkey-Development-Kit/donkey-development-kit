@@ -152,8 +152,6 @@ depth is the adapter roster's `conformance_tested`.
 | LlamaIndex | `donkey.llamaindex.llm()` | **Conformance-tested** | **Live-verified** |
 <!-- END GENERATED: framework-status -->
 
-**Signature-confirmed** means the factory builds its native object against the
-installed framework (`scripts/verify_frameworks.py`), with no live round-trip.
 **Live-verified** means a real round-trip through a governed proxy. The raw
 client (`donkey.llm.client()`) is conformance-tested too.
 
@@ -190,7 +188,8 @@ verified through the governed gateway: behind Client ID Enforcement all eight
 frameworks called a bound tool (#1312); behind JWT Validation seven did and
 ADK's tools were listed but not called (#221). Their types (`ToolSet`,
 `GovernanceCriteria`, `UngovernedMcpServer`, …) are exported from `donkey_kit`. The SDK
-does not ship a provisioning control plane (ADR 0008 in `docs/adr/`). The adapters build their framework's native object directly; they
+does not ship a provisioning control plane: its one write path is `donkey expose`, which creates only the
+ingress instance in front of your own agent or MCP server (ADR 0015 in `docs/adr/`, with ADR 0008). The adapters build their framework's native object directly; they
 refuse only when the installed framework version lacks the class or field the
 adapter depends on.
 

@@ -2,6 +2,8 @@
 
 - **Status:** Accepted (2026-10-29, #1425, so `donkey_kit.a2a` and the
   `A2ATask`/`A2AResult` exports ship in 0.2.0 on a settled decision)
+- **Extended by:** [ADR 0022](0022-scoped-a2a-outbound-plane.md) (Proposed):
+  outbound A2A is added to this package.
 - **Date:** 2026-10-24
 - **Issue:** #224 (BG §2.9.1). Governed inbound is #225, `donkey expose` #226,
   `donkey dev` #227.
