@@ -11,7 +11,7 @@ Video: [Serve and expose an agent](https://donkey-development-kit.github.io/donk
 
 Starting from an A2D design instead? This one scaffolds a DDK A2A agent from it and serves it with `donkey dev`:
 
-Video (coming soon): Serve an A2D agent
+Video: [Serve an A2D agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-agent.mp4) (2:54)
 
 ## The setup it replaces
 

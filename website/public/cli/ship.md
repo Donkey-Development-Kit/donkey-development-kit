@@ -6,7 +6,7 @@ Video: [Scan and scaffold](https://donkey-development-kit.github.io/donkey-devel
 
 Starting from an A2D design instead? This one scaffolds a governed MCP server from it, then runs `donkey scan` on it:
 
-Video (coming soon): Scaffold an MCP server
+Video: [Scaffold an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-mcp.mp4) (2:00)
 
 ## From code to a publish plan
 

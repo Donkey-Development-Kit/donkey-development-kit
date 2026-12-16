@@ -3350,7 +3350,7 @@ Video: [Publish and verify](https://donkey-development-kit.github.io/donkey-deve
 
 Starting from an A2D design instead? This one debugs the scaffolded server with F5, then runs a `donkey publish` dry run:
 
-Video (coming soon): Debug, then publish
+Video: [Debug, then publish](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-f5-publish.mp4) (1:51)
 
 ## `donkey scan` — the model of your code Live
 
@@ -4106,7 +4106,7 @@ Video: [Serve and expose an agent](https://donkey-development-kit.github.io/donk
 
 Starting from an A2D design instead? This one scaffolds a DDK A2A agent from it and serves it with `donkey dev`:
 
-Video (coming soon): Serve an A2D agent
+Video: [Serve an A2D agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-agent.mp4) (2:54)
 
 ## The setup it replaces
 
@@ -11409,7 +11409,7 @@ Video: [Scan and scaffold](https://donkey-development-kit.github.io/donkey-devel
 
 Starting from an A2D design instead? This one scaffolds a governed MCP server from it, then runs `donkey scan` on it:
 
-Video (coming soon): Scaffold an MCP server
+Video: [Scaffold an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-mcp.mp4) (2:00)
 
 ## From code to a publish plan
 
@@ -17757,9 +17757,9 @@ sits next to the docs page it relates to.
 
 ## Starting from an A2D design
 
-- Scaffold an MCP server: Feature, Coming soon. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
-- Serve an A2D agent: Feature, Coming soon. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
-- Debug, then publish: Feature, Coming soon. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
+- [Scaffold an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-mcp.mp4): Feature, 2:00. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
+- [Serve an A2D agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-agent.mp4): Feature, 2:54. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
+- [Debug, then publish](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-f5-publish.mp4): Feature, 1:51. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
 
 ---
 

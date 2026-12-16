@@ -30,7 +30,7 @@ Video: [Publish and verify](https://donkey-development-kit.github.io/donkey-deve
 
 Starting from an A2D design instead? This one debugs the scaffolded server with F5, then runs a `donkey publish` dry run:
 
-Video (coming soon): Debug, then publish
+Video: [Debug, then publish](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-f5-publish.mp4) (1:51)
 
 ## `donkey scan` — the model of your code Live
 
