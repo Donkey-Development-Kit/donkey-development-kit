@@ -8,6 +8,8 @@ Starting from an A2D design instead? This one scaffolds a governed MCP server fr
 
 Video: [Scaffold an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-mcp.mp4) (2:00)
 
+The steps and commands are in [Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md).
+
 ## From code to a publish plan
 
 This walkthrough takes a project from decorated code to a publish plan. Every
