@@ -25,15 +25,15 @@ coverage==7.18.0
 cryptography==51.0.1
 culsans==0.11.0
 distro==1.9.0
-fastapi==0.165.2
+fastapi==0.166.0
 fastuuid==0.14.0
-filelock==4.3.3
+filelock==4.4.1
 frozenlist==1.8.0
 fsspec==2026.9.0
 google-adk==2.16.0
 google-api-core==2.46.0
 google-auth==2.63.4
-google-genai==3.7.0
+google-genai==3.8.0
 googleapis-common-protos==1.76.0
 graphviz==0.21
 grimp==3.20
@@ -59,7 +59,7 @@ json-rpc==1.15.3
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 librt==0.17.0
-litellm==1.112.3
+litellm==1.113.0
 markdown-it-py==4.3.0
 markupsafe==3.0.4
 mcp==2.3.0
@@ -96,7 +96,7 @@ python-dotenv==1.2.4
 python-multipart==0.0.34
 pyyaml==6.0.4
 referencing==0.37.0
-regex==2026.12.6
+regex==2026.12.8
 requests==2.34.2
 respx==0.23.1
 rich==15.0.0
