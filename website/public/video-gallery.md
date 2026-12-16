@@ -67,6 +67,6 @@ sits next to the docs page it relates to.
 
 ## Starting from an A2D design
 
-- Scaffold an MCP server: Feature, Coming soon. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
-- Serve an A2D agent: Feature, Coming soon. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
-- Debug, then publish: Feature, Coming soon. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
+- [Scaffold an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-mcp.mp4): Feature, 2:00. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
+- [Serve an A2D agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-agent.mp4): Feature, 2:54. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
+- [Debug, then publish](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-f5-publish.mp4): Feature, 1:51. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
