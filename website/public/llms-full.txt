@@ -1588,13 +1588,13 @@ install takes each framework's newest release.
 
 | Framework | Tier | Extra | Package | Minimum supported | Tested on every PR | Known incompatible |
 |---|---|---|---|---|---|---|
-| [LangGraph](https://docs.donkey-kit.dev/frameworks/langgraph.md) | Conformance-tested | `[langgraph]` | `langgraph` | 0.4 | 1.2.25 | `langgraph==0.5.0` with `langchain-core>=1.0` |
+| [LangGraph](https://docs.donkey-kit.dev/frameworks/langgraph.md) | Conformance-tested | `[langgraph]` | `langgraph` | 0.4 | 1.3.0 | `langgraph==0.5.0` with `langchain-core>=1.0` |
 |  |  |  | `langchain-openai` | 0.3.9 | 1.8.8 |  |
 |  |  |  | `langchain-core` | 0.3.45 | 1.9.2 |  |
 | [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | Conformance-tested | `[adk]` | `google-adk` | 2.4 | 2.16.0 | None known |
-|  |  |  | `litellm` | 1.84 | 1.112.3 |  |
+|  |  |  | `litellm` | 1.84 | 1.113.0 |  |
 | [Strands](https://docs.donkey-kit.dev/frameworks/strands.md) | Conformance-tested | `[strands]` | `strands-agents` | 1.57.1 | 1.69.0 | None known |
-| [MS Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) | Conformance-tested | `[agent_framework]` | `agent-framework` | 1.13 | 1.26.0 | None known |
+| [MS Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) | Conformance-tested | `[agent_framework]` | `agent-framework` | 1.13 | 1.27.0 | None known |
 | [OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md) | Conformance-tested | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.2 | None known |
 |  |  |  | `openai` | 2.45 | 3.66.0 |  |
 | [Anthropic SDK](https://docs.donkey-kit.dev/frameworks/anthropic.md) | Conformance-tested | `[anthropic]` | `anthropic` | 0.116 | 2.18.0 | None known |
