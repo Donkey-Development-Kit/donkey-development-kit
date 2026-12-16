@@ -13,6 +13,8 @@ Starting from an A2D design instead? This one scaffolds a DDK A2A agent from it 
 
 Video: [Serve an A2D agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-agent.mp4) (2:54)
 
+The steps and commands are in [Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md#an-a2a-agent-from-a-design).
+
 ## The setup it replaces
 
 Today, accepting a task from a partner agent means:

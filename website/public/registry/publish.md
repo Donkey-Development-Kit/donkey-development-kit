@@ -32,6 +32,8 @@ Starting from an A2D design instead? This one debugs the scaffolded server with 
 
 Video: [Debug, then publish](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-f5-publish.mp4) (1:51)
 
+The steps and commands are in [Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md#debug-an-mcp-server-and-plan-its-publication).
+
 ## `donkey scan` — the model of your code Live
 
 ```bash
