@@ -10,6 +10,21 @@
    "dur": 292.7,
    "mb": 4.6
   },
+  "ddk-a2d-f5-publish": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 110.9,
+   "mb": 2.0
+  },
+  "ddk-a2d-scaffold-agent": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 173.7,
+   "mb": 2.7
+  },
+  "ddk-a2d-scaffold-mcp": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 120.3,
+   "mb": 1.8
+  },
   "ddk-air-gapped": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 234.7,
