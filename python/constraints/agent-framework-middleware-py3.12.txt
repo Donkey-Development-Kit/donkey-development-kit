@@ -175,7 +175,7 @@ packaging==26.4
 pathspec==1.1.1
 pluggy==1.7.0
 portalocker==4.4.2
-posthog==8.15.2
+posthog==8.15.4
 powerfx==0.0.34
 priority==2.0.0
 propcache==0.5.4
