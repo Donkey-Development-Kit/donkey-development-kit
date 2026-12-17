@@ -394,8 +394,14 @@ def typecheck_and_lint(session: nox.Session) -> None:
     # pyproject.toml, #763), installed or not, so this gives the same result in
     # a venv with every extra. LangGraph is the exception: it is not in that
     # override and is checked against the real package in langgraph-demo.
+    # examples/tutorials is the same case (a LangGraph project, typed in
+    # support-triage-tutorial, #2036).
     for example in sorted((_PYTHON_DIR / "examples").iterdir()):
-        if not example.is_dir() or example.name[0] in "._" or example.name == "langgraph":
+        if (
+            not example.is_dir()
+            or example.name[0] in "._"
+            or example.name in ("langgraph", "tutorials")
+        ):
             continue
         session.run("mypy", "-p", f"examples.{example.name}")
     session.run("ruff", "check", ".")
@@ -672,7 +678,11 @@ def support_triage_tutorial(session: nox.Session) -> None:
     triaged against `donkey mock`'s pii_block scenario, the PII refusal is handled, and
     the same project passes `donkey test`."""
     _install(session, "support-triage-tutorial")
-    with session.chdir("examples/tutorials/support-triage/local"):
+    # LangGraph is installed here, so the project is typed against the real package
+    # (typecheck-and-lint skips examples/tutorials, as it skips examples/langgraph).
+    local = "examples/tutorials/support-triage/local"
+    session.run("mypy", f"{local}/triage.py", f"{local}/test_triage.py")
+    with session.chdir(local):
         session.run("python", "-m", "pytest", "-q", "test_triage.py")
         session.run("donkey", "test", "--agent", "triage:build")
 
