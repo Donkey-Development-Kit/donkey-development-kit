@@ -561,6 +561,12 @@ ignore-variadic-names = true
 # S101 in examples (#2090): runnable demos, not the library. Their asserts only narrow
 # a type for mypy (a `str` host, a found module spec); nothing a user depends on.
 "examples/**" = ["D101", "D102", "D103", "S101"]
+# The tutorial projects (#2036) are written to be typed on screen. A LangGraph node
+# takes the graph state positionally even when it ignores it (ARG001), and their
+# tests start `donkey mock` as a subprocess by name, the way a reader does
+# (S603, S607) and request a fixture for its side effect (ARG001).
+"examples/tutorials/**" = ["ARG001"]
+"examples/tutorials/**/test_*.py" = ["S603", "S607"]
 # S in scripts (#2090): CI and release tooling that never ships. They assert their
 # own invariants (S101), call git, gh, npm and pip by name with a list argv and no
 # shell (S603, S607), fetch fixed https URLs (S310), and the S105 hits are prose or
