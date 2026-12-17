@@ -160,6 +160,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,langgraph,local,otel]" --group dev '
         "-c constraints/langgraph-demo-py3.11.txt"
     ),
+    "support-triage-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,langgraph,local,otel]" --group dev '
+        "-c constraints/support-triage-tutorial-py3.11.txt"
+    ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
@@ -659,6 +664,17 @@ def langgraph_demo(session: nox.Session) -> None:
             "--donkey-agent=examples.langgraph.main:build",
             f"--donkey-mode={mode}",
         )
+
+
+@nox.session(name="support-triage-tutorial", python="3.11")
+def support_triage_tutorial(session: nox.Session) -> None:
+    """The support-triage tutorial's Path 1 (Local) project (#2036): every ticket is
+    triaged against `donkey mock`'s pii_block scenario, the PII refusal is handled, and
+    the same project passes `donkey test`."""
+    _install(session, "support-triage-tutorial")
+    with session.chdir("examples/tutorials/support-triage/local"):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
 
 
 @nox.session(name="openai-agents-demo", python="3.11")
