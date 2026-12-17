@@ -31,7 +31,7 @@ deprecation==2.1.0
 distro==1.9.0
 docstring-parser==0.18.0
 et-xmlfile==2.0.0
-filelock==4.4.1
+filelock==4.4.2
 flatbuffers==25.12.19
 frozenlist==1.8.0
 fsspec==2026.9.0

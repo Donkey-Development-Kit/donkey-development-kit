@@ -15,8 +15,8 @@ anyio==4.16.0
 ast-serialize==0.13.1
 attrs==26.1.0
 authlib==1.9.11
-boto3==1.44.21
-botocore==1.44.21
+boto3==1.44.22
+botocore==1.44.22
 certifi==2026.11.20
 cffi==2.1.1
 charset-normalizer==3.5.3
@@ -27,7 +27,7 @@ culsans==0.11.0
 distro==1.9.0
 fastapi==0.166.0
 fastuuid==0.14.0
-filelock==4.4.1
+filelock==4.4.2
 frozenlist==1.8.0
 fsspec==2026.9.0
 google-adk==2.16.0
@@ -59,7 +59,7 @@ json-rpc==1.15.3
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 librt==0.17.0
-litellm==1.113.0
+litellm==1.113.1
 markdown-it-py==4.3.0
 markupsafe==3.0.4
 mcp==2.3.0
