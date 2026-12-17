@@ -61,8 +61,8 @@ azure-identity==1.27.1
 azure-monitor-opentelemetry-exporter==1.0.0b60
 azure-search-documents==12.1.0
 azure-storage-blob==12.31.1
-boto3==1.44.21
-botocore==1.44.21
+boto3==1.44.22
+botocore==1.44.22
 certifi==2026.11.20
 cffi==2.0.0
 charset-normalizer==3.5.3
