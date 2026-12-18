@@ -195,6 +195,11 @@
    "dur": 209.7,
    "mb": 4.8
   },
+  "ddk-tutorial-support-triage-shipped": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 101.4,
+   "mb": 1.5
+  },
   "ddk-typed-refusals": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 226.5,

@@ -12557,6 +12557,71 @@ assertions cover.
   ticket five just makes the blocked ticket read true. See
   [It replays; it does not evaluate](https://docs.donkey-kit.dev/simulator.md#how-the-simulator-works).
 
+## Ship the tools: the shipped path
+
+The Local path runs the agent against the simulator. The shipped path puts the
+tools on a real MCP server, publishes it to Exchange, exposes it through a
+gateway, and binds it back into the agent through that gateway. The project is
+`python/examples/tutorials/support-triage/shipped/` in the SDK repository.
+
+Video: [Support triage, shipped](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-shipped.mp4) (1:41)
+
+### Deploy the tools server
+
+`tools.py` is a small [FastMCP](https://github.com/modelcontextprotocol/python-sdk)
+server with two tools, `lookup_customer` and `find_article`, each registered with
+`@Donkey.tool`. `Procfile` starts it as a web process and `requirements.txt`
+pins the dependencies. It serves streamable HTTP at `/mcp/` on `$PORT`. Any
+host that runs a Python web process will do; the live run used a Heroku app.
+
+### Publish it
+
+Set the endpoint in `.donkey-kit.toml` to the public URL the host gave you,
+then, from `shipped/`:
+
+```bash
+donkey publish .
+```
+
+A first publish reports `published`. Running it again with nothing changed
+reports `unchanged`. A version that has been published cannot be published again
+with different content, so change the version (or the asset id) when the server
+changes.
+
+### Expose it through the gateway
+
+```bash
+donkey expose .
+donkey verify .
+```
+
+`expose` deploys the asset behind the gateway with the MCP Support policy, and
+`verify` checks that the deployed route matches what was published.
+
+### Call it through the gateway
+
+```bash
+export TRIAGE_GATEWAY=<the gateway's name in your org>
+python call_tools.py
+```
+
+`call_tools.py` discovers only the server it needs, binds `lookup_customer`
+into LangGraph, and calls it. The reply comes back through the governed route,
+not from the server directly.
+
+Three things the live run turned up, each now handled in the project:
+
+- **The gateway asks for `<upstream>/` with a trailing slash.** A server that
+  answers `/mcp` with a `307` redirect to `/mcp` fails through the gateway, so
+  `tools.py` serves `/mcp/` itself.
+- **Unscoped discovery lists everything in the org.** `discover()` with no
+  criteria includes every governed MCP server, including servers that need their
+  own credentials; one of those returned `401` and broke the whole lookup.
+  `call_tools.py` names the gateway with `GovernanceCriteria(require_gateways=[...])`
+  and filters to its own server.
+- **Published versions are immutable.** The gateway and Exchange both keep the
+  first content published under a version, even after the asset is deleted.
+
 ## Verification status
 
 The proxy *contract* the project depends on — the base URL shape (no `/v1`), the
@@ -12566,6 +12631,9 @@ live-verified rejection shapes including PII — is **live-verified**
 the frameworks' own classes and `.ainvoke` is their documented API:
 construction via the SDK factory is the verified surface, and everything after
 is the framework's own runtime.
+
+The shipped path was run end to end against a live gateway: publish, expose and
+verify succeeded, and a governed call returned `lookup_customer`'s reply.
 
 ## Where to go next
 
@@ -17938,6 +18006,7 @@ sits next to the docs page it relates to.
 ## Tutorials
 
 - [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4): Tutorial, 3:30. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+- [Support triage, shipped](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-shipped.mp4): Tutorial, 1:41. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
 
 ## Connect
 

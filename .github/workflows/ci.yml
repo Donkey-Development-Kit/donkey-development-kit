@@ -860,7 +860,10 @@ jobs:
     # pii_block:every=5 scenario (the ticket with an SSN is refused as a typed
     # PIIDetected), its pytest starts `donkey mock` itself, and `donkey test` then
     # runs the conformance suite over the same build() factory a reader would
-    # use. Runs on a clean runner: no credentials, no gateway.
+    # use. Then its Path 3 (Shipped) project in .../shipped/: the MCP tool server
+    # in memory, `donkey scan`, a dry-run `donkey publish` and the agent's call
+    # through a simulated gateway catalog. Runs on a clean runner: no credentials,
+    # no gateway, no Heroku.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -877,7 +880,7 @@ jobs:
           key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/support-triage-tutorial-py3.11.txt') }}
           restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
       # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
-      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,langgraph,local,otel]" --group dev -c constraints/support-triage-tutorial-py3.11.txt
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,langgraph,local,otel]" --group dev --group contract-langgraph -c constraints/support-triage-tutorial-py3.11.txt
       - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

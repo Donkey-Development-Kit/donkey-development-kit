@@ -191,6 +191,7 @@ _COMBOS: tuple[Combo, ...] = (
         True,
         ("3.11",),
         "support-triage-tutorial",
+        groups=("contract-langgraph",),
     ),
     Combo(
         "openai-agents-demo",
