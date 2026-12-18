@@ -163,7 +163,7 @@ CI_INSTALLS: dict[str, str | None] = {
     "support-triage-tutorial": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,cli,langgraph,local,otel]" --group dev '
-        "-c constraints/support-triage-tutorial-py3.11.txt"
+        "--group contract-langgraph -c constraints/support-triage-tutorial-py3.11.txt"
     ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
@@ -676,7 +676,9 @@ def langgraph_demo(session: nox.Session) -> None:
 def support_triage_tutorial(session: nox.Session) -> None:
     """The support-triage tutorial's Path 1 (Local) project (#2036): every ticket is
     triaged against `donkey mock`'s pii_block scenario, the PII refusal is handled, and
-    the same project passes `donkey test`."""
+    the same project passes `donkey test`. Then its Path 3 (Shipped) project: the MCP
+    tool server is exercised in memory, scanned, planned for publication (dry run) and
+    called through a simulated gateway catalog, all offline."""
     _install(session, "support-triage-tutorial")
     # LangGraph is installed here, so the project is typed against the real package
     # (typecheck-and-lint skips examples/tutorials, as it skips examples/langgraph).
@@ -685,6 +687,14 @@ def support_triage_tutorial(session: nox.Session) -> None:
     with session.chdir(local):
         session.run("python", "-m", "pytest", "-q", "test_triage.py")
         session.run("donkey", "test", "--agent", "triage:build")
+    # Path 3 needs mcp 1.x (langchain-mcp-adapters caps it), which the
+    # contract-langgraph group installs; its server is FastMCP, not MCPServer.
+    shipped = "examples/tutorials/support-triage/shipped"
+    session.run(
+        "mypy", f"{shipped}/tools.py", f"{shipped}/call_tools.py", f"{shipped}/test_tools.py"
+    )
+    with session.chdir(shipped):
+        session.run("python", "-m", "pytest", "-q", "test_tools.py")
 
 
 @nox.session(name="openai-agents-demo", python="3.11")
