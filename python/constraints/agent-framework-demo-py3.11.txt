@@ -62,12 +62,12 @@ azure-identity==1.27.1
 azure-monitor-opentelemetry-exporter==1.0.0b60
 azure-search-documents==12.1.0
 azure-storage-blob==12.31.1
-boto3==1.44.22
-botocore==1.44.22
+boto3==1.44.23
+botocore==1.44.23
 certifi==2026.11.20
 cffi==2.0.0
 charset-normalizer==3.5.3
-claude-agent-sdk==0.2.190
+claude-agent-sdk==0.2.192
 click==8.5.1
 clr-loader==0.2.10
 coverage==7.18.0
@@ -85,8 +85,8 @@ foundry-local-sdk==2.5.0
 frozenlist==1.8.0
 furl==2.1.4
 github-copilot-sdk==1.0.35
-google-api-core==2.46.0
-google-auth==2.63.4
+google-api-core==2.46.1
+google-auth==2.63.5
 google-genai==3.8.0
 googleapis-common-protos==1.76.0
 griffelib==2.4.1
@@ -205,7 +205,7 @@ python-ulid==4.2.0
 pythonnet==3.0.5
 pytz==2026.6
 pyyaml==6.0.4
-qdrant-client==1.20.0
+qdrant-client==1.20.1
 redis==8.1.0
 redisvl==0.32.1
 referencing==0.37.0
@@ -215,7 +215,7 @@ requests-oauthlib==2.0.0
 respx==0.23.1
 rich==15.0.0
 rpds-py==2026.9.1
-ruff==0.17.6
+ruff==0.17.7
 s3transfer==0.19.3
 shellingham==1.5.4
 six==1.17.0
