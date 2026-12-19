@@ -67,7 +67,7 @@ botocore==1.44.23
 certifi==2026.11.20
 cffi==2.0.0
 charset-normalizer==3.5.3
-claude-agent-sdk==0.2.192
+claude-agent-sdk==0.2.193
 click==8.5.1
 clr-loader==0.2.10
 coverage==7.18.0
