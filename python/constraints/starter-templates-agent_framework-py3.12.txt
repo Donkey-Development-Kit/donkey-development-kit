@@ -66,7 +66,7 @@ botocore==1.44.23
 certifi==2026.11.20
 cffi==2.0.0
 charset-normalizer==3.5.3
-claude-agent-sdk==0.2.192
+claude-agent-sdk==0.2.193
 click==8.5.1
 clr-loader==0.2.10
 coverage==7.18.0
@@ -79,7 +79,7 @@ durabletask-azuremanaged==1.13.0
 eval-type-backport==0.4.0
 fastapi==0.162.7
 filetype==1.2.0
-flatbuffers==25.12.19
+flatbuffers==26.12.11
 foundry-local-sdk==2.5.0
 frozenlist==1.8.0
 furl==2.1.4
@@ -141,7 +141,7 @@ oauthlib==4.0.1
 ollama==0.6.5
 onnxruntime==1.32.0
 onnxruntime-genai-core==0.20.0
-openai==3.66.0
+openai==3.68.0
 openai-agents==0.27.0
 openai-chatkit==1.6.6
 opentelemetry-api==1.45.3
