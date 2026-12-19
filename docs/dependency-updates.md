@@ -33,8 +33,8 @@ a release works, not that it is safe.
 | Change | Wait | Merged by a bot into `develop` |
 | --- | --- | --- |
 | Security fix | none | yes, unless it is a major update |
-| Patch, or an Actions digest | 7 days | yes |
-| Minor | 14 days | yes |
+| Patch, or an Actions digest | 7 days | yes, except an action that runs with a credential (`github-actions-privileged`): a maintainer merges it ([ADR 0036](adr/0036-no-bot-merge-of-credentialed-actions.md)) |
+| Minor | 14 days | yes, with the same exception |
 | Major | 30 days | no: a maintainer reviews it |
 | Python lock, auto lane (a patch) | 7 days | yes, in its own PR ([ADR 0031](adr/0031-lock-refresh-two-lanes.md)) |
 | Python lock, auto lane (a stable minor, `1.x` or later) | 14 days | yes, in its own PR ([ADR 0031](adr/0031-lock-refresh-two-lanes.md)) |
@@ -76,8 +76,8 @@ flowchart TD
 
 | Surface | Rule | Mechanism | Status |
 | --- | --- | --- | --- |
-| GitHub Actions | 7-day wait for every update | `cooldown: default-days: 7` in `.github/dependabot.yml` | In place |
-| `website/` npm | 7-day wait for every update | `cooldown: default-days: 7` in `.github/dependabot.yml` | In place |
+| GitHub Actions | 7-day wait for every update | `cooldown: default-days: 7` in `.github/dependabot.yml` | Inert: Dependabot version updates are off there (`open-pull-requests-limit: 0`), so the Renovate row below sets the wait |
+| `website/` npm | 7-day wait for every update | `cooldown: default-days: 7` in `.github/dependabot.yml` | Inert: same as above, superseded by the Renovate row below |
 | GitHub Actions and `website/` npm | 7, 14 and 30 days by update type, bot merge of patch and minor, except the actions that run with a credential | `.github/renovate.json5` | In place |
 | `website/` npm install | none in the repository; a contributor passes `--min-release-age=7` per command | [ADR 0028](adr/0028-no-repo-npm-cooldown.md) | Decided |
 | Python lock | 7-day cutoff | `--exclude-newer` in `python/scripts/compile_constraints.py` | In place |
@@ -255,7 +255,7 @@ looks wrong, check in this order:
 
 1. Is Renovate running? Open the Dependency Dashboard issue and the Renovate
    app's recent activity.
-2. Is the config valid? The `renovate-config-validator` job in `ci.yml` fails
+2. Is the config valid? The `renovate-config` job in `ci.yml` fails
    on errors (#1903). It checks the shape, not the meaning, so run
    `renovate --platform=local --dry-run` with debug logging to see which rule
    matches which package.
@@ -285,5 +285,7 @@ looks wrong, check in this order:
   most often needs a code change, and the one nobody reads line by line.
 - The policy follows Bologna's [Wait a week before you
   update](https://www.michelebologna.net/2026/wait-a-week-before-you-update/),
-  with one deliberate difference: a bot here never merges a major, and merges
-  the lock only when every pin in it moved by a patch.
+  with one deliberate difference: a bot here never merges a major, and it
+  merges the Python lock only through the auto lane, which takes patches aged 7
+  days and stable minors aged 14 days, each in its own PR
+  ([ADR 0031](adr/0031-lock-refresh-two-lanes.md)).

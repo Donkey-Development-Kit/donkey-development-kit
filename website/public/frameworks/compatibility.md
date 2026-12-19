@@ -27,17 +27,17 @@ install takes each framework's newest release.
 
 | Framework | Tier | Extra | Package | Minimum supported | Tested on every PR | Known incompatible |
 |---|---|---|---|---|---|---|
-| [LangGraph](https://docs.donkey-kit.dev/frameworks/langgraph.md) | Conformance-tested | `[langgraph]` | `langgraph` | 0.4 | 1.2.25 | `langgraph==0.5.0` with `langchain-core>=1.0` |
-|  |  |  | `langchain-openai` | 0.3.9 | 1.8.7 |  |
-|  |  |  | `langchain-core` | 0.3.45 | 1.9.1 |  |
-| [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | Conformance-tested | `[adk]` | `google-adk` | 2.4 | 2.16.0 | None known |
-|  |  |  | `litellm` | 1.84 | 1.112.2 |  |
+| [LangGraph](https://docs.donkey-kit.dev/frameworks/langgraph.md) | Conformance-tested | `[langgraph]` | `langgraph` | 0.4 | 1.3.2 | `langgraph==0.5.0` with `langchain-core>=1.0` |
+|  |  |  | `langchain-openai` | 0.3.9 | 1.8.8 |  |
+|  |  |  | `langchain-core` | 0.3.45 | 1.9.4 |  |
+| [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | Conformance-tested | `[adk]` | `google-adk` | 2.4 | 2.16.1 | None known |
+|  |  |  | `litellm` | 1.84 | 1.113.2 |  |
 | [Strands](https://docs.donkey-kit.dev/frameworks/strands.md) | Conformance-tested | `[strands]` | `strands-agents` | 1.57.1 | 1.69.0 | None known |
-| [MS Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) | Conformance-tested | `[agent_framework]` | `agent-framework` | 1.13 | 1.26.0 | None known |
-| [OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md) | Conformance-tested | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.2 | None known |
-|  |  |  | `openai` | 2.45 | 3.65.0 |  |
-| [Anthropic SDK](https://docs.donkey-kit.dev/frameworks/anthropic.md) | Conformance-tested | `[anthropic]` | `anthropic` | 0.116 | 2.17.0 | None known |
-| [CrewAI](https://docs.donkey-kit.dev/frameworks/crewai.md) | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.50 | None known; not conformance-tested (`connection_kwargs()` only) |
+| [MS Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) | Conformance-tested | `[agent_framework]` | `agent-framework` | 1.13 | 1.27.0 | None known |
+| [OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md) | Conformance-tested | `[openai-agents]` | `openai-agents` | 0.20 | 0.27.0 | None known |
+|  |  |  | `openai` | 2.45 | 3.66.0 |  |
+| [Anthropic SDK](https://docs.donkey-kit.dev/frameworks/anthropic.md) | Conformance-tested | `[anthropic]` | `anthropic` | 0.116 | 2.20.0 | None known |
+| [CrewAI](https://docs.donkey-kit.dev/frameworks/crewai.md) | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.51 | None known; not conformance-tested (`connection_kwargs()` only) |
 | [LlamaIndex](https://docs.donkey-kit.dev/frameworks/llamaindex.md) | Conformance-tested | `[llamaindex]` | `llama-index-llms-openai-like` | 0.8 | 0.9.0 | None known |
 
 ## Installing several frameworks together

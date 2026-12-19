@@ -45,6 +45,13 @@
     "page": "/scenarios/support-triage",
     "issue": 2036
   },
+  "ddk-tutorial-support-triage-shipped": {
+    "title": "Support triage, shipped",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage",
+    "issue": 2036
+  },
   "ddk-why-gateway-aware": {
     "title": "Why gateway-aware agents?",
     "module": "Get started",
@@ -242,5 +249,105 @@
     "tag": "Feature",
     "page": "/cost-attribution",
     "issue": 2033
+  },
+  "ddk-simulator": {
+    "title": "The local simulator",
+    "module": "Test & simulate",
+    "tag": "Feature",
+    "page": "/simulator",
+    "issue": 2034
+  },
+  "ddk-simulate-in-tests": {
+    "title": "Simulate refusals in your tests",
+    "module": "Test & simulate",
+    "tag": "Feature",
+    "page": "/testing",
+    "issue": 2034
+  },
+  "ddk-testing-conformance": {
+    "title": "Conformance tests for your agent",
+    "module": "Test & simulate",
+    "tag": "Feature",
+    "page": "/testing",
+    "issue": 2034
+  },
+  "ddk-mcp-faults": {
+    "title": "MCP faults and captures",
+    "module": "Test & simulate",
+    "tag": "Feature",
+    "page": "/simulator/mcp",
+    "issue": 2034
+  },
+  "ddk-a2a-faults": {
+    "title": "A2A faults and replay",
+    "module": "Test & simulate",
+    "tag": "Feature",
+    "page": "/simulator/a2a",
+    "issue": 2034
+  },
+  "ddk-decorators": {
+    "title": "The decorators",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/decorators",
+    "issue": 2034
+  },
+  "ddk-ci": {
+    "title": "Donkey in CI",
+    "module": "Registry & catalog",
+    "tag": "Feature",
+    "page": "/registry/publish/ci",
+    "issue": 2034
+  },
+  "ddk-troubleshooting": {
+    "title": "Troubleshooting",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/troubleshooting",
+    "issue": 2034
+  },
+  "ddk-air-gapped": {
+    "title": "Air-gapped operation",
+    "module": "Get started",
+    "tag": "Feature",
+    "page": "/air-gapped",
+    "issue": 2034
+  },
+  "ddk-a2d-scaffold-mcp": {
+    "title": "Scaffold an MCP server",
+    "module": "Starting from an A2D design",
+    "tag": "Feature",
+    "page": "/cli/ship",
+    "issue": 2035,
+    "code": [
+      "cli/scan.py",
+      "cli/scaffold.py",
+      "cli/_app.py",
+      "cli/_common.py",
+      "cli/_files.py"
+    ]
+  },
+  "ddk-a2d-scaffold-agent": {
+    "title": "Serve an A2D agent",
+    "module": "Starting from an A2D design",
+    "tag": "Feature",
+    "page": "/registry/serve",
+    "issue": 2035,
+    "code": [
+      "a2a/__init__.py",
+      "cli/dev.py"
+    ]
+  },
+  "ddk-a2d-f5-publish": {
+    "title": "Debug, then publish",
+    "module": "Starting from an A2D design",
+    "tag": "Feature",
+    "page": "/registry/publish",
+    "issue": 2035,
+    "code": [
+      "cli/publish.py",
+      "registry/publish_plan.py",
+      "registry/exchange_publish.py"
+    ]
   }
 }

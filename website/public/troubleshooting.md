@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [Troubleshooting](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-troubleshooting.mp4) (3:58)
+
 Start with `donkey doctor`. It makes one real governed call and tells apart the
 failures that look the same from your code. The sections below explain each
 line it prints, then cover the problems `doctor` can't see.

@@ -1,6 +1,6 @@
 # ADR 0035: Attribution, cost and cache headers go only where the credentials go, and a run id must be header-safe
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-15, #2322: the transport guard, the run-id check and their tests were already in)
 - **Date:** 2026-12-03
 - **Issue:** #1994
 
@@ -59,5 +59,5 @@ when it matches `[A-Za-z0-9._:-]{1,128}` (`core/inbound.py`).
   slash, non-ASCII, over 128 characters) raises `ConfigError`.
 - CrewAI's header snapshot is not covered: its `interceptor` removes only the
   credential headers. Left as follow-up scope.
-- Docs: `control-plane.mdx`, `correlation.mdx` and `ARCHITECTURE.md` state the
+- Docs: `reference/configuration/control-plane.mdx`, `correlation.mdx` and `ARCHITECTURE.md` state the
   new rule.

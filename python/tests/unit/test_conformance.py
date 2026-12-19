@@ -231,6 +231,27 @@ async def test_exemption_marks_scenario_exempt_and_skips_the_run() -> None:
     assert statuses["works_without_budget_headers"] == "pass"
 
 
+async def test_only_runs_just_the_named_scenarios() -> None:
+    # #2308: `donkey test -k` selects scenarios; the harness runs only those,
+    # in canonical order, and reports nothing for the rest.
+    results = await run_conformance(
+        RetriesBudgetAgent, only=frozenset({"works_without_budget_headers", "retries_token_budget"})
+    )
+    assert [r.scenario for r in results] == [
+        s.name
+        for s in SCENARIOS
+        if s.name in {"retries_token_budget", "works_without_budget_headers"}
+    ]
+    statuses = _statuses(results)
+    assert statuses["retries_token_budget"] == "fail"
+    assert statuses["works_without_budget_headers"] == "pass"
+
+
+async def test_only_rejects_an_unknown_scenario_name() -> None:
+    with pytest.raises(ValueError, match="unknown scenario"):
+        await run_conformance(GoodAgent, only=frozenset({"no_such_scenario"}))
+
+
 async def test_invalid_exemption_raises_before_running() -> None:
     with pytest.raises(ValueError, match="unknown scenario"):
         await run_conformance(GoodAgent, known_limitations={"not_a_scenario": "x"})

@@ -3,7 +3,11 @@ description: Refuse outbound A2A calls on cue with simulate_a2a(), and replay ca
 status: live
 ---
 
+import { Watch } from '../../components'
+
 # A2A faults & replay
+
+<Watch id="ddk-a2a-faults" />
 
 The [local simulator](/simulator) replays model-route refusals. This page covers
 its A2A counterparts: refusing an outbound call made through `donkey.a2a` with
@@ -22,7 +26,8 @@ no gateway and no Exchange. Like `donkey.a2a`, it is provisional.
 ```python
 import pytest
 from a2a.types import Message, Part, Role, SendMessageRequest
-from donkey_kit import Donkey, ToolInvocationError
+from donkey_kit import Donkey
+from donkey_kit.experimental import ToolInvocationError
 
 request = SendMessageRequest(
     message=Message(message_id="m1", role=Role.ROLE_USER, parts=[Part(text="Email a@b.c")])

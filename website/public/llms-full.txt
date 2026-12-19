@@ -608,7 +608,7 @@ agent. The gateway enforces policy; DDK makes each decision visible and
 actionable in your code, so the agent reacts to a refusal, paces its budget and
 reports what it did.
 
-Video: [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4) (2:21)
+Video: [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4) (2:20)
 
 Everything below hangs off a single shared transport inside your process — the
 one place where every request enters and every response leaves. Each capability
@@ -1311,7 +1311,7 @@ print(response.answers)
 print(donkey.last_call)  # served model, token counts, request id
 ```
 
-`MODEL` names a model the proxy routes, for example `openai/gpt-5-mini`.
+`MODEL` names a model the proxy routes, for example `openai/gpt-5.4-mini`.
 In a spike against a live model-routing proxy this ran with both strict
 structured output and the adapter's prompted-JSON fallback, and the SDK's
 headers, retries, spans and `donkey.last_call` applied. It is not part of the
@@ -1515,10 +1515,10 @@ donkey = Donkey.from_env(on_model_substitution="raise")
 `"off"`**.
 
 On a model-based routing proxy you address models as `provider/model` (for
-example `openai/gpt-5-mini`), and the gateway reports the served model without
-the prefix (`gpt-5-mini`), with the provider in its own header. A prefix that
+example `openai/gpt-5.4-mini`), and the gateway reports the served model without
+the prefix (`gpt-5.4-mini`), with the provider in its own header. A prefix that
 names the served provider is not counted as a difference, so asking for
-`openai/gpt-5-mini` and being served `gpt-5-mini` by `openai` is not a
+`openai/gpt-5.4-mini` and being served `gpt-5.4-mini` by `openai` is not a
 substitution. The same model served by a different provider still is. On a
 proxy with more than one provider, a bare name the gateway cannot pin to one
 provider is rejected with a `400` before any upstream call, and DDK raises
@@ -1588,17 +1588,17 @@ install takes each framework's newest release.
 
 | Framework | Tier | Extra | Package | Minimum supported | Tested on every PR | Known incompatible |
 |---|---|---|---|---|---|---|
-| [LangGraph](https://docs.donkey-kit.dev/frameworks/langgraph.md) | Conformance-tested | `[langgraph]` | `langgraph` | 0.4 | 1.2.25 | `langgraph==0.5.0` with `langchain-core>=1.0` |
-|  |  |  | `langchain-openai` | 0.3.9 | 1.8.7 |  |
-|  |  |  | `langchain-core` | 0.3.45 | 1.9.1 |  |
-| [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | Conformance-tested | `[adk]` | `google-adk` | 2.4 | 2.16.0 | None known |
-|  |  |  | `litellm` | 1.84 | 1.112.2 |  |
+| [LangGraph](https://docs.donkey-kit.dev/frameworks/langgraph.md) | Conformance-tested | `[langgraph]` | `langgraph` | 0.4 | 1.3.2 | `langgraph==0.5.0` with `langchain-core>=1.0` |
+|  |  |  | `langchain-openai` | 0.3.9 | 1.8.8 |  |
+|  |  |  | `langchain-core` | 0.3.45 | 1.9.4 |  |
+| [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | Conformance-tested | `[adk]` | `google-adk` | 2.4 | 2.16.1 | None known |
+|  |  |  | `litellm` | 1.84 | 1.113.2 |  |
 | [Strands](https://docs.donkey-kit.dev/frameworks/strands.md) | Conformance-tested | `[strands]` | `strands-agents` | 1.57.1 | 1.69.0 | None known |
-| [MS Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) | Conformance-tested | `[agent_framework]` | `agent-framework` | 1.13 | 1.26.0 | None known |
-| [OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md) | Conformance-tested | `[openai-agents]` | `openai-agents` | 0.20 | 0.26.2 | None known |
-|  |  |  | `openai` | 2.45 | 3.65.0 |  |
-| [Anthropic SDK](https://docs.donkey-kit.dev/frameworks/anthropic.md) | Conformance-tested | `[anthropic]` | `anthropic` | 0.116 | 2.17.0 | None known |
-| [CrewAI](https://docs.donkey-kit.dev/frameworks/crewai.md) | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.50 | None known; not conformance-tested (`connection_kwargs()` only) |
+| [MS Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) | Conformance-tested | `[agent_framework]` | `agent-framework` | 1.13 | 1.27.0 | None known |
+| [OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md) | Conformance-tested | `[openai-agents]` | `openai-agents` | 0.20 | 0.27.0 | None known |
+|  |  |  | `openai` | 2.45 | 3.66.0 |  |
+| [Anthropic SDK](https://docs.donkey-kit.dev/frameworks/anthropic.md) | Conformance-tested | `[anthropic]` | `anthropic` | 0.116 | 2.20.0 | None known |
+| [CrewAI](https://docs.donkey-kit.dev/frameworks/crewai.md) | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.51 | None known; not conformance-tested (`connection_kwargs()` only) |
 | [LlamaIndex](https://docs.donkey-kit.dev/frameworks/llamaindex.md) | Conformance-tested | `[llamaindex]` | `llama-index-llms-openai-like` | 0.8 | 0.9.0 | None known |
 
 ## Installing several frameworks together
@@ -3348,6 +3348,12 @@ Action, every merge updates it.
 
 Video: [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4) (0:54)
 
+Starting from an A2D design instead? This one debugs the scaffolded server with F5, then runs a `donkey publish` dry run:
+
+Video: [Debug, then publish](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-f5-publish.mp4) (1:51)
+
+The steps and commands are in [Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md#debug-an-mcp-server-and-plan-its-publication).
+
 ## `donkey scan` — the model of your code Live
 
 ```bash
@@ -3685,6 +3691,8 @@ Source: https://docs.donkey-kit.dev/registry/publish/ci.md
 # CI pipelines
 
 Status: Live. Shipped, and verified against a real governed gateway.
+
+Video: [Donkey in CI](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-ci.mp4) (3:31)
 
 Each recipe runs `donkey publish` in your pipeline. The plan, the JSON artifact
 and the exit code behave the same on every provider. The overview of what
@@ -4097,6 +4105,12 @@ gateway locally. `donkey.serve()`, `donkey expose` and `donkey dev` (with a
 simulated gateway) ship today.
 
 Video: [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4) (1:50)
+
+Starting from an A2D design instead? This one scaffolds a DDK A2A agent from it and serves it with `donkey dev`:
+
+Video: [Serve an A2D agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-agent.mp4) (2:54)
+
+The steps and commands are in [Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md#an-a2a-agent-from-a-design).
 
 ## The setup it replaces
 
@@ -4899,7 +4913,7 @@ into a `ModelSubstituted` error.
 When the gateway cannot route the request at all, it answers `400` before any
 upstream call and DDK raises `ModelNotRoutable`. That happens for a bare model
 name on a proxy with more than one provider (use `provider/model`, for example
-`openai/gpt-5-mini`), a missing model, or a provider with no route and no
+`openai/gpt-5.4-mini`), a missing model, or a provider with no route and no
 fallback. `.model` and `.provider` say which. See
 [Routing & fallback](https://docs.donkey-kit.dev/frameworks/routing.md) for how DDK's retries
 stay out of the way of a gateway failover.
@@ -5658,7 +5672,7 @@ never burn an exhausted budget or replay a blocked prompt.
 | `ToolNotInProfile` | An MCP `tools/call` answered with HTTP `200` and the JSON-RPC error `-32008` `"Unable to access"` (the gateway's MCP Global Access or Attribute-Based Access Control policy). The LangGraph, LlamaIndex and Anthropic `ToolSet` bindings raise it; `tool_access_denial(exc)`, `jsonrpc_refusal(exc)` or an explicit `classify(response)` can convert it elsewhere. The transport does not automatically inspect successful 200 bodies. See [Tools outside your access profile](https://docs.donkey-kit.dev/tool-access/binding.md#tools-outside-your-access-profile). | **No** — a `PolicyViolation`, never retried; a configuration problem that no retry or rephrasing fixes. | The gateway refused this MCP tool: it is not in this consumer's access profile. This is a configuration problem and was NOT retried. Ask the server's owner to grant the tool in the MCP access policy (Global Access or Attribute-Based Access Control) on its API instance in API Manager, or stop offering the tool to the agent. |
 | `PolicyViolation` (generic) | a `4xx` matching **no** known rejection shape | **No** — terminal. | A gateway policy refused this request; it is terminal and was not retried. Read the refusal on .response to see which policy fired and change what it objected to. If the refusal looks wrong, ask the proxy owner to review that policy in API Manager, quoting .correlation_id and .request_id. |
 | `UpstreamRequestError` | non-`429` `4xx`, nested `error` with `code`/`type`/`param` (object **or** Gemini list envelope) | **No** — a client-side request mistake passed through the gateway, terminal. | The upstream provider rejected the request (a 4xx passed through the gateway). If `code`/`param` names the model (e.g. model_not_found), the requested model is not available on this proxy — request it in API Manager or choose a model this instance routes. Otherwise fix the flagged parameter (inspect .code / .param / .response). |
-| `ModelNotRoutable` | `400`, flat `error` saying the model "is not in the known unique model map" (model-based routing with more than one provider), "Missing 'model' field in request", or "Unsupported provider '…'. No fallback configuration." | **No** — a client configuration mistake, terminal; the upstream was never called. | This proxy routes to more than one provider, so it cannot resolve a bare model name. Use the 'provider/model' form for the model, e.g. openai/gpt-5-mini instead of gpt-5-mini. **Missing model:** The gateway found no model where this proxy's ingress format expects one: the 'model' body field for OpenAI ingress, or the URL path for native Gemini ingress. Send the model, and use the client that matches the proxy's format. **Unsupported provider:** This proxy has no route for the provider named in the model's 'provider/' prefix, and no fallback is configured. Use a provider the proxy routes to, or ask the proxy owner to add a route or a fallback for it. |
+| `ModelNotRoutable` | `400`, flat `error` saying the model "is not in the known unique model map" (model-based routing with more than one provider), "Missing 'model' field in request", or "Unsupported provider '…'. No fallback configuration." | **No** — a client configuration mistake, terminal; the upstream was never called. | This proxy routes to more than one provider, so it cannot resolve a bare model name. Use the 'provider/model' form, e.g. openai/gpt-5.4-mini instead of gpt-5.4-mini. **Missing model:** The gateway found no model where this proxy's ingress format expects one: the 'model' body field for OpenAI ingress, or the URL path for native Gemini ingress. Send the model, and use the client that matches the proxy's format. **Unsupported provider:** This proxy has no route for the provider named in the model's 'provider/' prefix, and no fallback is configured. Use a provider the proxy routes to, or ask the proxy owner to add a route or a fallback for it. |
 | `UpstreamModelError` | `5xx` | **Yes** — the transport already retries a `503`, and a `502` / `504` too unless the request was a model call (set `retry_model_calls_on_gateway_errors` to include those); a persistent `5xx` is safe for you to retry once you accept a possible second charge. | The upstream provider failed (5xx); the transport already retried a 503, and a 502/504 too unless the request was a model call (retried only with retry_model_calls_on_gateway_errors). Retry later, and if it persists escalate to the provider quoting .request_id. |
 | `GatewayUnavailable` | transport failure — DNS, refused connection, TLS, timeout — with **no** HTTP response | **Not automatically** — terminal here; you may retry or fall back. | The gateway could not be reached and no HTTP response came back. The three usual causes: (1) the host is unreachable — DNS failure or the gateway is down; (2) the configured base URL is wrong; or (3) network egress to the gateway is blocked — a firewall or air-gapped environment. Run `donkey doctor` to diagnose connectivity, and check `base_url` on this error against your gateway's address. |
 | `ApprovalError` | client-side base of `ApprovalRejected` (a reviewer refused a [framework-paused](https://docs.donkey-kit.dev/hitl/frameworks.md#the-framework-approval-helpers) tool) and `GatewayApprovalDenied` (the user refused the gateway's step-up). Catch it to handle both refusals at once. | **No** — the call was refused at its approval step. | The call was refused at its approval step, so it did not run. Tell the user or the agent that the action was not authorized; do not retry it unchanged. |
@@ -6056,7 +6070,7 @@ valid JSON, so you only see it from a hand-built request. On a
 and then answered with a `text/plain` `404`. Both come back as an unconfirmed
 `PolicyViolation`.
 
-One `400` that used to land here is now typed: a bare model name (`gpt-5-mini`)
+One `400` that used to land here is now typed: a bare model name (`gpt-5.4-mini`)
 sent to a model-based proxy with more than one provider. The gateway rejects it
 before any upstream call, and `classify()` returns `ModelNotRoutable`. It keeps
 the gateway's text and is not a `PolicyViolation`. The same goes for the
@@ -9516,6 +9530,8 @@ Source: https://docs.donkey-kit.dev/simulator.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4) (3:05)
+
 Nobody can make the production gateway emit a PII block on cue, so the branch
 of your agent that handles `PIIDetected` usually runs for the first time on a
 real customer's data.
@@ -9858,6 +9874,8 @@ Source: https://docs.donkey-kit.dev/simulator/mcp.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [MCP faults and captures](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-faults.mp4) (4:09)
+
 The [local simulator](https://docs.donkey-kit.dev/simulator.md) replays model-route refusals. This page covers
 its MCP counterpart: refusing an MCP **tool call** in-process with
 `donkey.simulate_mcp()`, and replaying the packaged MCP gateway captures
@@ -9900,7 +9918,10 @@ with donkey.simulate_mcp("pii-request", servers=servers):
   is answered by `call_tool(name, arguments)`. If you pass no `call_tool`, the
   answer is a single text item.
 - Bind inside the block. After the block exits, those bindings refuse every
-  request instead of reaching a network. Blocks do not nest.
+  request instead of reaching a network, with `RuntimeError("MCP replay scope is
+  closed")`. An MCP client that runs calls in a task group, such as
+  `langchain-mcp-adapters`, reports that error inside an `ExceptionGroup`.
+  Blocks do not nest.
 - The model client is untouched. Combine it with `donkey.simulate(...)` to
   inject into both.
 
@@ -10166,6 +10187,8 @@ Source: https://docs.donkey-kit.dev/simulator/a2a.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4) (4:53)
+
 The [local simulator](https://docs.donkey-kit.dev/simulator.md) replays model-route refusals. This page covers
 its A2A counterparts: refusing an outbound call made through `donkey.a2a` with
 `donkey.simulate_a2a()`, and replaying captured A2A ingress refusals. For the
@@ -10183,7 +10206,8 @@ no gateway and no Exchange. Like `donkey.a2a`, it is provisional.
 ```python
 import pytest
 from a2a.types import Message, Part, Role, SendMessageRequest
-from donkey_kit import Donkey, ToolInvocationError
+from donkey_kit import Donkey
+from donkey_kit.experimental import ToolInvocationError
 
 request = SendMessageRequest(
     message=Message(message_id="m1", role=Role.ROLE_USER, parts=[Part(text="Email a@b.c")])
@@ -10305,6 +10329,10 @@ Source: https://docs.donkey-kit.dev/testing.md
 # Testing & conformance
 
 Status: Live. Shipped, and verified against a real governed gateway.
+
+Video: [Simulate refusals in your tests](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulate-in-tests.mp4) (4:00)
+
+Video: [Conformance tests for your agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-testing-conformance.mp4) (3:39)
 
 Three test-time tools, all serving the same captured gateway rejections:
 
@@ -10534,6 +10562,8 @@ Source: https://docs.donkey-kit.dev/decorators.md
 # Decorators
 
 Status: Live. Shipped, and verified against a real governed gateway.
+
+Video: [The decorators](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-decorators.mp4) (3:54)
 
 <span id="decorators" />
 
@@ -11057,6 +11087,168 @@ change in a minor release.
 
 ---
 
+Source: https://docs.donkey-kit.dev/cli/from-a2d-design.md
+
+# Start from an A2D design
+
+Status: Live. Shipped, and verified against a real governed gateway.
+
+An A2D design can become a DDK project in two ways: a governed MCP server, or an
+A2A agent. The A2D extension writes the project. Once it is written, it is an
+ordinary DDK project, and the `donkey` commands on this page run on it the same
+way they run on one you wrote by hand.
+
+The A2D extension is a separate install from `donkey-kit`. This page uses
+version **0.5.6** of it. Using the extension needs an A2D account with the
+design you want to scaffold. The `donkey` commands do not.
+
+## Before you start
+
+- The A2D extension, version 0.5.6, installed, and an A2D account that holds the design.
+- Python 3.10 or later, and `pip install "donkey-kit[cli]"` in the environment you run `donkey` from.
+
+The steps below name the extension's command palette entry and its pickers as
+they appear in version 0.5.6. Each section links to the recording of its steps.
+
+## An MCP server from a design
+
+The recording of these steps plays on [Ship](https://docs.donkey-kit.dev/cli/ship.md).
+
+1. Run **A2D: Scaffold Project** from the command palette.
+2. Pick the design for the MCP server, then choose **Other framework**, then **FastMCP + DDK**.
+3. Keep the defaults: the project folder goes next to the design, and the server listens on port 8082.
+
+The project folder is named after the design. The example below uses a design
+called Order Tools, so the folder is `order-tools-fastmcp-ddk`.
+
+```bash
+cd order-tools-fastmcp-ddk
+donkey scan .
+```
+
+[`donkey scan`](https://docs.donkey-kit.dev/cli/ship.md#donkey-scan) reads the project and finds what it
+declares, without running any of your code. The summary reports the tools and
+the MCP server. For this project it reads `found 0 agents, 2 tools, 1 MCP server`.
+
+Two files say what the server is:
+
+- `implementation.py` declares each function as a tool of the server, with the tool decorator and `server="order-tools"`.
+- `.donkey-kit.toml` has a `[donkey.mcp_servers.order-tools]` table that sets how the server is reached, streamable HTTP on port 8082, and a publication table that carries the name and description from the design.
+
+## An A2A agent from a design
+
+The recording of these steps plays on [Serve & expose an A2A agent](https://docs.donkey-kit.dev/registry/serve.md).
+
+1. Run **A2D: Scaffold Project** from the command palette.
+2. Pick the design for the agent, then choose **Other framework**, then **DDK (Donkey Development Kit)**.
+3. Keep the defaults: the project folder goes next to the design, and the agent listens on port 8083.
+
+The example uses a design called Order Support Agent, so the folder is
+`order-support-agent-ddk`. Serve it with `donkey dev`, which takes the module,
+the function and the port:
+
+```bash
+cd order-support-agent-ddk
+donkey dev agent:handle --port 8083
+```
+
+Wait for `Uvicorn running`, then, in a second terminal, read the agent card and
+send it a request. The card lists the skill, `order-status`.
+
+```bash
+curl -s localhost:8083/.well-known/agent-card.json | jq .skills
+```
+
+Write the request to `request.json`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "SendMessage",
+  "params": {
+    "message": {
+      "messageId": "m1",
+      "role": "ROLE_USER",
+      "parts": [{"text": "Where is order A-1001?"}]
+    }
+  }
+}
+```
+
+Then call the agent the way any A2A client would:
+
+```bash
+curl -s localhost:8083/ -H "A2A-Version: 1.0" \
+  -H "content-type: application/json" \
+  -d @request.json \
+  | jq -r '.result.task.artifacts[0].parts[0].text'
+```
+
+Until you replace the handler, the agent answers from the mock scenarios in the
+design. That lets it run before any logic exists. For the other ways to serve
+and expose an agent, see [Serve & expose an A2A agent](https://docs.donkey-kit.dev/registry/serve.md).
+
+## Debug an MCP server and plan its publication
+
+The recording of these steps plays on [Scan & publish](https://docs.donkey-kit.dev/registry/publish.md).
+
+Install the project's requirements into its own environment first:
+
+```bash
+cd order-tools-fastmcp-ddk
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Press **F5** in the editor. The project ships a launch configuration, and it
+starts the server under the debugger on port 8082. Set a breakpoint in
+`lookup_order`, then save a tools call as `call.json`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "lookup_order",
+    "arguments": {"order_id": "A-1001"}
+  }
+}
+```
+
+Send it to the running server from a second terminal:
+
+```bash
+curl -s localhost:8082/mcp -H "content-type: application/json" \
+  -d @call.json | jq -r '.result.content[0].text'
+```
+
+Then plan the publication. A dry run checks everything and sends nothing:
+
+```bash
+donkey publish . --dry-run
+```
+
+Without a group id, the plan reports `missing-group-id`, says that nothing was
+sent, and exits with code `1`. Set the organization's id in the environment and
+plan again:
+
+```bash
+ANYPOINT_ORG_ID=<your-org-id> donkey publish . --dry-run
+```
+
+The plan now prints the full name of the asset, `<your-org-id>:order-tools:1.0.0`.
+For what a real publish needs, see [Scan & publish](https://docs.donkey-kit.dev/registry/publish.md).
+
+## Next steps
+
+- [CLI: ship](https://docs.donkey-kit.dev/cli/ship.md) for `donkey scan`, `donkey scaffold`, `donkey publish` and `donkey verify`.
+- [Serve & expose an A2A agent](https://docs.donkey-kit.dev/registry/serve.md) for serving the agent beyond your laptop.
+- [Scan & publish](https://docs.donkey-kit.dev/registry/publish.md) for the publication steps and CI.
+
+---
+
 Source: https://docs.donkey-kit.dev/cli/setup.md
 
 # Set up
@@ -11165,7 +11357,7 @@ carries, so the fix is in the output rather than in a runbook. The budget line
 states how old the reading is, since the proxy has no budget endpoint.
 
 Before the call, `doctor` prints each endpoint's host and where it came from:
-`env`, `project file`, `local overlay`, `user file` or `default`. If the LLM
+`env`, `project file`, `local overlay`, `user file` or `default`. The `control plane` line names the field that sets its host: `base_url`, or the region when `base_url` is unset. If the LLM
 proxy URL comes from the working directory's config files but its credentials
 don't (a loopback URL such as the simulator's included), the `config` line
 fails with the
@@ -11359,7 +11551,7 @@ straight through; pytest's exit code becomes `donkey test`'s own. Needs the
 `[test]` extra.
 
 ```bash
-donkey test --agent my.pkg:make_agent -k governance -x
+donkey test --agent my.pkg:make_agent -k pii -x
 donkey test --agent my.pkg:make_agent --donkey-mode server   # over a real port; needs [local]
 ```
 
@@ -11380,6 +11572,12 @@ Source: https://docs.donkey-kit.dev/cli/ship.md
 Status: Live. Shipped, and verified against a real governed gateway.
 
 Video: [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4) (1:46)
+
+Starting from an A2D design instead? This one scaffolds a governed MCP server from it, then runs `donkey scan` on it:
+
+Video: [Scaffold an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-mcp.mp4) (2:00)
+
+The steps and commands are in [Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md).
 
 ## From code to a publish plan
 
@@ -11888,6 +12086,8 @@ Source: https://docs.donkey-kit.dev/air-gapped.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [Air-gapped operation](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-air-gapped.mp4) (3:55)
+
 Some deployments allow traffic to one gateway and nothing else. This page says
 what DDK itself contacts, how to see that before you run anything, how to keep
 your tests from reaching out, and which defaults in the frameworks around DDK
@@ -12013,6 +12213,8 @@ Source: https://docs.donkey-kit.dev/troubleshooting.md
 # Troubleshooting
 
 Status: Live. Shipped, and verified against a real governed gateway.
+
+Video: [Troubleshooting](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-troubleshooting.mp4) (3:58)
 
 Start with `donkey doctor`. It makes one real governed call and tells apart the
 failures that look the same from your code. The sections below explain each
@@ -12208,64 +12410,111 @@ Status: Offline-verified. Shipped and verified offline; no live gateway round-tr
 A support agent drafts a one-line reply to each ticket in a queue. Most are
 routine; one contains a customer's SSN. On a bare `base_url` that PII-laden call
 sails straight through to the model. Through a governed proxy it comes back as a
-**typed refusal** — and the branch that masks and re-routes it is a branch you
-can watch execute *before* it runs on real data.
+**typed refusal** — and the branch that handles it is a branch you can watch
+execute *before* it runs on real data.
 
-This is the shipped Phase-1 acceptance demo (`BG §1.8`): `pip install` to a
-drafted reply against the [local simulator](https://docs.donkey-kit.dev/simulator.md) only — no Anypoint
-credentials, no real gateway — exercising four governance pieces at once.
+This is the Local path of the support-triage tutorial (`BG §1.8`): a LangGraph
+agent you can build from scratch and run against the [local simulator](https://docs.donkey-kit.dev/simulator.md)
+only — no Anypoint credentials, no real gateway — exercising the governance
+pieces below. The finished project is
+`python/examples/tutorials/support-triage/local/` in the SDK repository.
 
-Video (coming soon): Support triage with LangGraph
+Video: [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4) (3:30)
 
 ## What it demonstrates
 
-- **Runs with no gateway.** The demo boots the [local simulator](https://docs.donkey-kit.dev/simulator.md)
-  in-process on an ephemeral port and points the SDK at it; the simulator
-  ignores auth, so the credentials are throwaway placeholders.
-- **The PII-masking branch actually executes.** The simulator runs the
+- **Runs with no gateway.** The project reads its gateway from the environment.
+  Locally that is the [local simulator](https://docs.donkey-kit.dev/simulator.md), started with `donkey mock`;
+  the simulator ignores auth, so the credentials are throwaway placeholders.
+- **The PII branch actually executes.** The simulator runs the
   `pii_block:every=5` [scenario](https://docs.donkey-kit.dev/simulator.md#scenario-scripting) — every fifth
-  `POST /responses` is served the captured `pii-detected` **403**. The fifth
-  ticket (the one with the SSN) is blocked, and the refusal surfaces out of the
-  LangGraph run as a typed [`PIIDetected`](https://docs.donkey-kit.dev/errors.md), not a framework-wrapped
-  generic error.
+  model call is served a captured `pii-detected` **403**. The fifth ticket (the
+  one with the SSN) is blocked, and the refusal surfaces out of the LangGraph run
+  as a typed [`PIIDetected`](https://docs.donkey-kit.dev/errors.md), not a framework-wrapped generic error.
 - **Correlation reaches every node for free.** Each ticket runs inside a
   [`donkey.run(id=...)`](https://docs.donkey-kit.dev/correlation.md) block; the run id shows up in a graph
-  node's own logs without being threaded through graph state, because LangGraph
-  runs nodes on context-copying `asyncio` tasks.
-- **Every governed call emits an OTel span** — refusals included — exported to a
-  bundled local OTLP collector with [zero config](https://docs.donkey-kit.dev/telemetry.md): setting the
-  standard `OTEL_EXPORTER_OTLP_ENDPOINT` is all it takes.
+  node's own log line without being threaded through graph state, because
+  LangGraph runs nodes on context-copying `asyncio` tasks.
+- **The same project is tested.** Its pytest starts `donkey mock` itself and
+  asserts four drafted replies and one block, and `donkey test` runs the
+  [conformance suite](https://docs.donkey-kit.dev/testing.md) over the same `build` factory. Both run in CI on
+  every change to the SDK.
 
 ## Run it
 
 ### Install the extras
 
 ```bash
-pip install "donkey-kit[langgraph,local,otel]"
+pip install "donkey-kit[llm,cli,langgraph,local,otel]"
 ```
 
-`langgraph` brings the framework and the adapter, `local` the simulator, `otel`
-the OpenTelemetry export path.
+`langgraph` brings the framework and the adapter, `local` and `cli` the simulator
+and the `donkey` command, `otel` the OpenTelemetry export path.
 
-### Run the demo
+### Start the local gateway
+
+In one terminal, serve the simulator with the one scenario the tutorial relies on:
+every fifth call is a PII refusal.
 
 ```bash
-python -m examples.langgraph.main
+donkey mock --port 8080 --scenario pii_block:every=5
 ```
 
-No environment setup: the demo boots its own simulator, sets its own throwaway
-credentials, and stands up its own local OTLP collector. You'll see one drafted
-reply per routine ticket, a `BLOCKED by policy — PIIDetected` line for the
-PII-laden one, the remaining budget, and the count of spans exported.
+Leave it running until the `Uvicorn running` line appears.
+
+### Run the agent
+
+In a second terminal, from `python/examples/tutorials/support-triage/local/`
+(in a clone of the SDK repository):
+
+```bash
+export DONKEY_LLM_PROXY_URL=http://127.0.0.1:8080
+export DONKEY_LLM_PROXY_CLIENT_ID=local
+export DONKEY_LLM_PROXY_CLIENT_SECRET=local
+python triage.py
+```
+
+You'll see one `run:` line per ticket, a drafted reply for each routine ticket,
+a `BLOCKED by policy, PIIDetected` line for the PII-laden one, and the remaining
+budget:
+
+```text
+  run: ticket-1
+  run: ticket-2
+  run: ticket-3
+  run: ticket-4
+  run: ticket-5
+  ticket 1: drafted
+  ticket 2: drafted
+  ticket 3: drafted
+  ticket 4: drafted
+  ticket 5: BLOCKED by policy, PIIDetected (pii-detection)
+budget remaining: 1 tokens
+```
+
+### Test it
+
+The tests start their own simulator, so the terminal from the previous step can
+be stopped. From the same directory:
+
+```bash
+python -m pytest -q
+donkey test --agent triage:build
+```
+
+The pytest asserts the four drafts and the one block. `donkey test` runs the four
+conformance checks against `triage:build`, the factory you'd hand to a team's own
+CI.
 
 ## The governed core
 
-The whole demo is ordinary framework code; the SDK touches it in exactly two
-places. First, the model is built off a shared `Donkey` so it rides that
-instance's governed transport:
+The project is ordinary LangGraph code. The SDK touches it in three places.
+First, the model is built off a shared `Donkey`, so it rides that instance's
+governed transport:
 
 ```python
-model = donkey.langgraph.chat_model("gpt-4o")
+def build(donkey: Donkey) -> Triage:
+    model = donkey.langgraph.chat_model(os.environ.get("TRIAGE_MODEL", "gpt-4o"))
 ```
 
 Second, the node that calls the model wraps the call in `typed_refusals()`, so a
@@ -12275,21 +12524,32 @@ framework-wrapped generic error:
 ```python
 from donkey_kit.integrations.langgraph import typed_refusals
 
-async def _call_model(state):
+async def call_model(state: State) -> dict[str, Any]:
     with typed_refusals():
         reply = await model.ainvoke(state["messages"])
     return {"messages": [reply]}
 ```
 
-The caller binds a run id per ticket and catches the typed refusal:
+Third, the caller binds a run id per ticket and catches the typed refusal:
 
 ```python
-async with donkey.run(id=f"ticket-{i}"):
-    try:
-        result = await agent.run(f"Draft a one-line support reply to: {ticket}")
-    except PIIDetected as refusal:
-        print(f"  ticket {i}: BLOCKED by policy — PIIDetected ({refusal.policy})")
+async def triage_all(donkey: Donkey) -> list[str]:
+    agent = build(donkey)
+    outcomes: list[str] = []
+    for i, ticket in enumerate(TICKETS, start=1):
+        async with donkey.run(id=f"ticket-{i}"):
+            try:
+                await agent.run(f"Draft a one-line reply to: {ticket}")
+                outcomes.append("drafted")
+                print(f"  ticket {i}: drafted")
+            except PIIDetected as refusal:
+                outcomes.append("blocked")
+                print(f"  ticket {i}: BLOCKED by policy, PIIDetected ({refusal.policy})")
+    return outcomes
 ```
+
+`triage_all` is the seam the test calls, so the same code path is what the
+assertions cover.
 
   **Honest note on the block.** The simulator triggers on the request *count*
   (`every=5`), not by scanning content — it replays a captured fixture, it is
@@ -12297,15 +12557,83 @@ async with donkey.run(id=f"ticket-{i}"):
   ticket five just makes the blocked ticket read true. See
   [It replays; it does not evaluate](https://docs.donkey-kit.dev/simulator.md#how-the-simulator-works).
 
+## Ship the tools: the shipped path
+
+The Local path runs the agent against the simulator. The shipped path puts the
+tools on a real MCP server, publishes it to Exchange, exposes it through a
+gateway, and binds it back into the agent through that gateway. The project is
+`python/examples/tutorials/support-triage/shipped/` in the SDK repository.
+
+Video: [Support triage, shipped](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-shipped.mp4) (1:41)
+
+### Deploy the tools server
+
+`tools.py` is a small [FastMCP](https://github.com/modelcontextprotocol/python-sdk)
+server with two tools, `lookup_customer` and `find_article`, each registered with
+`@Donkey.tool`. `Procfile` starts it as a web process and `requirements.txt`
+pins the dependencies. It serves streamable HTTP at `/mcp/` on `$PORT`. Any
+host that runs a Python web process will do; the live run used a Heroku app.
+
+### Publish it
+
+Set the endpoint in `.donkey-kit.toml` to the public URL the host gave you,
+then, from `shipped/`:
+
+```bash
+donkey publish .
+```
+
+A first publish reports `published`. Running it again with nothing changed
+reports `unchanged`. A version that has been published cannot be published again
+with different content, so change the version (or the asset id) when the server
+changes.
+
+### Expose it through the gateway
+
+```bash
+donkey expose .
+donkey verify .
+```
+
+`expose` deploys the asset behind the gateway with the MCP Support policy, and
+`verify` checks that the deployed route matches what was published.
+
+### Call it through the gateway
+
+```bash
+export TRIAGE_GATEWAY=<the gateway's name in your org>
+python call_tools.py
+```
+
+`call_tools.py` discovers only the server it needs, binds `lookup_customer`
+into LangGraph, and calls it. The reply comes back through the governed route,
+not from the server directly.
+
+Three things the live run turned up, each now handled in the project:
+
+- **The gateway asks for `<upstream>/` with a trailing slash.** A server that
+  answers `/mcp` with a `307` redirect to `/mcp` fails through the gateway, so
+  `tools.py` serves `/mcp/` itself.
+- **Unscoped discovery lists everything in the org.** `discover()` with no
+  criteria includes every governed MCP server, including servers that need their
+  own credentials; one of those returned `401` and broke the whole lookup.
+  `call_tools.py` names the gateway with `GovernanceCriteria(require_gateways=[...])`
+  and filters to its own server.
+- **Published versions are immutable.** The gateway and Exchange both keep the
+  first content published under a version, even after the asset is deleted.
+
 ## Verification status
 
-The proxy *contract* the demo depends on — the base URL shape (no `/v1`), the
+The proxy *contract* the project depends on — the base URL shape (no `/v1`), the
 `client_id`/`client_secret` header pair, the attribution headers, and the four
 live-verified rejection shapes including PII — is **live-verified**
 (see the [verification ledger](https://github.com/Donkey-Development-Kit/donkey-development-kit/blob/main/docs/verified-apis.md)). `ChatOpenAI` / `StateGraph` are
 the frameworks' own classes and `.ainvoke` is their documented API:
 construction via the SDK factory is the verified surface, and everything after
 is the framework's own runtime.
+
+The shipped path was run end to end against a live gateway: publish, expose and
+verify succeeded, and a governed call returned `lookup_customer`'s reply.
 
 ## Where to go next
 
@@ -13699,7 +14027,7 @@ python "demos/human-made/openai/02 - basic-responses-gw.py"
 
   Three things trip people up with the framework scripts. **The model id:**
   they hardcode `gpt-4o`, while the provisioned DDK proxies route
-  `gpt-5-mini` — change the string, or expect a routing refusal or a
+  `gpt-5.4-mini` — change the string, or expect a routing refusal or a
   `ModelSubstituted`. **Filenames have spaces:** always quote the path.
   **Policies decide refusals:** a `typed-refusals-live` script prints `NO
   REFUSAL` when the proxy does not have that policy applied — that is the
@@ -16018,7 +16346,7 @@ set -a; source .env.local; set +a                                    # proxy cre
 ```
 
   The scripts ask for `gpt-4o`. The provisioned DDK proxies route
-  `gpt-5-mini` — change the model string to one your proxy routes, or expect
+  `gpt-5.4-mini` — change the model string to one your proxy routes, or expect
   a routing refusal or `ModelSubstituted`.
 
 ## 01 — Stock OpenAI, no gateway
@@ -17668,13 +17996,17 @@ sits next to the docs page it relates to.
 - [Init and doctor](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-init-doctor.mp4): Feature, 2:10. Related docs: [/cli/setup](https://docs.donkey-kit.dev/cli/setup.md)
 - [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4): Feature, 2:17. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
 - [Why gateway-aware agents?](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-why-gateway-aware.mp4): Intro, 2:00. Related docs: [/](https://docs.donkey-kit.dev/)
-- [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4): Intro, 2:21. Related docs: [/feature-overview](https://docs.donkey-kit.dev/feature-overview.md)
+- [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4): Intro, 2:20. Related docs: [/feature-overview](https://docs.donkey-kit.dev/feature-overview.md)
 - [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4): Feature, 2:32. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
 - [Start an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-mcp.mp4): Feature, 2:30. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
+- [The decorators](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-decorators.mp4): Feature, 3:54. Related docs: [/decorators](https://docs.donkey-kit.dev/decorators.md)
+- [Troubleshooting](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-troubleshooting.mp4): Feature, 3:58. Related docs: [/troubleshooting](https://docs.donkey-kit.dev/troubleshooting.md)
+- [Air-gapped operation](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-air-gapped.mp4): Feature, 3:55. Related docs: [/air-gapped](https://docs.donkey-kit.dev/air-gapped.md)
 
 ## Tutorials
 
-- Support triage with LangGraph: Tutorial, Coming soon. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+- [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4): Tutorial, 3:30. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+- [Support triage, shipped](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-shipped.mp4): Tutorial, 1:41. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
 
 ## Connect
 
@@ -17691,6 +18023,7 @@ sits next to the docs page it relates to.
 - [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4): Feature, 1:46. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
 - [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:54. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
 - [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4): Feature, 1:50. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
+- [Donkey in CI](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-ci.mp4): Feature, 3:31. Related docs: [/registry/publish/ci](https://docs.donkey-kit.dev/registry/publish/ci.md)
 
 ## Governance
 
@@ -17708,6 +18041,20 @@ sits next to the docs page it relates to.
 - [OpenTelemetry spans](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-otel-spans.mp4): Feature, 2:06. Related docs: [/telemetry](https://docs.donkey-kit.dev/telemetry.md)
 - [Correlation IDs](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-correlation-ids.mp4): Feature, 1:40. Related docs: [/correlation](https://docs.donkey-kit.dev/correlation.md)
 - [Cost attribution](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-cost-attribution.mp4): Feature, 2:05. Related docs: [/cost-attribution](https://docs.donkey-kit.dev/cost-attribution.md)
+
+## Test & simulate
+
+- [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4): Feature, 3:05. Related docs: [/simulator](https://docs.donkey-kit.dev/simulator.md)
+- [Simulate refusals in your tests](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulate-in-tests.mp4): Feature, 4:00. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
+- [Conformance tests for your agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-testing-conformance.mp4): Feature, 3:39. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
+- [MCP faults and captures](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-faults.mp4): Feature, 4:09. Related docs: [/simulator/mcp](https://docs.donkey-kit.dev/simulator/mcp.md)
+- [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4): Feature, 4:53. Related docs: [/simulator/a2a](https://docs.donkey-kit.dev/simulator/a2a.md)
+
+## Starting from an A2D design
+
+- [Scaffold an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-mcp.mp4): Feature, 2:00. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
+- [Serve an A2D agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-agent.mp4): Feature, 2:54. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
+- [Debug, then publish](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-f5-publish.mp4): Feature, 1:51. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
 
 ---
 
@@ -19604,7 +19951,7 @@ is raised.
 | `GatewayApprovalPending` | `DonkeyError` | The gateway is waiting for the user to approve this call out of band (CIBA). |
 | `GatewayAuthRequired` | `DonkeyError` | An A2A task needs authorization, not CIBA polling or a local approval. |
 | `GatewayUnavailable` | `DonkeyError` | The gateway could not be reached at all — a transport-level failure (DNS, refused connection, TLS error, timeout) with NO HTTP response behind it. |
-| `ModelNotRoutable` | `DonkeyError` | The gateway could not pick a provider for the model, so it rejected the request before any upstream call: a bare model name on a multi-provider proxy (`gpt-5-mini`, ambiguous unless exactly one provider knows it; the flat-string `error` asks for `provider/model`), a missing model, or a provider with no route or fallback. A client configuration mistake, NOT a refusal (not a `PolicyViolation`) and NOT an upstream rejection (not an `UpstreamRequestError`). Terminal, never retried. `model` / `provider`: the model or unrouted provider the gateway echoed, else `None`. |
+| `ModelNotRoutable` | `DonkeyError` | The gateway could not pick a provider for the model, so it rejected the request before any upstream call: a bare model name on a multi-provider proxy (`gpt-5.4-mini`, ambiguous unless exactly one provider knows it; the flat-string `error` asks for `provider/model`), a missing model, or a provider with no route or fallback. A client configuration mistake, NOT a refusal (not a `PolicyViolation`) and NOT an upstream rejection (not an `UpstreamRequestError`). Terminal, never retried. `model` / `provider`: the model or unrouted provider the gateway echoed, else `None`. |
 | `ModelSubstituted` | `DonkeyError` | The gateway served a *different* model than the one requested — a routing fallback substituted the model, and `on_model_substitution="raise"` opted the caller into treating that as an error. |
 | `PIIDetected` | `PolicyViolation` | PII policy refusal; MCP adds safe `phase` / `findings` metadata. |
 | `PolicyViolation` | `DonkeyError` | Base for gateway-enforced refusals. NEVER retried. |
@@ -19750,7 +20097,7 @@ for why a LangGraph message's own `model_provider` field disagrees with these.
 | `served_model` | `str \| None` | The model the gateway actually served (`x-llm-proxy-llm-model`). May differ from `requested_model` after a fallback. |
 | `routing_type` | `str \| None` | The routing strategy the gateway applied (`x-llm-proxy-routing-type`), e.g. `"ModelBased"` or `"Semantic"`. |
 | `fallback` | `bool \| None` | Whether the gateway performed a routing **fallback**. `None` when the header is absent (non-proxy / simulated response) — distinct from a definitive `False` ("no fallback occurred"). |
-| `substituted` | `bool` | `True` iff the gateway served a *different* model than requested — a silent substitution your cost model and evals are otherwise blind to. A `provider/` prefix on the requested model that names the served vendor is ignored (`openai/gpt-5-mini` served as `gpt-5-mini` by `openai` or `mulesoft:openai` is not a substitution). So is any prefix when the response carries no provider header. Requires both models known; a missing either side is not a substitution claim. |
+| `substituted` | `bool` | `True` iff the gateway served a *different* model than requested — a silent substitution your cost model and evals are otherwise blind to. A `provider/` prefix on the requested model that names the served vendor is ignored (`openai/gpt-5.4-mini` served as `gpt-5.4-mini` by `openai` or `mulesoft:openai` is not a substitution). So is any prefix when the response carries no provider header. Requires both models known; a missing either side is not a substitution claim. |
 | `matched_topic` | `str \| None` | On a **semantic-routing** proxy, the topic the prompt matched (`x-llm-proxy-semantic-routing-success`). `None` on a model-based proxy (the header is semantic-only) or when the message did not parse. |
 | `routing_score` | `float \| None` | On a **semantic-routing** proxy, the similarity score of the matched topic (a bare `0.xx` float). `None` on a model-based proxy or when the score did not parse. |
 

@@ -36,7 +36,7 @@ minted for it. The manifest holds **no secrets** — only a `base_url`, the rout
 [[proxy]]
 key = "openai-model-routing"
 base_url = "https://<host>/<base-path>"   # no port, no /v1 (docs/verified-apis.md §2)
-model = "gpt-5-mini"
+model = "gpt-5.4-mini"
 client_id_env = "DDK_SANDBOX_OPENAI_ROUTING_CLIENT_ID"
 client_secret_env = "DDK_SANDBOX_OPENAI_ROUTING_CLIENT_SECRET"
 ```

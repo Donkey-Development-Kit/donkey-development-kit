@@ -4,6 +4,12 @@ Status: Live. Shipped, and verified against a real governed gateway.
 
 Video: [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4) (1:46)
 
+Starting from an A2D design instead? This one scaffolds a governed MCP server from it, then runs `donkey scan` on it:
+
+Video: [Scaffold an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-mcp.mp4) (2:00)
+
+The steps and commands are in [Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md).
+
 ## From code to a publish plan
 
 This walkthrough takes a project from decorated code to a publish plan. Every

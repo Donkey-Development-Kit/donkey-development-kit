@@ -47,8 +47,9 @@ The end-of-life dates are the ones in the CPython
 
 ## Python 3.10
 
-Python 3.10 reaches end of life in October 2026. The `0.1.x` line keeps
-supporting it. The first minor release after that date raises
+Python 3.10 reached end of life in October 2026. The current line (`0.5.x`)
+still supports it: `requires-python` is `>=3.10` and CI still has 3.10 legs.
+Dropping it is pending a release decision. The release that drops it raises
 `requires-python` to `>=3.11`, removes the 3.10 matrix leg and classifier, and
 drops the `tomli` backfill, which only 3.10 needs.
 

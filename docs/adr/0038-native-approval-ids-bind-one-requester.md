@@ -1,6 +1,9 @@
 # ADR 0038: A native approval id binds one requester; a conflicting pause is refused
 
 - **Status:** Accepted
+- **Amended by:** [ADR 0041](0041-a-refused-native-resume-refuses-the-pause.md)
+  (2026-12-04, #2085): rule 3. A native resume refused for another user
+  refuses the pause for good.
 - **Date:** 2026-12-03
 - **Issue:** GHSA-6fgj-jvch-rmww (private security remediation). Amends
   [ADR 0026](0026-approval-snapshots-and-requester-loss.md) rule 6.

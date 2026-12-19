@@ -1,6 +1,9 @@
 # ADR 0031: The lock refresh runs in two lanes, and a bot merges the auto lane's patches and 14-day minors
 
 - **Status:** Accepted (2026-12-02, with #1941)
+- **Amended by:** [ADR 0034](0034-lock-refresh-privilege-split.md)
+  (2026-12-03, #1979): each lane is two jobs, and the job that runs the new
+  lock holds no write access.
 - **Date:** 2026-12-02
 - **Issue:** #1941 (follows #1925). Amends
   [ADR 0029](0029-lock-refresh-patch-only-automerge.md) decision 1 and its

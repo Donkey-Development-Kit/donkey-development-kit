@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4) (4:53)
+
 The [local simulator](https://docs.donkey-kit.dev/simulator.md) replays model-route refusals. This page covers
 its A2A counterparts: refusing an outbound call made through `donkey.a2a` with
 `donkey.simulate_a2a()`, and replaying captured A2A ingress refusals. For the
@@ -19,7 +21,8 @@ no gateway and no Exchange. Like `donkey.a2a`, it is provisional.
 ```python
 import pytest
 from a2a.types import Message, Part, Role, SendMessageRequest
-from donkey_kit import Donkey, ToolInvocationError
+from donkey_kit import Donkey
+from donkey_kit.experimental import ToolInvocationError
 
 request = SendMessageRequest(
     message=Message(message_id="m1", role=Role.ROLE_USER, parts=[Part(text="Email a@b.c")])

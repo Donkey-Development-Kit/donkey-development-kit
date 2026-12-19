@@ -3,7 +3,11 @@ description: Refuse MCP tool calls on cue with simulate_mcp(), and replay packag
 status: live
 ---
 
+import { Watch } from '../../components'
+
 # MCP faults & captures
+
+<Watch id="ddk-mcp-faults" />
 
 The [local simulator](/simulator) replays model-route refusals. This page covers
 its MCP counterpart: refusing an MCP **tool call** in-process with
@@ -47,7 +51,10 @@ with donkey.simulate_mcp("pii-request", servers=servers):
   is answered by `call_tool(name, arguments)`. If you pass no `call_tool`, the
   answer is a single text item.
 - Bind inside the block. After the block exits, those bindings refuse every
-  request instead of reaching a network. Blocks do not nest.
+  request instead of reaching a network, with `RuntimeError("MCP replay scope is
+  closed")`. An MCP client that runs calls in a task group, such as
+  `langchain-mcp-adapters`, reports that error inside an `ExceptionGroup`.
+  Blocks do not nest.
 - The model client is untouched. Combine it with `donkey.simulate(...)` to
   inject into both.
 

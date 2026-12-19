@@ -470,6 +470,22 @@ def test_endpoint_lines_name_host_and_source(
     assert not doctor.has_failure(checks)
 
 
+@pytest.mark.parametrize(("where", "label"), [("env", "env"), ("project", "project file")])
+def test_control_plane_label_follows_the_region_source(
+    clean_project: Path, monkeypatch: pytest.MonkeyPatch, where: str, label: str
+) -> None:
+    # #2309: with no base_url, the host comes from the region, so the label must
+    # name the region's source, not "default".
+    if where == "env":
+        monkeypatch.setenv("ANYPOINT_REGION", "eu")
+    else:
+        (clean_project / ".donkey-kit.toml").write_text('[donkey]\nregion = "eu"\n')
+
+    checks = run_diagnostics("gpt-4o", probe=_probe(ProbeResult(None, Budget())))
+
+    assert _by_name(checks, "control plane").detail == f"eu1.anypoint.mulesoft.com ({label})"
+
+
 @pytest.mark.parametrize(
     ("where", "label"),
     [("env", "env"), ("local", "local overlay"), ("user", "user file")],

@@ -10,18 +10,21 @@ Each framework adapter is a subclass of `integrations/_base.py` `Adapter`, found
 by `Donkey.__getattr__` through the `ADAPTERS` registry of `AdapterSpec`
 entries in `integrations/__init__.py`. Part of the contract is now explicit:
 `Adapter` is an ABC with an abstract `connection_kwargs()`, `Adapter.extra` is
-read from `ADAPTERS`, and the `last_call` capability is a class attribute
-(`observes_last_call`) with per-factory overrides
-(`factory_observes_last_call`) that are never changed on an instance (#741).
-Validation is shared too: every adapter's `connection_kwargs()` reaches
-`Adapter._openai_connection()`, which runs `Adapter._require_proxy()`
+read from `ADAPTERS`, and each adapter class declares `factories`, a read-only
+mapping of every factory method's name to its frozen `AdapterCapabilities`
+(never changed on an instance, #741). `Adapter.capabilities(factory)` reads it,
+and the `last_call` capability is `capabilities().observes_last_call`, which
+`__init_subclass__` copies onto the `observes_last_call` class attribute for the
+default factory. Validation is shared too: every adapter's `connection_kwargs()`
+builds on `Adapter._connection()`, which refuses a `"framework"`-transport
+factory in a token auth mode and then runs `checked_llm_config()`
 (`cfg.validated(need="llm")`, then a `ConfigError` in a token auth mode when
 the shared client has no token provider, #828, #836). What #726 found that is
 still open:
 
-- Capabilities are spread over class attributes (`observes_last_call`,
-  `factory_observes_last_call`, `AdapterSpec.conformance_tested`) rather than
-  one value per factory, and the sync and streaming support of each factory
+- Capabilities were spread over class attributes (`observes_last_call`, a
+  per-factory override, `AdapterSpec.conformance_tested`) rather than
+  one value per factory (`factories` now holds that value), and the sync and streaming support of each factory
   isn't declared anywhere.
 - The roster is declared in about ten places: `ADAPTERS`, the `Donkey`
   annotations in `donkey.py`, the extras in `python/pyproject.toml`, the
@@ -48,11 +51,13 @@ still open:
    `cfg.validated(...)` and the token-mode and sync guards, and every
    `connection_kwargs()` goes through it, so each adapter raises `ConfigError`
    in `jwt` mode without a provider, as `donkey.llm.client()` does.
-   `Adapter._require_proxy()` already does this for the proxy guards; #726
-   names it (#726 proposes `Adapter._connection()`), adds the sync guard that
-   `llm/client.py` applies (the token modes are async-only, so a blocking
-   client in one raises `sync_token_auth_error`), and
-   adds a test parametrised over `ADAPTERS` so a new adapter can't skip it.
+   `Adapter._connection()` is that method (`integrations/_base.py`). #726
+   also proposed the sync guard that `llm/client.py` applies (the token modes
+   are async-only, so a blocking client in one raises `sync_token_auth_error`).
+   `_connection()` does not refuse a sync-capable factory itself: each has an
+   async path, and the blocking client refuses each blocking send (#736). #726
+   also adds a test parametrised over `ADAPTERS` so a new adapter can't skip
+   the shared validation.
 4. **`ADAPTERS` is the only roster.** `Adapter.extra` and the `Donkey`
    attribute annotations come from it. A roster-consistency test, run in CI,
    checks that it matches the pyproject extras, the modules in the

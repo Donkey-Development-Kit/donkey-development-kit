@@ -105,6 +105,7 @@
 
 - [Overview & reference](https://docs.donkey-kit.dev/cli.md): (status: live) The donkey CLI, with global flags, exit codes, JSON output and the generated command reference. Each command is on the page for its workflow stage.
 - [Start a project](https://docs.donkey-kit.dev/cli/new.md): (status: live) donkey new agent writes a small, governed agent project for LangGraph, the OpenAI Agents SDK, Google ADK, Strands Agents, Microsoft Agent Framework, LlamaIndex or the Anthropic SDK, and donkey new mcp a starter MCP server on the official MCP SDK. Both run offline, with no credentials.
+- [Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md): (status: live) Start a DDK project from an A2D design, as a governed MCP server or an A2A agent, then scan it, serve it with donkey dev, debug it and plan its publication with donkey publish --dry-run.
 - [Set up](https://docs.donkey-kit.dev/cli/setup.md): (status: live) donkey init and donkey doctor set up a project's connection and configuration, and check that the setup is right.
 - [Develop locally](https://docs.donkey-kit.dev/cli/local.md): (status: live) donkey mock, donkey dev and donkey test run your agent against the local simulator, a dev card and the offline test suite.
 - [Ship](https://docs.donkey-kit.dev/cli/ship.md): (status: live) From code to a publish plan, then donkey scan, scaffold, publish, verify and expose, the commands that take an agent from code to Exchange.
@@ -117,7 +118,7 @@
 ## Scenarios
 
 - [Overview](https://docs.donkey-kit.dev/scenarios.md): (status: live) Three end-to-end walkthroughs — support triage, an overnight batch job, and an internal copilot — each showing the governance layer a bare base_url cannot give you.
-- [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md): (status: offline-verified) Draft replies to a queue of support tickets, one carrying PII, with typed refusals, correlation IDs, and OTel spans — the shipped LangGraph demo, end to end, no gateway.
+- [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md): (status: offline-verified) Draft replies to a queue of support tickets, one carrying PII, with typed refusals and correlation IDs — a LangGraph agent built step by step, run and tested against the local simulator, no gateway.
 - [Support triage (Agents SDK)](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md): (status: offline-verified) The support-triage scenario on the second deep adapter — an OpenAI Agents SDK Agent under Runner.run drafts ticket replies, the PII-laden one comes back as a typed refusal, no gateway.
 - [Support triage (Google ADK)](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md): (status: offline-verified) The support-triage scenario on the third deep adapter — a Google ADK LlmAgent under InMemoryRunner drafts ticket replies, the PII-laden one comes back as a typed refusal, no gateway.
 - [Support triage (Strands Agents)](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md): (status: offline-verified) The support-triage scenario on the fourth deep adapter — a Strands Agents Agent drafts ticket replies through invoke_async, the PII-laden one comes back as a typed refusal, no gateway.

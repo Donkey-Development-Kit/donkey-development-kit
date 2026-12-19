@@ -54,8 +54,12 @@ of the **milestone being shipped**. The milestone titles are the ground truth
 | `Phase 2.3 — CLI onboarding and scaffolding (0.2.3)` | `0.2.3` |
 | `Phase 3 — Platform capabilities (0.3.0)` | `0.3.0` |
 | `Phase 4 — Enterprise readiness (0.4.0)` | `0.4.0` |
+| `Phase 4.1 — Consolidate Phase 4 (0.4.1)` | `0.4.1` |
 | `Phase 4.2 — Consolidate Phase 4 (0.4.2)` | `0.4.2` |
 | `Phase 5 — Ecosystem rollout (0.5.0)` | `0.5.0` |
+| `Phase 5.1 — Consolidate Phase 5 (0.5.1)` | `0.5.1` |
+| `Phase 5.2 — Consolidate Phase 5 (0.5.2)` | `0.5.2` |
+| `Phase 5.3 — Consolidate Phase 5 (0.5.3)` | `0.5.3` |
 | `Phase 6 — TypeScript port (0.6.0)` | `0.6.0` |
 | `Release 1.0.0` | `1.0.0` |
 
@@ -509,12 +513,11 @@ The stable tier includes:
 - The public objects reachable from `donkey_kit` top level (`Donkey`,
   `DonkeyConfig`, the `donkey.*` accessors) and each adapter's module-level
   `__all__`.
-- The **`donkey` CLI commands and flags**, the **`simulate()` and `donkey mock`**
-  simulator entry points, the **conformance pytest options**, and the
-  **`KNOWN_LIMITATIONS` schema**.
+- The **`donkey` CLI commands and flags** (including `donkey mock`), the
+  **conformance pytest options**, and the **`KNOWN_LIMITATIONS` schema**.
 
 The shape of each adapter's `connection_kwargs()` dict is **provisional**: it may
-change in a minor release with a migration note. So are `donkey_kit.core.*` and
+change in a minor release with a migration note. So are `donkey_kit.core.*`, `simulate()`, and
 the module surface of `donkey_kit.simulator` and `donkey_kit.conformance`.
 
 Internal names (any name that starts with `_`) and modules that are not listed
@@ -589,10 +592,12 @@ upload — the go-ahead gate #339 requires, and one of the
 [release gates](#release-gates).
 
 For the automated acceptance run (#1082), add the `ACCEPTANCE_REPO` repository
-variable (the acceptance repository, as `owner/name`) and the
-`ACCEPTANCE_DISPATCH_TOKEN` repository secret: a fine-grained token scoped to
-that one repository, with **Actions: read and write**. The dispatch targets its
-`published-gate.yml` workflow on `develop`, which GitHub only accepts once that
+variable (the acceptance repository, as `owner/name`), create an
+`acceptance` **Environment** (the `acceptance` job runs in it), and add the
+`ACCEPTANCE_DISPATCH_TOKEN` as an **environment secret** there, not a
+repository secret: a fine-grained token scoped to that one repository, with
+**Actions: read and write**. The dispatch targets the `published-gate.yml`
+workflow in the acceptance repository, on `develop`, which GitHub only accepts once that
 file is also on the acceptance repository's default branch. Until both are set,
 the `acceptance` job posts an `error` status naming them instead of a run.
 

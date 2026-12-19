@@ -12,13 +12,17 @@ sits next to the docs page it relates to.
 - [Init and doctor](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-init-doctor.mp4): Feature, 2:10. Related docs: [/cli/setup](https://docs.donkey-kit.dev/cli/setup.md)
 - [Quickstart](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-quickstart.mp4): Feature, 2:17. Related docs: [/quickstart](https://docs.donkey-kit.dev/quickstart.md)
 - [Why gateway-aware agents?](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-why-gateway-aware.mp4): Intro, 2:00. Related docs: [/](https://docs.donkey-kit.dev/)
-- [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4): Intro, 2:21. Related docs: [/feature-overview](https://docs.donkey-kit.dev/feature-overview.md)
+- [A tour of this site](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-site-tour.mp4): Intro, 2:20. Related docs: [/feature-overview](https://docs.donkey-kit.dev/feature-overview.md)
 - [Start a new agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-agent.mp4): Feature, 2:32. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
 - [Start an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-new-mcp.mp4): Feature, 2:30. Related docs: [/cli/new](https://docs.donkey-kit.dev/cli/new.md)
+- [The decorators](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-decorators.mp4): Feature, 3:54. Related docs: [/decorators](https://docs.donkey-kit.dev/decorators.md)
+- [Troubleshooting](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-troubleshooting.mp4): Feature, 3:58. Related docs: [/troubleshooting](https://docs.donkey-kit.dev/troubleshooting.md)
+- [Air-gapped operation](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-air-gapped.mp4): Feature, 3:55. Related docs: [/air-gapped](https://docs.donkey-kit.dev/air-gapped.md)
 
 ## Tutorials
 
-- Support triage with LangGraph: Tutorial, Coming soon. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+- [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4): Tutorial, 3:30. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+- [Support triage, shipped](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-shipped.mp4): Tutorial, 1:41. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
 
 ## Connect
 
@@ -35,6 +39,7 @@ sits next to the docs page it relates to.
 - [Scan and scaffold](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-scan-scaffold.mp4): Feature, 1:46. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
 - [Publish and verify](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-publish-verify.mp4): Feature, 0:54. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)
 - [Serve and expose an agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-serve-expose.mp4): Feature, 1:50. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
+- [Donkey in CI](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-ci.mp4): Feature, 3:31. Related docs: [/registry/publish/ci](https://docs.donkey-kit.dev/registry/publish/ci.md)
 
 ## Governance
 
@@ -52,3 +57,17 @@ sits next to the docs page it relates to.
 - [OpenTelemetry spans](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-otel-spans.mp4): Feature, 2:06. Related docs: [/telemetry](https://docs.donkey-kit.dev/telemetry.md)
 - [Correlation IDs](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-correlation-ids.mp4): Feature, 1:40. Related docs: [/correlation](https://docs.donkey-kit.dev/correlation.md)
 - [Cost attribution](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-cost-attribution.mp4): Feature, 2:05. Related docs: [/cost-attribution](https://docs.donkey-kit.dev/cost-attribution.md)
+
+## Test & simulate
+
+- [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4): Feature, 3:05. Related docs: [/simulator](https://docs.donkey-kit.dev/simulator.md)
+- [Simulate refusals in your tests](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulate-in-tests.mp4): Feature, 4:00. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
+- [Conformance tests for your agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-testing-conformance.mp4): Feature, 3:39. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
+- [MCP faults and captures](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-faults.mp4): Feature, 4:09. Related docs: [/simulator/mcp](https://docs.donkey-kit.dev/simulator/mcp.md)
+- [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4): Feature, 4:53. Related docs: [/simulator/a2a](https://docs.donkey-kit.dev/simulator/a2a.md)
+
+## Starting from an A2D design
+
+- [Scaffold an MCP server](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-mcp.mp4): Feature, 2:00. Related docs: [/cli/ship](https://docs.donkey-kit.dev/cli/ship.md)
+- [Serve an A2D agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-scaffold-agent.mp4): Feature, 2:54. Related docs: [/registry/serve](https://docs.donkey-kit.dev/registry/serve.md)
+- [Debug, then publish](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2d-f5-publish.mp4): Feature, 1:51. Related docs: [/registry/publish](https://docs.donkey-kit.dev/registry/publish.md)

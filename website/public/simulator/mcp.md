@@ -2,6 +2,8 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
+Video: [MCP faults and captures](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-faults.mp4) (4:09)
+
 The [local simulator](https://docs.donkey-kit.dev/simulator.md) replays model-route refusals. This page covers
 its MCP counterpart: refusing an MCP **tool call** in-process with
 `donkey.simulate_mcp()`, and replaying the packaged MCP gateway captures
@@ -44,7 +46,10 @@ with donkey.simulate_mcp("pii-request", servers=servers):
   is answered by `call_tool(name, arguments)`. If you pass no `call_tool`, the
   answer is a single text item.
 - Bind inside the block. After the block exits, those bindings refuse every
-  request instead of reaching a network. Blocks do not nest.
+  request instead of reaching a network, with `RuntimeError("MCP replay scope is
+  closed")`. An MCP client that runs calls in a task group, such as
+  `langchain-mcp-adapters`, reports that error inside an `ExceptionGroup`.
+  Blocks do not nest.
 - The model client is untouched. Combine it with `donkey.simulate(...)` to
   inject into both.
 

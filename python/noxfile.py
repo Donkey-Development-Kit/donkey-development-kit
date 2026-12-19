@@ -160,6 +160,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,langgraph,local,otel]" --group dev '
         "-c constraints/langgraph-demo-py3.11.txt"
     ),
+    "support-triage-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,langgraph,local,otel]" --group dev '
+        "--group contract-langgraph -c constraints/support-triage-tutorial-py3.11.txt"
+    ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
@@ -389,8 +394,14 @@ def typecheck_and_lint(session: nox.Session) -> None:
     # pyproject.toml, #763), installed or not, so this gives the same result in
     # a venv with every extra. LangGraph is the exception: it is not in that
     # override and is checked against the real package in langgraph-demo.
+    # examples/tutorials is the same case (a LangGraph project, typed in
+    # support-triage-tutorial, #2036).
     for example in sorted((_PYTHON_DIR / "examples").iterdir()):
-        if not example.is_dir() or example.name[0] in "._" or example.name == "langgraph":
+        if (
+            not example.is_dir()
+            or example.name[0] in "._"
+            or example.name in ("langgraph", "tutorials")
+        ):
             continue
         session.run("mypy", "-p", f"examples.{example.name}")
     session.run("ruff", "check", ".")
@@ -659,6 +670,31 @@ def langgraph_demo(session: nox.Session) -> None:
             "--donkey-agent=examples.langgraph.main:build",
             f"--donkey-mode={mode}",
         )
+
+
+@nox.session(name="support-triage-tutorial", python="3.11")
+def support_triage_tutorial(session: nox.Session) -> None:
+    """The support-triage tutorial's Path 1 (Local) project (#2036): every ticket is
+    triaged against `donkey mock`'s pii_block scenario, the PII refusal is handled, and
+    the same project passes `donkey test`. Then its Path 3 (Shipped) project: the MCP
+    tool server is exercised in memory, scanned, planned for publication (dry run) and
+    called through a simulated gateway catalog, all offline."""
+    _install(session, "support-triage-tutorial")
+    # LangGraph is installed here, so the project is typed against the real package
+    # (typecheck-and-lint skips examples/tutorials, as it skips examples/langgraph).
+    local = "examples/tutorials/support-triage/local"
+    session.run("mypy", f"{local}/triage.py", f"{local}/test_triage.py")
+    with session.chdir(local):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
+    # Path 3 needs mcp 1.x (langchain-mcp-adapters caps it), which the
+    # contract-langgraph group installs; its server is FastMCP, not MCPServer.
+    shipped = "examples/tutorials/support-triage/shipped"
+    session.run(
+        "mypy", f"{shipped}/tools.py", f"{shipped}/call_tools.py", f"{shipped}/test_tools.py"
+    )
+    with session.chdir(shipped):
+        session.run("python", "-m", "pytest", "-q", "test_tools.py")
 
 
 @nox.session(name="openai-agents-demo", python="3.11")

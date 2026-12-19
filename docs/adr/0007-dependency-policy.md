@@ -8,6 +8,9 @@
   #763), a nightly job now opens the lock-refresh PR; and
   [ADR 0027](0027-dependency-cooldown-and-bot-automerge.md) (2026-12-01, #1902),
   the refresh waits 7 days before a release can enter the lock.
+- **Amended by:** [ADR 0039](0039-compile-only-httpx-cap-for-upstream-ceiling.md)
+  (2026-12-04, #2080): a compile-only `httpx` cap may hold the
+  `agent_framework` locks while an upstream cap is open (rule 2).
 
 ## Context
 

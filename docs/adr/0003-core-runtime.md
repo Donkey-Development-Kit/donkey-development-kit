@@ -32,7 +32,7 @@ without breaking the layering.
    use, and the close of all of them (`aclose()`, `close()`).
 2. **`Runtime` is the only place shared clients are built.** No
    `build_http_client(` call exists outside `core/runtime.py` (apart from its
-   definition in `core/transport.py`).
+   definition in `core/transport/async_client.py`).
    `tests/unit/test_default_runtime.py`
    `test_no_http_client_is_built_outside_the_runtime` holds this. The rule
    covers the shared clients only: an adapter or `LLMClient` used without a
