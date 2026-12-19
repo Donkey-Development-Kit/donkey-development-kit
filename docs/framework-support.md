@@ -30,17 +30,17 @@ install takes each framework's newest release.
 
 | Framework | Tier | Extra | Package | Minimum supported | Tested on every PR | Known incompatible |
 |---|---|---|---|---|---|---|
-| LangGraph | **Conformance-tested** | `[langgraph]` | `langgraph` | 0.4 | 1.3.2 | `langgraph==0.5.0` with `langchain-core>=1.0` |
-|  |  |  | `langchain-openai` | 0.3.9 | 1.8.8 |  |
+| LangGraph | **Conformance-tested** | `[langgraph]` | `langgraph` | 0.4 | 1.3.3 | `langgraph==0.5.0` with `langchain-core>=1.0` |
+|  |  |  | `langchain-openai` | 0.3.9 | 1.8.9 |  |
 |  |  |  | `langchain-core` | 0.3.45 | 1.9.4 |  |
 | Google ADK | **Conformance-tested** | `[adk]` | `google-adk` | 2.4 | 2.16.1 | None known |
-|  |  |  | `litellm` | 1.84 | 1.113.2 |  |
+|  |  |  | `litellm` | 1.84 | 1.113.3 |  |
 | Strands | **Conformance-tested** | `[strands]` | `strands-agents` | 1.57.1 | 1.69.0 | None known |
 | MS Agent Framework | **Conformance-tested** | `[agent_framework]` | `agent-framework` | 1.13 | 1.27.0 | None known |
 | OpenAI Agents SDK | **Conformance-tested** | `[openai-agents]` | `openai-agents` | 0.20 | 0.27.0 | None known |
 |  |  |  | `openai` | 2.45 | 3.66.0 |  |
 | Anthropic SDK | **Conformance-tested** | `[anthropic]` | `anthropic` | 0.116 | 2.20.0 | None known |
-| CrewAI | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.51 | None known; not conformance-tested (`connection_kwargs()` only) |
+| CrewAI | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.52 | None known; not conformance-tested (`connection_kwargs()` only) |
 | LlamaIndex | **Conformance-tested** | `[llamaindex]` | `llama-index-llms-openai-like` | 0.8 | 0.9.0 | None known |
 
 ## Where each column comes from
