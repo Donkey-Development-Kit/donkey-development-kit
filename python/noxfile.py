@@ -185,6 +185,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,cli,adk,local,otel]" --group dev '
         "-c constraints/support-triage-adk-tutorial-py3.11.txt"
     ),
+    "support-triage-agent-framework-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,agent_framework,local,otel]" --group dev '
+        "-c constraints/support-triage-agent-framework-tutorial-py3.11.txt"
+    ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
@@ -777,6 +782,20 @@ def support_triage_adk_tutorial(session: nox.Session) -> None:
     the conformance suite over the same build factory."""
     _install(session, "support-triage-adk-tutorial")
     project = "examples/tutorials/support-triage/adk"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="support-triage-agent-framework-tutorial", python="3.11")
+def support_triage_agent_framework_tutorial(session: nox.Session) -> None:
+    """The "Support triage in Microsoft Agent Framework" tutorial (#2043): the same job as
+    the LangGraph one, with an agent_framework.Agent. Every ticket is triaged against
+    `donkey mock`'s pii_block scenario, the PII refusal is masked and resent, and the
+    project passes `donkey test`."""
+    _install(session, "support-triage-agent-framework-tutorial")
+    project = "examples/tutorials/support-triage/agent-framework"
     session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
     with session.chdir(project):
         session.run("python", "-m", "pytest", "-q", "test_triage.py")

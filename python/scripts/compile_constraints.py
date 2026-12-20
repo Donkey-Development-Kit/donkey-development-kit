@@ -208,6 +208,15 @@ _COMBOS: tuple[Combo, ...] = (
         "ship-agent-tutorial",
     ),
     Combo(
+        "support-triage-agent-framework-tutorial",
+        ("llm", "cli", "agent_framework", "local", "otel"),
+        True,
+        ("3.11",),
+        "support-triage-agent-framework-tutorial",
+        # Compile-only cap, same as agent-framework-demo above (#2080).
+        requirements=("httpx<0.29",),
+    ),
+    Combo(
         "openai-agents-demo",
         ("llm", "openai-agents", "local", "otel"),
         True,

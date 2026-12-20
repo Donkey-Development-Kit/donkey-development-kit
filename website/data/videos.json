@@ -101,6 +101,13 @@
     "page": "/scenarios/support-triage-in-adk",
     "issue": 2041
   },
+  "ddk-tutorial-support-triage-agent-framework": {
+    "title": "Support triage in Microsoft Agent Framework",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-agent-framework",
+    "issue": 2043
+  },
   "ddk-why-gateway-aware": {
     "title": "Why gateway-aware agents?",
     "module": "Get started",
