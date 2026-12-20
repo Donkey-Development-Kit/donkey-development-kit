@@ -1,4 +1,4 @@
-"""Support triage with the OpenAI Agents SDK: a tool, a refusal handler and spans, under DDK."""
+"""Support triage with the OpenAI Agents SDK: a tool and a refusal handler, under DDK."""
 
 from __future__ import annotations
 
