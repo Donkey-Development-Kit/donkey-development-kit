@@ -237,6 +237,8 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.11",),
         "design-first-mcp-tutorial",
         groups=("contract-langgraph",),
+    ),
+    Combo(
         "governed-ci-tutorial",
         ("llm", "cli", "langgraph", "local", "otel"),
         True,
