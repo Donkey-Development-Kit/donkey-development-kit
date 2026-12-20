@@ -16,6 +16,7 @@ export default {
   'support-triage-llamaindex': 'Support triage (LlamaIndex)',
   'ship-agent': 'From an existing agent to an Exchange asset',
   'design-first-agent': 'Design-first A2A agent',
+  'support-triage-in-crewai': 'Support triage in CrewAI',
   'nightly-batch': 'Nightly batch',
   'internal-copilot': 'Internal copilot',
 }

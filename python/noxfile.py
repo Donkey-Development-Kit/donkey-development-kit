@@ -195,6 +195,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[a2a,cli,local]" --group dev '
         "-c constraints/design-first-agent-tutorial-py3.11.txt"
     ),
+    "support-triage-crewai-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,crewai,local,otel]" --group dev '
+        "-c constraints/support-triage-crewai-tutorial-py3.11.txt"
+    ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
@@ -833,6 +838,22 @@ def design_first_agent_tutorial(session: nox.Session) -> None:
             )
     with session.chdir(root):
         session.run("python", "-m", "pytest", "-q", "test_design_first_agent.py")
+
+
+@nox.session(name="support-triage-crewai-tutorial", python="3.11")
+def support_triage_crewai_tutorial(session: nox.Session) -> None:
+    """The support-triage tutorial in CrewAI (#2045): every ticket is triaged against
+    `donkey mock`'s pii_block scenario, the PII refusal is caught at the boundary
+    (CrewAI owns the transport, so no `donkey.on` handler fires), masked and resent, and
+    the same project passes `donkey test` with its asserted conformance exemptions."""
+    _install(session, "support-triage-crewai-tutorial")
+    # crewai is installed here, so the project is typed against the real package
+    # (typecheck-and-lint skips examples/tutorials, as it skips examples/crewai).
+    project = "examples/tutorials/support-triage/crewai"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
 
 
 @nox.session(name="openai-agents-demo", python="3.11")

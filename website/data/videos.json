@@ -108,6 +108,13 @@
     "page": "/scenarios/support-triage-in-agent-framework",
     "issue": 2043
   },
+  "ddk-tutorial-support-triage-crewai": {
+    "title": "Support triage in CrewAI",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-crewai",
+    "issue": 2045
+  },
   "ddk-why-gateway-aware": {
     "title": "Why gateway-aware agents?",
     "module": "Get started",
