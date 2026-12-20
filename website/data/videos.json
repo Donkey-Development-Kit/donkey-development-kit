@@ -52,6 +52,13 @@
     "page": "/scenarios/support-triage",
     "issue": 2036
   },
+  "ddk-tutorial-support-triage-langgraph": {
+    "title": "Support triage in LangGraph",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-langgraph",
+    "issue": 2039
+  },
   "ddk-why-gateway-aware": {
     "title": "Why gateway-aware agents?",
     "module": "Get started",
