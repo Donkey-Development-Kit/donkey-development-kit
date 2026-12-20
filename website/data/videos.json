@@ -73,6 +73,13 @@
     "page": "/scenarios/support-triage-in-strands",
     "issue": 2042
   },
+  "ddk-tutorial-support-triage-llamaindex": {
+    "title": "Support triage in LlamaIndex",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-llamaindex",
+    "issue": 2046
+  },
   "ddk-why-gateway-aware": {
     "title": "Why gateway-aware agents?",
     "module": "Get started",

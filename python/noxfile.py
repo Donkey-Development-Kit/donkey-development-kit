@@ -169,6 +169,10 @@ CI_INSTALLS: dict[str, str | None] = {
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,cli,openai-agents,local,otel]" --group dev '
         "-c constraints/support-triage-openai-agents-tutorial-py3.11.txt"
+    "support-triage-llamaindex-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,llamaindex,local,otel]" --group dev '
+        "-c constraints/support-triage-llamaindex-tutorial-py3.11.txt"
     ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
@@ -859,6 +863,21 @@ def llamaindex_demo(session: nox.Session) -> None:
             "--donkey-agent=examples.llamaindex.main:build",
             f"--donkey-mode={mode}",
         )
+
+
+@nox.session(name="support-triage-llamaindex-tutorial", python="3.11")
+def support_triage_llamaindex_tutorial(session: nox.Session) -> None:
+    """The "Support triage in LlamaIndex" framework tutorial (#2046): the support-triage job
+    on a FunctionAgent over the governed OpenAILike. Its pytest starts `donkey mock` and
+    asserts four drafted replies and one masked one, then the same `build` factory passes
+    `donkey test`, all offline."""
+    _install(session, "support-triage-llamaindex-tutorial")
+    # typecheck-and-lint skips examples/tutorials, so the project is typed here.
+    project = "examples/tutorials/support-triage/llamaindex"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
 
 
 @nox.session(name="docs-llms-drift", venv_backend="none")
