@@ -268,6 +268,13 @@ _COMBOS: tuple[Combo, ...] = (
         "llamaindex-demo",
     ),
     Combo(
+        "support-triage-llamaindex-tutorial",
+        ("llm", "cli", "llamaindex", "local", "otel"),
+        True,
+        ("3.11",),
+        "support-triage-llamaindex-tutorial",
+    ),
+    Combo(
         "llamaindex-transport",
         ("llm", "llamaindex"),
         True,
