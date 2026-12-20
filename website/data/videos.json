@@ -59,6 +59,13 @@
     "page": "/scenarios/support-triage-langgraph",
     "issue": 2039
   },
+  "ddk-tutorial-support-triage-openai-agents": {
+    "title": "Support triage in the OpenAI Agents SDK",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-openai-agents",
+    "issue": 2040
+  },
   "ddk-why-gateway-aware": {
     "title": "Why gateway-aware agents?",
     "module": "Get started",
