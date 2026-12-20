@@ -6,6 +6,7 @@ export default {
   'support-triage-agents-sdk': 'Support triage (Agents SDK)',
   'support-triage-adk': 'Support triage (Google ADK)',
   'support-triage-strands': 'Support triage (Strands Agents)',
+  'support-triage-in-strands': 'Support triage in Strands',
   'support-triage-agent-framework': 'Support triage (Microsoft Agent Framework)',
   'support-triage-anthropic': 'Support triage (Anthropic SDK)',
   'support-triage-llamaindex': 'Support triage (LlamaIndex)',

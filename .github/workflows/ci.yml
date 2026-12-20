@@ -1034,6 +1034,38 @@ jobs:
       - name: run and conformance-test the Scenario-A demo
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s strands-demo
 
+  support-triage-strands-tutorial:
+    # #2042: the "Support triage in Strands" framework tutorial in
+    # python/examples/tutorials/support-triage/strands/. A native strands.Agent
+    # built from the shared Donkey triages five tickets against `donkey mock`'s
+    # pii_block:every=5 scenario; the handler masks the SSN and resends, its pytest
+    # starts `donkey mock` itself, and `donkey test` runs the conformance suite
+    # over the same build() factory. Clean runner: no credentials, no gateway.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/support-triage-strands-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,strands,local,otel]" --group dev -c constraints/support-triage-strands-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project against donkey mock, then donkey test
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-strands-tutorial
+
   agent-framework-demo:
     # #2135 / BG §1.8: the fifth deep adapter's worked demo, the counterpart of
     # strands-demo. examples/agent_framework/main.py triages the same five support
@@ -1509,6 +1541,7 @@ jobs:
       - openai-agents-demo
       - adk-demo
       - strands-demo
+      - support-triage-strands-tutorial
       - agent-framework-demo
       - anthropic-demo
       - llamaindex-demo

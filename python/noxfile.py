@@ -185,6 +185,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,strands,local,otel]" --group dev '
         "-c constraints/strands-demo-py3.11.txt"
     ),
+    "support-triage-strands-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,strands,local,otel]" --group dev '
+        "-c constraints/support-triage-strands-tutorial-py3.11.txt"
+    ),
     "agent-framework-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,agent_framework,local,otel]" --group dev '
@@ -779,6 +784,20 @@ def strands_demo(session: nox.Session) -> None:
             "--donkey-agent=examples.strands.main:build",
             f"--donkey-mode={mode}",
         )
+
+
+@nox.session(name="support-triage-strands-tutorial", python="3.11")
+def support_triage_strands_tutorial(session: nox.Session) -> None:
+    """The "Support triage in Strands" framework tutorial (#2042): the support-triage job
+    with a native strands.Agent, its PII refusal masked and resent by a handler, run against
+    `donkey mock`, then through `donkey test`."""
+    _install(session, "support-triage-strands-tutorial")
+    # Its own session, so a Strands change never blocks the LangGraph tutorial's.
+    project = "examples/tutorials/support-triage/strands"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
 
 
 @nox.session(name="agent-framework-demo", python="3.11")

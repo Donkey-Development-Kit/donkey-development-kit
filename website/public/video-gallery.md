@@ -25,6 +25,7 @@ sits next to the docs page it relates to.
 - [Support triage, shipped](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-shipped.mp4): Tutorial, 1:41. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
 - Support triage in LangGraph: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-langgraph](https://docs.donkey-kit.dev/scenarios/support-triage-langgraph.md)
 - Support triage in the OpenAI Agents SDK: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-openai-agents](https://docs.donkey-kit.dev/scenarios/support-triage-in-openai-agents.md)
+- Support triage in Strands: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-strands](https://docs.donkey-kit.dev/scenarios/support-triage-in-strands.md)
 
 ## Connect
 

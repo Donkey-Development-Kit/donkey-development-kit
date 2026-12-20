@@ -221,6 +221,13 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.11",),
         "strands-demo",
     ),
+    Combo(
+        "support-triage-strands-tutorial",
+        ("llm", "cli", "strands", "local", "otel"),
+        True,
+        ("3.11",),
+        "support-triage-strands-tutorial",
+    ),
     # The same compile-only httpx cap as agent-framework-middleware (#2080): without
     # it an uncapped resolve backtracks agent-framework-declarative (#1858).
     Combo(
