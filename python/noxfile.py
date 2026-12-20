@@ -165,6 +165,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,cli,langgraph,local,otel]" --group dev '
         "--group contract-langgraph -c constraints/support-triage-tutorial-py3.11.txt"
     ),
+    "support-triage-openai-agents-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,openai-agents,local,otel]" --group dev '
+        "-c constraints/support-triage-openai-agents-tutorial-py3.11.txt"
+    ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
@@ -700,6 +705,18 @@ def support_triage_tutorial(session: nox.Session) -> None:
     graph = "examples/tutorials/support-triage/langgraph"
     session.run("mypy", f"{graph}/triage.py", f"{graph}/test_triage.py")
     with session.chdir(graph):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="support-triage-openai-agents-tutorial", python="3.11")
+def support_triage_openai_agents_tutorial(session: nox.Session) -> None:
+    """The "Support triage in the OpenAI Agents SDK" framework tutorial (#2040): the
+    support-triage job on an agents.Agent under Runner.run, against donkey mock."""
+    _install(session, "support-triage-openai-agents-tutorial")
+    project = "examples/tutorials/support-triage/openai-agents"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
         session.run("python", "-m", "pytest", "-q", "test_triage.py")
         session.run("donkey", "test", "--agent", "triage:build")
 

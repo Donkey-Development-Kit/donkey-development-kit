@@ -136,6 +136,9 @@ everything after is the framework's own runtime.
 
 - [Support triage on LangGraph](https://docs.donkey-kit.dev/scenarios/support-triage.md) — the same job on
   the first deep adapter.
+- [Support triage in the OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-in-openai-agents.md)
+  — the step-by-step tutorial: a governed tool and a refusal handler that masks
+  and resends the PII-laden ticket.
 - [OpenAI Agents SDK examples](https://docs.donkey-kit.dev/examples/openai-agents.md) — a tool-calling
   `Runner`, simulated refusals, and the `/responses` route via
   `connection_kwargs()`.
