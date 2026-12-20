@@ -897,6 +897,17 @@ jobs:
     # `donkey publish --dry-run` run for real on a scratch copy. The real `publish`
     # and `verify` need a sandbox org and are not run here. No credentials, no
     # gateway, no Heroku.
+  design-first-mcp-tutorial:
+    # #2050: the "From an A2D design to a governed MCP tool" tutorial in
+    # python/examples/tutorials/design-first-mcp/. The Order Tools server project
+    # (FastMCP plus `@Donkey.tool`) is tested in memory, scanned and planned for
+    # publication (`donkey publish --dry-run`); `donkey preflight` and `donkey verify`
+    # are shown to stop at exit 2 without credentials. Then a LangGraph agent
+    # discovers the tool through a simulated gateway catalog (`simulate_mcp`), its
+    # model on `donkey mock`, and the test asserts it hands off on a typed
+    # ToolNotInProfile and PIIDetected refusal; `donkey test` runs the conformance
+    # suite over its build() factory. Runs on a clean runner: no credentials, no
+    # gateway.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -914,6 +925,10 @@ jobs:
           restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
       # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
       - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,local,otel]" --group dev -c constraints/ship-agent-tutorial-py3.11.txt
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/design-first-mcp-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,langgraph,local,otel]" --group dev --group contract-langgraph -c constraints/design-first-mcp-tutorial-py3.11.txt
       - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -955,6 +970,8 @@ jobs:
           key: ${{ steps.pip-cache.outputs.cache-primary-key }}
       - name: run the tutorial project against donkey mock, then donkey test
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-agent-framework-tutorial
+      - name: run the tutorial project against donkey mock and a simulated catalog, then donkey test
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s design-first-mcp-tutorial
 
   openai-agents-demo:
     # #223 / BG §1.8: the second deep adapter's worked demo, the counterpart of
@@ -1768,6 +1785,7 @@ jobs:
       - support-triage-openai-agents-tutorial
       - ship-agent-tutorial
       - support-triage-agent-framework-tutorial
+      - design-first-mcp-tutorial
       - openai-agents-demo
       - adk-demo
       - support-triage-adk-tutorial

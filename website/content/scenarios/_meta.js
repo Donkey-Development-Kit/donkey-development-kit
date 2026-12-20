@@ -17,6 +17,7 @@ export default {
   'ship-agent': 'From an existing agent to an Exchange asset',
   'design-first-agent': 'Design-first A2A agent',
   'support-triage-in-crewai': 'Support triage in CrewAI',
+  'design-first-mcp': 'From an A2D design to a governed MCP tool',
   'nightly-batch': 'Nightly batch',
   'internal-copilot': 'Internal copilot',
 }

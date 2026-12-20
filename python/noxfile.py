@@ -200,6 +200,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,cli,crewai,local,otel]" --group dev '
         "-c constraints/support-triage-crewai-tutorial-py3.11.txt"
     ),
+    "design-first-mcp-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,langgraph,local,otel]" --group dev '
+        "--group contract-langgraph -c constraints/design-first-mcp-tutorial-py3.11.txt"
+    ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
@@ -854,6 +859,36 @@ def support_triage_crewai_tutorial(session: nox.Session) -> None:
     with session.chdir(project):
         session.run("python", "-m", "pytest", "-q", "test_triage.py")
         session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="design-first-mcp-tutorial", python="3.11")
+def design_first_mcp_tutorial(session: nox.Session) -> None:
+    """The "From an A2D design to a governed MCP tool" tutorial (#2050): the Order Tools
+    server project (a FastMCP server with `@Donkey.tool` functions) is tested in memory,
+    scanned and planned for publication (dry run), then a LangGraph agent discovers its
+    tool through a simulated gateway catalog and hands off when the call is refused
+    (`ToolNotInProfile`, `PIIDetected`), with its model on `donkey mock`. All offline."""
+    _install(session, "design-first-mcp-tutorial")
+    # LangGraph and FastMCP (mcp 1.x, via the contract-langgraph group) are installed here,
+    # so the project is typed against the real packages (typecheck-and-lint skips
+    # examples/tutorials, as it does for support-triage).
+    root = "examples/tutorials/design-first-mcp"
+    server = f"{root}/order-tools-fastmcp-ddk"
+    agent = f"{root}/agent"
+    session.run(
+        "mypy",
+        f"{server}/implementation.py",
+        f"{server}/server.py",
+        f"{server}/test_server.py",
+        f"{agent}/order_agent.py",
+        f"{agent}/test_order_agent.py",
+    )
+    with session.chdir(server):
+        session.run("python", "-m", "pytest", "-q", "test_server.py")
+        session.run("donkey", "scan", ".")
+    with session.chdir(agent):
+        session.run("python", "-m", "pytest", "-q", "test_order_agent.py")
+        session.run("donkey", "test", "--agent", "order_agent:build")
 
 
 @nox.session(name="openai-agents-demo", python="3.11")
