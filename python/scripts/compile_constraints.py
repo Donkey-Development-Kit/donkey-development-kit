@@ -215,6 +215,8 @@ _COMBOS: tuple[Combo, ...] = (
         "support-triage-agent-framework-tutorial",
         # Compile-only cap, same as agent-framework-demo above (#2080).
         requirements=("httpx<0.29",),
+    ),
+    Combo(
         "design-first-agent-tutorial",
         ("a2a", "cli", "local"),
         True,
