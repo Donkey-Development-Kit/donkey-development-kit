@@ -175,6 +175,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,cli,llamaindex,local,otel]" --group dev '
         "-c constraints/support-triage-llamaindex-tutorial-py3.11.txt"
     ),
+    "ship-agent-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,local,otel]" --group dev '
+        "-c constraints/ship-agent-tutorial-py3.11.txt"
+    ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
@@ -734,6 +739,29 @@ def support_triage_openai_agents_tutorial(session: nox.Session) -> None:
     with session.chdir(project):
         session.run("python", "-m", "pytest", "-q", "test_triage.py")
         session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="ship-agent-tutorial", python="3.11")
+def ship_agent_tutorial(session: nox.Session) -> None:
+    """The "From an existing agent to an Exchange asset" tutorial project (#2047): the
+    agent answers through `donkey mock`, and `donkey scan`, `donkey scaffold` (run twice,
+    the second changes nothing) and `donkey publish --dry-run` run for real on a scratch
+    copy of it. The real `publish` and `verify` need a sandbox org and are not run here."""
+    _install(session, "ship-agent-tutorial")
+    project = "examples/tutorials/ship-agent"
+    session.run("mypy", f"{project}/agent.py", f"{project}/test_ship.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_ship.py")
+        # The committed project is what the walkthrough ends with: it scans clean and
+        # its dry-run plan needs no network (the org id is a placeholder).
+        session.run("donkey", "scan", ".")
+        session.run(
+            "donkey",
+            "publish",
+            "--dry-run",
+            ".",
+            env={"ANYPOINT_ORG_ID": "00000000-0000-4000-8000-000000000000"},
+        )
 
 
 @nox.session(name="openai-agents-demo", python="3.11")
