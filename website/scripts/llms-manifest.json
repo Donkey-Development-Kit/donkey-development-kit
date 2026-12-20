@@ -86,6 +86,7 @@
   "scenarios.md",
   "scenarios/internal-copilot.md",
   "scenarios/nightly-batch.md",
+  "scenarios/ship-agent.md",
   "scenarios/support-triage-adk.md",
   "scenarios/support-triage-agent-framework.md",
   "scenarios/support-triage-agents-sdk.md",

@@ -12,6 +12,7 @@ export default {
   'support-triage-agent-framework': 'Support triage (Microsoft Agent Framework)',
   'support-triage-anthropic': 'Support triage (Anthropic SDK)',
   'support-triage-llamaindex': 'Support triage (LlamaIndex)',
+  'ship-agent': 'From an existing agent to an Exchange asset',
   'nightly-batch': 'Nightly batch',
   'internal-copilot': 'Internal copilot',
 }

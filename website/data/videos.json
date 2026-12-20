@@ -87,6 +87,13 @@
     "page": "/scenarios/support-triage-in-anthropic",
     "issue": 2044
   },
+  "ddk-tutorial-ship-agent": {
+    "title": "From an existing agent to an Exchange asset",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/ship-agent",
+    "issue": 2047
+  },
   "ddk-why-gateway-aware": {
     "title": "Why gateway-aware agents?",
     "module": "Get started",
