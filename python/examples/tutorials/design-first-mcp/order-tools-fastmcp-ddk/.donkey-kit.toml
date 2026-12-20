@@ -1,0 +1,25 @@
+# The order-tools MCP server, as the A2D design describes it.
+[donkey.mcp_servers.order-tools]
+transport = "streamable-http"
+endpoint = "http://localhost:8082/mcp/"
+
+# Exchange coordinates for `donkey publish`: the name and description come from the design.
+[donkey.publication]
+version = "1.0.0"
+
+[donkey.publication.assets.order-tools]
+asset_id = "order-tools"
+name = "Order Tools"
+description = "Look up an order and list orders by status."
+
+# The gateway `donkey expose` deploys to: yours to name before you expose.
+[donkey.expose]
+target = "my-gateway"
+
+[donkey.expose.services.order-tools]
+# upstream = "<the URL the gateway reaches it on; its endpoint by default>"
+
+# MCP Support is how the gateway fronts an MCP server.
+[[donkey.expose.services.order-tools.policies]]
+asset = "68ef9520-24e9-4cf2-b2f5-620025690913/mcp-support/1.1.1"
+configuration = { injectMcpNameHeaders = false }

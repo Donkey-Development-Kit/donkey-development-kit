@@ -115,6 +115,13 @@
     "page": "/scenarios/support-triage-in-crewai",
     "issue": 2045
   },
+  "ddk-tutorial-design-first-mcp": {
+    "title": "From an A2D design to a governed MCP tool",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/design-first-mcp",
+    "issue": 2050
+  },
   "ddk-why-gateway-aware": {
     "title": "Why gateway-aware agents?",
     "module": "Get started",
