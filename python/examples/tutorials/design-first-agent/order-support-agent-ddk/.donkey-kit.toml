@@ -1,0 +1,53 @@
+# DDK (Donkey Development Kit) configuration: https://docs.donkey-kit.dev
+# Read by donkey scan / publish / preflight / expose / verify (and by Donkey() at runtime).
+# Precedence, key by key: environment variables > .donkey-kit.local.toml (gitignored) > this file.
+# Secrets (client_secret, llm_proxy_client_secret, llm_proxy_key) never go in this file: put them in
+# environment variables or .donkey-kit.local.toml. Commented keys are optional, shown with their defaults.
+
+[donkey]
+environment = "Sandbox"                 # Anypoint environment (env ANYPOINT_ENV)
+region = "us"                           # us | eu | ca | jp (env ANYPOINT_REGION)
+# org_id = "<org id>"                   # env ANYPOINT_ORG_ID; also the default publication group_id
+# client_id = "<connected app id>"      # env ANYPOINT_CLIENT_ID; its secret: env ANYPOINT_CLIENT_SECRET
+# base_url = "https://anypoint.mulesoft.com" # env ANYPOINT_BASE_URL; overrides region
+# timeout_s = 60.0                      # env DONKEY_TIMEOUT_S
+# max_retries = 3                       # env DONKEY_MAX_RETRIES
+#
+# Governed LLM calls (donkey.llm.client()) go through the Agent Fabric LLM proxy:
+# llm_proxy_url = "https://<llm proxy host>/v1" # env DONKEY_LLM_PROXY_URL
+# llm_proxy_auth = "client-id"          # client-id | jwt | bearer (env DONKEY_LLM_PROXY_AUTH)
+# llm_proxy_client_id = "<client id>"   # env DONKEY_LLM_PROXY_CLIENT_ID; its secret: env DONKEY_LLM_PROXY_CLIENT_SECRET
+# application_name = "order-support-agent" # env DONKEY_APP_NAME; how the proxy names the caller
+
+# The agent this project serves. Before donkey publish / expose, set endpoint to the deployed URL
+# (https://; plain http only for loopback hosts, or with DONKEY_ALLOW_HTTP=1).
+[donkey.agents.order-support-agent]
+protocol = "a2a_v1"                     # a2a_v1 (A2A v1.0 JSON-RPC; needed for donkey expose) | other
+endpoint = "http://127.0.0.1:8083/"
+
+# What donkey publish registers in Anypoint Exchange: group_id:asset_id:version.
+[donkey.publication]
+# group_id = "<org id>"                 # default: org_id (ANYPOINT_ORG_ID)
+version = "1.0.0"                       # semver; bump it for every publish that changes the asset
+
+[donkey.publication.assets.order-support-agent]
+name = "Order Support Agent"
+description = "Answers customer questions about their orders."
+# asset_id = "order-support-agent"      # default: the service ID
+# version = "<x.y.z>"                   # default: [donkey.publication] version
+# documentation = "README.md"           # Markdown for the asset's Exchange page
+
+# donkey expose: put the agent behind an Omni Gateway the platform already runs (API Manager
+# instance + deployment). Uncomment and set target to the gateway's name (or pass --target).
+# [donkey.expose]
+# target = "<gateway name>"
+#
+# [donkey.expose.services.order-support-agent]
+# label = "order-support-agent"         # instance label and base path; default: the asset id
+# upstream = "https://<deployed host>/" # where the gateway reaches it; default: endpoint
+#
+# Policies: none is attached unless declared here (repeat the table for more).
+# [[donkey.expose.services.order-support-agent.policies]]
+# asset = "<group id>/<policy asset id>/<version>"   # an Exchange policy asset
+# configuration = {}                                  # the policy's configuration
+# outbound = false                                    # true: an outbound policy on the agent's upstreams

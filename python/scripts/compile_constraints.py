@@ -217,6 +217,13 @@ _COMBOS: tuple[Combo, ...] = (
         requirements=("httpx<0.29",),
     ),
     Combo(
+        "design-first-agent-tutorial",
+        ("a2a", "cli", "local"),
+        True,
+        ("3.11",),
+        "design-first-agent-tutorial",
+    ),
+    Combo(
         "openai-agents-demo",
         ("llm", "openai-agents", "local", "otel"),
         True,

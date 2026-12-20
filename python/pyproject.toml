@@ -454,7 +454,11 @@ skip_covered = false
 line-length = 100
 target-version = "py310"
 # The `donkey new` starters are checked by their own gate (#2189, #2185).
-extend-exclude = ["src/donkey_kit/cli/_templates"]
+# The design-first tutorial keeps the A2D extension's scaffold as generated (#2051).
+extend-exclude = [
+    "src/donkey_kit/cli/_templates",
+    "examples/tutorials/design-first-agent/order-support-agent-ddk",
+]
 
 [tool.ruff.format]
 # #765: `ruff format --check .` runs in the typecheck-and-lint job and as a

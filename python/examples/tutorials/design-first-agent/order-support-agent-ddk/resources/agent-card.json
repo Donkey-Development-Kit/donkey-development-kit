@@ -1,0 +1,45 @@
+{
+  "name": "Order Support Agent",
+  "version": "1.0.0",
+  "description": "Answers customer questions about their orders.",
+  "skills": [
+    {
+      "id": "order-status",
+      "name": "Order status",
+      "description": "Tell a customer where their order is.",
+      "tags": [
+        "orders",
+        "support"
+      ],
+      "examples": [
+        "Where is order A-1001?"
+      ]
+    }
+  ],
+  "capabilities": {
+    "extendedAgentCard": false,
+    "streaming": false,
+    "pushNotifications": true,
+    "extensions": []
+  },
+  "provider": {
+    "organization": "",
+    "url": ""
+  },
+  "defaultInputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "supportedInterfaces": [
+    {
+      "url": "",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "url": "http://127.0.0.1:8083/"
+}

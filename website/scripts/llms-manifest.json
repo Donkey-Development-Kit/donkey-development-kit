@@ -84,6 +84,7 @@
   "release-notes.md",
   "roadmap.md",
   "scenarios.md",
+  "scenarios/design-first-agent.md",
   "scenarios/internal-copilot.md",
   "scenarios/nightly-batch.md",
   "scenarios/ship-agent.md",
