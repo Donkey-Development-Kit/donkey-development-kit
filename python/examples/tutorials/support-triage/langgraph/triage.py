@@ -1,4 +1,4 @@
-"""Support triage with LangGraph: a tool, a refusal handler and spans, governed by DDK."""
+"""Support triage with LangGraph: a tool and a refusal handler, governed by DDK."""
 
 from __future__ import annotations
 

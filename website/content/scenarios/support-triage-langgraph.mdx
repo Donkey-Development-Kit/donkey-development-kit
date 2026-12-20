@@ -1,5 +1,5 @@
 ---
-description: Build the support-triage agent in LangGraph, bind a governed tool, mask and resend the PII-laden ticket from a refusal handler, and read the run in its span, all against the local simulator.
+description: Build the support-triage agent in LangGraph, bind a governed tool, mask and resend the PII-laden ticket from a refusal handler, all against the local simulator.
 status: offline-verified
 ---
 
@@ -35,7 +35,7 @@ repository. For the shorter, single-node version of the same job, see
   `donkey.on(PIIDetected).call(...)` masks the SSN in the request body and
   resends it once, so the ticket gets a draft rather than an exception.
 - **Correlation for free.** Each ticket runs in `donkey.run(id=...)`; the run id
-  appears in the graph node's own log line and on the span, with no state
+  appears in the graph node's own log line, with no state
   threading. See [Correlation](/correlation).
 - **Tested.** The project's pytest starts `donkey mock` itself and asserts four
   drafted replies and one masked one; `donkey test` runs the

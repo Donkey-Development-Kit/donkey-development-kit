@@ -29,7 +29,7 @@ Video (coming soon): Support triage in LangGraph
   `donkey.on(PIIDetected).call(...)` masks the SSN in the request body and
   resends it once, so the ticket gets a draft rather than an exception.
 - **Correlation for free.** Each ticket runs in `donkey.run(id=...)`; the run id
-  appears in the graph node's own log line and on the span, with no state
+  appears in the graph node's own log line, with no state
   threading. See [Correlation](https://docs.donkey-kit.dev/correlation.md).
 - **Tested.** The project's pytest starts `donkey mock` itself and asserts four
   drafted replies and one masked one; `donkey test` runs the
