@@ -91,6 +91,7 @@
   "scenarios/support-triage-agents-sdk.md",
   "scenarios/support-triage-anthropic.md",
   "scenarios/support-triage-in-openai-agents.md",
+  "scenarios/support-triage-in-strands.md",
   "scenarios/support-triage-langgraph.md",
   "scenarios/support-triage-llamaindex.md",
   "scenarios/support-triage-strands.md",
