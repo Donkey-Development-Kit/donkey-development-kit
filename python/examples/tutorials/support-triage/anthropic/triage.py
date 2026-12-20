@@ -1,4 +1,4 @@
-"""Support triage with the Anthropic SDK: a tool, a refusal handler and spans, governed by DDK."""
+"""Support triage with the Anthropic SDK: a tool and a refusal handler, governed by DDK."""
 
 from __future__ import annotations
 
