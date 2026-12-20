@@ -215,6 +215,13 @@ _COMBOS: tuple[Combo, ...] = (
         "openai-agents-demo",
     ),
     Combo(
+        "support-triage-adk-tutorial",
+        ("llm", "cli", "adk", "local", "otel"),
+        True,
+        ("3.11",),
+        "support-triage-adk-tutorial",
+    ),
+    Combo(
         "adk-demo",
         ("llm", "adk", "local", "otel"),
         True,

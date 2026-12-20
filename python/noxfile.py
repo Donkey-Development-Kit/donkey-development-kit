@@ -180,6 +180,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,cli,local,otel]" --group dev '
         "-c constraints/ship-agent-tutorial-py3.11.txt"
     ),
+    "support-triage-adk-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,adk,local,otel]" --group dev '
+        "-c constraints/support-triage-adk-tutorial-py3.11.txt"
+    ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
@@ -762,6 +767,20 @@ def ship_agent_tutorial(session: nox.Session) -> None:
             ".",
             env={"ANYPOINT_ORG_ID": "00000000-0000-4000-8000-000000000000"},
         )
+
+
+@nox.session(name="support-triage-adk-tutorial", python="3.11")
+def support_triage_adk_tutorial(session: nox.Session) -> None:
+    """The "Support triage in Google ADK" framework tutorial (#2041): the support-triage
+    job with an ADK LlmAgent on the shared Donkey, a governed tool and a refusal handler
+    that masks and resends. Its pytest starts `donkey mock` itself; `donkey test` runs
+    the conformance suite over the same build factory."""
+    _install(session, "support-triage-adk-tutorial")
+    project = "examples/tutorials/support-triage/adk"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
 
 
 @nox.session(name="openai-agents-demo", python="3.11")

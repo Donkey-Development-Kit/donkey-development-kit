@@ -6,6 +6,7 @@ export default {
   'support-triage-in-llamaindex': 'Support triage in LlamaIndex',
   'support-triage-in-anthropic': 'Support triage in the Anthropic SDK',
   'support-triage-agents-sdk': 'Support triage (Agents SDK)',
+  'support-triage-in-adk': 'Support triage in Google ADK',
   'support-triage-adk': 'Support triage (Google ADK)',
   'support-triage-strands': 'Support triage (Strands Agents)',
   'support-triage-in-strands': 'Support triage in Strands',

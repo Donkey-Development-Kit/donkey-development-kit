@@ -94,6 +94,13 @@
     "page": "/scenarios/ship-agent",
     "issue": 2047
   },
+  "ddk-tutorial-support-triage-adk": {
+    "title": "Support triage in Google ADK",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-adk",
+    "issue": 2041
+  },
   "ddk-why-gateway-aware": {
     "title": "Why gateway-aware agents?",
     "module": "Get started",
