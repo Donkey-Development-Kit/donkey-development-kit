@@ -190,6 +190,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,cli,agent_framework,local,otel]" --group dev '
         "-c constraints/support-triage-agent-framework-tutorial-py3.11.txt"
     ),
+    "design-first-agent-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[a2a,cli,local]" --group dev '
+        "-c constraints/design-first-agent-tutorial-py3.11.txt"
+    ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
@@ -800,6 +805,34 @@ def support_triage_agent_framework_tutorial(session: nox.Session) -> None:
     with session.chdir(project):
         session.run("python", "-m", "pytest", "-q", "test_triage.py")
         session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="design-first-agent-tutorial", python="3.11")
+def design_first_agent_tutorial(session: nox.Session) -> None:
+    """The design-first tutorial (#2051): the A2A agent the A2D extension scaffolds, with
+    its logic filled in, served by `donkey dev` behind the simulated ingress, called by a
+    second agent through `donkey.a2a.send()`, and refused on cue. Plus `donkey scan` and a
+    `donkey publish --dry-run` plan over the scaffold. All offline; publish, verify and
+    expose against a gateway are not run here."""
+    _install(session, "design-first-agent-tutorial")
+    root = "examples/tutorials/design-first-agent"
+    agent = f"{root}/order-support-agent-ddk"
+    caller = f"{root}/second-agent"
+    # Each project is checked from its own folder, as its modules import each other flat.
+    for folder, files in (
+        (agent, ("agent.py", "implementation.py")),
+        (caller, ("concierge.py",)),
+        (root, ("test_design_first_agent.py",)),
+    ):
+        with session.chdir(folder):
+            # The test imports both projects' modules by name, as pytest does via sys.path.
+            session.run(
+                "mypy",
+                *files,
+                env={"MYPYPATH": "order-support-agent-ddk:second-agent"},
+            )
+    with session.chdir(root):
+        session.run("python", "-m", "pytest", "-q", "test_design_first_agent.py")
 
 
 @nox.session(name="openai-agents-demo", python="3.11")

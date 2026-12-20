@@ -15,6 +15,7 @@ export default {
   'support-triage-anthropic': 'Support triage (Anthropic SDK)',
   'support-triage-llamaindex': 'Support triage (LlamaIndex)',
   'ship-agent': 'From an existing agent to an Exchange asset',
+  'design-first-agent': 'Design-first A2A agent',
   'nightly-batch': 'Nightly batch',
   'internal-copilot': 'Internal copilot',
 }

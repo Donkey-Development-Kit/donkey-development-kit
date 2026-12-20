@@ -405,5 +405,12 @@
       "registry/publish_plan.py",
       "registry/exchange_publish.py"
     ]
+  },
+  "ddk-tutorial-design-first-agent": {
+    "title": "From an A2D design to a governed A2A agent",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/design-first-agent",
+    "issue": 2051
   }
 }

@@ -1,0 +1,126 @@
+{
+  "format": "a2d-asset-snapshot",
+  "formatVersion": 1,
+  "kind": "a2a",
+  "id": "00000000-0000-4000-8000-000000000002",
+  "name": "Order Support Agent",
+  "source": "http://127.0.0.1:8470",
+  "fetchedAt": "2026-12-15T16:48:10.587Z",
+  "data": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "organization_id": "00000000-0000-4000-8000-000000000003",
+    "name": "Order Support Agent",
+    "description": "Answers customer questions about their orders.",
+    "type": "mock",
+    "url": null,
+    "protocol_version": "1.0",
+    "version": "1.0.0",
+    "provider": {},
+    "capabilities": {
+      "extendedAgentCard": false
+    },
+    "security_schemes": {},
+    "default_input_modes": [
+      "application/json",
+      "text/plain"
+    ],
+    "default_output_modes": [
+      "application/json",
+      "text/plain"
+    ],
+    "platform": "mulesoft",
+    "status": "draft",
+    "enabled": true,
+    "created_at": "2026-12-15T16:20:16.684342+00:00",
+    "updated_at": "2026-12-15T16:46:48.197176+00:00",
+    "config": {
+      "capabilities": {
+        "extendedAgentCard": false
+      },
+      "supportsAuthenticatedExtendedCard": false
+    },
+    "source_url": null,
+    "a2a_mock_scenarios": [
+      {
+        "id": "00000000-0000-4000-8000-000000000008",
+        "name": "Order A-1001 status",
+        "input": {
+          "text": "Where is order A-1001?"
+        },
+        "status": "completed",
+        "response": "Order A-1001 shipped on Monday and arrives on Thursday.",
+        "condition": {
+          "field": "text",
+          "value": "A-1001",
+          "operator": "contains"
+        },
+        "responseType": "text"
+      }
+    ],
+    "auth_enabled": false,
+    "auth_type": null,
+    "created_by": null,
+    "visibility": "private",
+    "signing_config": null,
+    "skills": [
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "card_id": "00000000-0000-4000-8000-000000000002",
+        "skill_id": "order-status",
+        "name": "Order status",
+        "description": "Tell a customer where their order is.",
+        "examples": [
+          "Where is order A-1001?"
+        ],
+        "input_modes": [
+          "application/json",
+          "text/plain"
+        ],
+        "output_modes": [
+          "application/json",
+          "text/plain"
+        ],
+        "tags": [
+          "orders",
+          "support"
+        ],
+        "enabled": true,
+        "sort_order": 0,
+        "created_at": "2026-12-15T16:20:17.710116+00:00",
+        "updated_at": "2026-12-15T16:20:17.710116+00:00",
+        "extended_only": false
+      }
+    ]
+  },
+  "spec": {
+    "name": "Order Support Agent",
+    "version": "1.0.0",
+    "description": "Answers customer questions about their orders.",
+    "skills": [],
+    "capabilities": {
+      "extendedAgentCard": false,
+      "streaming": false,
+      "pushNotifications": true,
+      "extensions": []
+    },
+    "provider": {
+      "organization": "",
+      "url": ""
+    },
+    "defaultInputModes": [
+      "application/json",
+      "text/plain"
+    ],
+    "defaultOutputModes": [
+      "application/json",
+      "text/plain"
+    ],
+    "supportedInterfaces": [
+      {
+        "url": "",
+        "protocolBinding": "JSONRPC",
+        "protocolVersion": "1.0"
+      }
+    ]
+  }
+}
