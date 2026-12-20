@@ -86,6 +86,7 @@
   "scenarios.md",
   "scenarios/design-first-agent.md",
   "scenarios/design-first-mcp.md",
+  "scenarios/governed-ci.md",
   "scenarios/internal-copilot.md",
   "scenarios/nightly-batch.md",
   "scenarios/ship-agent.md",

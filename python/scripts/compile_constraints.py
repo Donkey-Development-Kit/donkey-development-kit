@@ -237,6 +237,11 @@ _COMBOS: tuple[Combo, ...] = (
         ("3.11",),
         "design-first-mcp-tutorial",
         groups=("contract-langgraph",),
+        "governed-ci-tutorial",
+        ("llm", "cli", "langgraph", "local", "otel"),
+        True,
+        ("3.11",),
+        "governed-ci-tutorial",
     ),
     Combo(
         "openai-agents-demo",

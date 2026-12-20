@@ -1,0 +1,36 @@
+# Copy to .github/workflows/pr.yml in your repository.
+# On every pull request: the conformance suite, then the publish plan. Nothing
+# is sent and no secret is read, so it also runs on pull requests from forks.
+# A step that exits non-zero fails the job: that is the whole gate.
+name: governed-ci / pull request
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install donkey-kit
+        run: pip install "donkey-kit[cli,langgraph,test]==0.5.3"
+      - name: Conformance (donkey test)
+        run: donkey test --agent triage:build
+      - name: Publish plan (donkey publish --dry-run)
+        run: donkey publish . --dry-run --json > donkey-plan.json
+      - name: Keep the plan
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: donkey-plan
+          path: donkey-plan.json
+          if-no-files-found: ignore
