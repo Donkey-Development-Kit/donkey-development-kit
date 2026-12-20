@@ -244,6 +244,8 @@ _COMBOS: tuple[Combo, ...] = (
         True,
         ("3.11",),
         "governed-ci-tutorial",
+    ),
+    Combo(
         "a2a-callable-tutorial",
         ("llm", "cli", "local", "a2a"),
         True,
