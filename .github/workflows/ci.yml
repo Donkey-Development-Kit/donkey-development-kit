@@ -897,6 +897,15 @@ jobs:
     # `donkey publish --dry-run` run for real on a scratch copy. The real `publish`
     # and `verify` need a sandbox org and are not run here. No credentials, no
     # gateway, no Heroku.
+  support-triage-agent-framework-tutorial:
+    # #2043: the "Support triage in Microsoft Agent Framework" tutorial project in
+    # python/examples/tutorials/support-triage/agent-framework/. Its agent is an
+    # agent_framework.Agent built with donkey.agent_framework and triages five
+    # tickets against `donkey mock`'s pii_block:every=5 scenario (the ticket with
+    # an SSN is refused as a typed PIIDetected, masked and resent), its pytest
+    # starts `donkey mock` itself, and `donkey test` then runs the conformance
+    # suite over the same build() factory. Runs on a clean runner: no
+    # credentials, no gateway, no Heroku.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -914,6 +923,10 @@ jobs:
           restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
       # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
       - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,local,otel]" --group dev -c constraints/ship-agent-tutorial-py3.11.txt
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/support-triage-agent-framework-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,agent_framework,local,otel]" --group dev -c constraints/support-triage-agent-framework-tutorial-py3.11.txt
       - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -921,6 +934,8 @@ jobs:
           key: ${{ steps.pip-cache.outputs.cache-primary-key }}
       - name: run the tutorial project against donkey mock, then scan, scaffold and publish --dry-run
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s ship-agent-tutorial
+      - name: run the tutorial project against donkey mock, then donkey test
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-agent-framework-tutorial
 
   openai-agents-demo:
     # #223 / BG §1.8: the second deep adapter's worked demo, the counterpart of
@@ -1667,6 +1682,7 @@ jobs:
       - support-triage-tutorial
       - support-triage-openai-agents-tutorial
       - ship-agent-tutorial
+      - support-triage-agent-framework-tutorial
       - openai-agents-demo
       - adk-demo
       - support-triage-adk-tutorial

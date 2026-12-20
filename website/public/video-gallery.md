@@ -30,6 +30,7 @@ sits next to the docs page it relates to.
 - Support triage in the Anthropic SDK: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-anthropic](https://docs.donkey-kit.dev/scenarios/support-triage-in-anthropic.md)
 - From an existing agent to an Exchange asset: Tutorial, Coming soon. Related docs: [/scenarios/ship-agent](https://docs.donkey-kit.dev/scenarios/ship-agent.md)
 - Support triage in Google ADK: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-adk](https://docs.donkey-kit.dev/scenarios/support-triage-in-adk.md)
+- Support triage in Microsoft Agent Framework: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-agent-framework](https://docs.donkey-kit.dev/scenarios/support-triage-in-agent-framework.md)
 
 ## Connect
 
