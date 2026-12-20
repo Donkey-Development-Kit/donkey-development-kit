@@ -261,6 +261,14 @@ _COMBOS: tuple[Combo, ...] = (
         requirements=("anthropic>=2,<3",),
     ),
     Combo(
+        "support-triage-anthropic-tutorial",
+        ("llm", "cli", "anthropic", "local", "otel"),
+        True,
+        ("3.11",),
+        "support-triage-anthropic-tutorial",
+        requirements=("anthropic>=2,<3",),
+    ),
+    Combo(
         "llamaindex-demo",
         ("llm", "llamaindex", "local", "otel"),
         True,

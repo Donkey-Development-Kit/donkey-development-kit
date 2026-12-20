@@ -205,6 +205,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,anthropic,local,otel]" --group dev '
         "-c constraints/anthropic-demo-py3.11.txt"
     ),
+    "support-triage-anthropic-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,anthropic,local,otel]" --group dev '
+        "-c constraints/support-triage-anthropic-tutorial-py3.11.txt"
+    ),
     "llamaindex-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,llamaindex,local,otel]" --group dev '
@@ -844,6 +849,22 @@ def anthropic_demo(session: nox.Session) -> None:
             "--donkey-agent=examples.anthropic.main:build",
             f"--donkey-mode={mode}",
         )
+
+
+@nox.session(name="support-triage-anthropic-tutorial", python="3.11")
+def support_triage_anthropic_tutorial(session: nox.Session) -> None:
+    """The "Support triage in the Anthropic SDK" framework tutorial (#2044): the same
+    job as the LangGraph one, with a native AsyncAnthropic client and a small tool-use
+    loop. Its pytest runs every ticket against `donkey mock`'s pii_block scenario and
+    the same project passes `donkey test`, all offline."""
+    _install(session, "support-triage-anthropic-tutorial")
+    # The anthropic SDK is installed here, so the project is typed against the real
+    # package (typecheck-and-lint skips examples/tutorials).
+    project = "examples/tutorials/support-triage/anthropic"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
 
 
 @nox.session(name="llamaindex-demo", python="3.11")

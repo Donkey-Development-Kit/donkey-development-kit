@@ -90,6 +90,7 @@
   "scenarios/support-triage-agent-framework.md",
   "scenarios/support-triage-agents-sdk.md",
   "scenarios/support-triage-anthropic.md",
+  "scenarios/support-triage-in-anthropic.md",
   "scenarios/support-triage-in-llamaindex.md",
   "scenarios/support-triage-in-openai-agents.md",
   "scenarios/support-triage-in-strands.md",
