@@ -426,5 +426,12 @@
     "tag": "Tutorial",
     "page": "/scenarios/design-first-agent",
     "issue": 2051
+  },
+  "ddk-tutorial-governed-ci": {
+    "title": "A governed CI pipeline",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/governed-ci",
+    "issue": 2049
   }
 }

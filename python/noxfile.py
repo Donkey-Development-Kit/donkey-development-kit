@@ -205,6 +205,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,cli,langgraph,local,otel]" --group dev '
         "--group contract-langgraph -c constraints/design-first-mcp-tutorial-py3.11.txt"
     ),
+    "governed-ci-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,langgraph,local,otel]" --group dev '
+        "-c constraints/governed-ci-tutorial-py3.11.txt"
+    ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
@@ -889,6 +894,20 @@ def design_first_mcp_tutorial(session: nox.Session) -> None:
     with session.chdir(agent):
         session.run("python", "-m", "pytest", "-q", "test_order_agent.py")
         session.run("donkey", "test", "--agent", "order_agent:build")
+
+
+@nox.session(name="governed-ci-tutorial", python="3.11")
+def governed_ci_tutorial(session: nox.Session) -> None:
+    """The governed-CI tutorial's project (#2049): the PR-side commands run offline
+    (`donkey test`, `donkey publish --dry-run --json`, a failing conformance case
+    exits non-zero) and the workflow files a reader copies are parsed and checked.
+    The merge-side `publish` and `verify` need the sandbox org and are not run."""
+    _install(session, "governed-ci-tutorial")
+    project = "examples/tutorials/governed-ci"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_pipeline.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_pipeline.py")
+        session.run("donkey", "test", "--agent", "triage:build")
 
 
 @nox.session(name="openai-agents-demo", python="3.11")

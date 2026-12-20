@@ -18,6 +18,7 @@ export default {
   'design-first-agent': 'Design-first A2A agent',
   'support-triage-in-crewai': 'Support triage in CrewAI',
   'design-first-mcp': 'From an A2D design to a governed MCP tool',
+  'governed-ci': 'A governed CI pipeline',
   'nightly-batch': 'Nightly batch',
   'internal-copilot': 'Internal copilot',
 }
