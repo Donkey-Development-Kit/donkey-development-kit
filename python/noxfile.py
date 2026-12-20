@@ -695,6 +695,13 @@ def support_triage_tutorial(session: nox.Session) -> None:
     )
     with session.chdir(shipped):
         session.run("python", "-m", "pytest", "-q", "test_tools.py")
+    # The "Support triage in LangGraph" framework tutorial (#2039): the same job with a
+    # hand-built StateGraph. Its own triage.py, so mypy runs separately from Path 1's.
+    graph = "examples/tutorials/support-triage/langgraph"
+    session.run("mypy", f"{graph}/triage.py", f"{graph}/test_triage.py")
+    with session.chdir(graph):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
 
 
 @nox.session(name="openai-agents-demo", python="3.11")

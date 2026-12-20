@@ -863,7 +863,8 @@ jobs:
     # use. Then its Path 3 (Shipped) project in .../shipped/: the MCP tool server
     # in memory, `donkey scan`, a dry-run `donkey publish` and the agent's call
     # through a simulated gateway catalog. Runs on a clean runner: no credentials,
-    # no gateway, no Heroku.
+    # no gateway, no Heroku. Also .../langgraph/ (#2039): the "Support triage in
+    # LangGraph" framework tutorial, run the same way (pytest, then donkey test).
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

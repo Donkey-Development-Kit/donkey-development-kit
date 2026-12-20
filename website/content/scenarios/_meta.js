@@ -1,6 +1,7 @@
 export default {
   index: 'Overview',
   'support-triage': 'Support triage',
+  'support-triage-langgraph': 'Support triage in LangGraph',
   'support-triage-agents-sdk': 'Support triage (Agents SDK)',
   'support-triage-adk': 'Support triage (Google ADK)',
   'support-triage-strands': 'Support triage (Strands Agents)',

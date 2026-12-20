@@ -23,6 +23,7 @@ sits next to the docs page it relates to.
 
 - [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4): Tutorial, 3:30. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
 - [Support triage, shipped](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-shipped.mp4): Tutorial, 1:41. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+- Support triage in LangGraph: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-langgraph](https://docs.donkey-kit.dev/scenarios/support-triage-langgraph.md)
 
 ## Connect
 
