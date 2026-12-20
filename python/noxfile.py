@@ -169,6 +169,7 @@ CI_INSTALLS: dict[str, str | None] = {
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,cli,openai-agents,local,otel]" --group dev '
         "-c constraints/support-triage-openai-agents-tutorial-py3.11.txt"
+    ),
     "support-triage-llamaindex-tutorial": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,cli,llamaindex,local,otel]" --group dev '
