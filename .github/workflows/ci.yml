@@ -897,6 +897,14 @@ jobs:
     # `donkey publish --dry-run` run for real on a scratch copy. The real `publish`
     # and `verify` need a sandbox org and are not run here. No credentials, no
     # gateway, no Heroku.
+  a2a-callable-tutorial:
+    # #2048: the "Make your agent callable by other agents" tutorial project in
+    # python/examples/tutorials/a2a-callable/. The support-triage agent is an
+    # @donkey.agent served by `donkey dev` behind its simulated ingress; a second
+    # "router" agent calls it with donkey.a2a.send(), and its pytest triggers the
+    # ingress refusals (pii_block, request_limit) and the outbound simulate_a2a()
+    # ones and asserts each is handled. Runs on a clean runner: no credentials, no
+    # gateway, no Heroku. `donkey expose` against a real org is not run here.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -914,6 +922,10 @@ jobs:
           restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
       # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
       - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,local,otel]" --group dev -c constraints/ship-agent-tutorial-py3.11.txt
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/a2a-callable-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,local,a2a]" --group dev -c constraints/a2a-callable-tutorial-py3.11.txt
       - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -955,6 +967,8 @@ jobs:
           key: ${{ steps.pip-cache.outputs.cache-primary-key }}
       - name: run the tutorial project against donkey mock, then donkey test
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-agent-framework-tutorial
+      - name: run the tutorial project against the simulated ingress
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s a2a-callable-tutorial
 
   openai-agents-demo:
     # #223 / BG §1.8: the second deep adapter's worked demo, the counterpart of
@@ -1839,6 +1853,7 @@ jobs:
       - support-triage-openai-agents-tutorial
       - ship-agent-tutorial
       - support-triage-agent-framework-tutorial
+      - a2a-callable-tutorial
       - openai-agents-demo
       - adk-demo
       - support-triage-adk-tutorial

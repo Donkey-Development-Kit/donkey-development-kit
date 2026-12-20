@@ -244,6 +244,11 @@ _COMBOS: tuple[Combo, ...] = (
         True,
         ("3.11",),
         "governed-ci-tutorial",
+        "a2a-callable-tutorial",
+        ("llm", "cli", "local", "a2a"),
+        True,
+        ("3.11",),
+        "a2a-callable-tutorial",
     ),
     Combo(
         "openai-agents-demo",

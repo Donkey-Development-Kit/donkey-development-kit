@@ -122,6 +122,13 @@
     "page": "/scenarios/design-first-mcp",
     "issue": 2050
   },
+  "ddk-tutorial-a2a-callable": {
+    "title": "Make your agent callable by other agents",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-callable",
+    "issue": 2048
+  },
   "ddk-why-gateway-aware": {
     "title": "Why gateway-aware agents?",
     "module": "Get started",
