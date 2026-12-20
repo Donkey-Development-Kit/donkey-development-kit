@@ -199,6 +199,8 @@ _COMBOS: tuple[Combo, ...] = (
         True,
         ("3.11",),
         "support-triage-openai-agents-tutorial",
+    ),
+    Combo(
         "ship-agent-tutorial",
         ("llm", "cli", "local", "otel"),
         True,
