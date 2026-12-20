@@ -19,6 +19,7 @@ export default {
   'support-triage-in-crewai': 'Support triage in CrewAI',
   'design-first-mcp': 'From an A2D design to a governed MCP tool',
   'governed-ci': 'A governed CI pipeline',
+  'support-triage-callable': 'Make your agent callable',
   'nightly-batch': 'Nightly batch',
   'internal-copilot': 'Internal copilot',
 }

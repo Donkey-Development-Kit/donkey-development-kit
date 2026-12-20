@@ -33,6 +33,7 @@ sits next to the docs page it relates to.
 - Support triage in Microsoft Agent Framework: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-agent-framework](https://docs.donkey-kit.dev/scenarios/support-triage-in-agent-framework.md)
 - Support triage in CrewAI: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-crewai](https://docs.donkey-kit.dev/scenarios/support-triage-in-crewai.md)
 - From an A2D design to a governed MCP tool: Tutorial, Coming soon. Related docs: [/scenarios/design-first-mcp](https://docs.donkey-kit.dev/scenarios/design-first-mcp.md)
+- Make your agent callable by other agents: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-callable](https://docs.donkey-kit.dev/scenarios/support-triage-callable.md)
 - From an A2D design to a governed A2A agent: Tutorial, Coming soon. Related docs: [/scenarios/design-first-agent](https://docs.donkey-kit.dev/scenarios/design-first-agent.md)
 - A governed CI pipeline: Tutorial, Coming soon. Related docs: [/scenarios/governed-ci](https://docs.donkey-kit.dev/scenarios/governed-ci.md)
 

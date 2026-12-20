@@ -1478,6 +1478,39 @@ jobs:
       - name: run the PR-side pipeline commands offline, then check the workflow files
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s governed-ci-tutorial
 
+  a2a-callable-tutorial:
+    # #2048: the "Make your agent callable by other agents" tutorial project in
+    # python/examples/tutorials/a2a-callable/. The support-triage agent is an
+    # @donkey.agent served by `donkey dev` behind its simulated ingress; a second
+    # "router" agent calls it with donkey.a2a.send(), and its pytest triggers the
+    # ingress refusals (pii_block, request_limit) and the outbound simulate_a2a()
+    # ones and asserts each is handled. Runs on a clean runner: no credentials, no
+    # gateway, no Heroku. `donkey expose` against a real org is not run here.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/a2a-callable-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,local,a2a]" --group dev -c constraints/a2a-callable-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project against the simulated ingress
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s a2a-callable-tutorial
+
   # The nightly framework matrix (§8.4) is .github/workflows/nightly-matrix.yml.
   # It resolves fresh against the newest upstream releases: `matrix` re-checks
   # LangGraph, the OpenAI Agents SDK, Google ADK, Strands Agents and Microsoft
@@ -1853,6 +1886,7 @@ jobs:
       - support-triage-crewai-tutorial
       - design-first-mcp-tutorial
       - governed-ci-tutorial
+      - a2a-callable-tutorial
       - docs-llms-drift
       - docs-site
       - renovate-config

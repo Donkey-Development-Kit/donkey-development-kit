@@ -210,6 +210,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,cli,langgraph,local,otel]" --group dev '
         "-c constraints/governed-ci-tutorial-py3.11.txt"
     ),
+    "a2a-callable-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,local,a2a]" --group dev '
+        "-c constraints/a2a-callable-tutorial-py3.11.txt"
+    ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
@@ -908,6 +913,20 @@ def governed_ci_tutorial(session: nox.Session) -> None:
     with session.chdir(project):
         session.run("python", "-m", "pytest", "-q", "test_pipeline.py")
         session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="a2a-callable-tutorial", python="3.11")
+def a2a_callable_tutorial(session: nox.Session) -> None:
+    """The "Make your agent callable by other agents" tutorial project (#2048): the
+    support-triage agent served behind `donkey dev`'s simulated ingress, a second
+    "router" agent calling it with `donkey.a2a.send()`, and the refusals the A2A docs
+    show handled. All offline: no gateway, no credentials, no network beyond loopback."""
+    _install(session, "a2a-callable-tutorial")
+    project = "examples/tutorials/a2a-callable"
+    files = [f"{project}/triage_agent.py", f"{project}/router.py", f"{project}/test_callable.py"]
+    session.run("mypy", *files)
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_callable.py")
 
 
 @nox.session(name="openai-agents-demo", python="3.11")

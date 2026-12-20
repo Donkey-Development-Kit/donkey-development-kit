@@ -94,6 +94,7 @@
   "scenarios/support-triage-agent-framework.md",
   "scenarios/support-triage-agents-sdk.md",
   "scenarios/support-triage-anthropic.md",
+  "scenarios/support-triage-callable.md",
   "scenarios/support-triage-in-adk.md",
   "scenarios/support-triage-in-agent-framework.md",
   "scenarios/support-triage-in-anthropic.md",
