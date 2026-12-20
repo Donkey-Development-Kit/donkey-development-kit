@@ -229,6 +229,8 @@ _COMBOS: tuple[Combo, ...] = (
         True,
         ("3.11",),
         "support-triage-crewai-tutorial",
+    ),
+    Combo(
         "design-first-mcp-tutorial",
         ("llm", "cli", "langgraph", "local", "otel"),
         True,
