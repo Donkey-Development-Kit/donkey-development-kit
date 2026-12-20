@@ -80,6 +80,13 @@
     "page": "/scenarios/support-triage-in-llamaindex",
     "issue": 2046
   },
+  "ddk-tutorial-support-triage-anthropic": {
+    "title": "Support triage in the Anthropic SDK",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-anthropic",
+    "issue": 2044
+  },
   "ddk-why-gateway-aware": {
     "title": "Why gateway-aware agents?",
     "module": "Get started",

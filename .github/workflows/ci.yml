@@ -1142,6 +1142,40 @@ jobs:
       - name: run and conformance-test the Scenario-A demo
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s anthropic-demo
 
+  support-triage-anthropic-tutorial:
+    # #2044: the "Support triage in the Anthropic SDK" framework tutorial in
+    # python/examples/tutorials/support-triage/anthropic/. The same job as the
+    # LangGraph tutorial: five tickets through a native AsyncAnthropic client and a
+    # small tool-use loop against `donkey mock`'s pii_block:every=5 scenario (the
+    # ticket with an SSN is masked and resent by a refusal handler), its pytest
+    # starts `donkey mock` itself, and `donkey test` then runs the conformance suite
+    # over the same build() factory. Runs on a clean runner: no credentials, no
+    # gateway, no Heroku. The lock pins one anthropic major (2.x, the current one).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/support-triage-anthropic-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,anthropic,local,otel]" --group dev -c constraints/support-triage-anthropic-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project against donkey mock, then donkey test
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-anthropic-tutorial
+
   llamaindex-demo:
     # #2137 / BG §1.8: the seventh deep adapter's worked demo, the counterpart of
     # anthropic-demo. examples/llamaindex/main.py triages the same five support
@@ -1576,6 +1610,7 @@ jobs:
       - support-triage-strands-tutorial
       - agent-framework-demo
       - anthropic-demo
+      - support-triage-anthropic-tutorial
       - llamaindex-demo
       - support-triage-llamaindex-tutorial
       - docs-llms-drift

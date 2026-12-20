@@ -4,6 +4,7 @@ export default {
   'support-triage-langgraph': 'Support triage in LangGraph',
   'support-triage-in-openai-agents': 'Support triage in the OpenAI Agents SDK',
   'support-triage-in-llamaindex': 'Support triage in LlamaIndex',
+  'support-triage-in-anthropic': 'Support triage in the Anthropic SDK',
   'support-triage-agents-sdk': 'Support triage (Agents SDK)',
   'support-triage-adk': 'Support triage (Google ADK)',
   'support-triage-strands': 'Support triage (Strands Agents)',
