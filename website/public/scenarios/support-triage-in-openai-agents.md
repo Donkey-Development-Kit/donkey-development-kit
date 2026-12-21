@@ -13,7 +13,7 @@ project is `python/examples/tutorials/support-triage/openai-agents/` in the SDK
 repository. For the shorter demo of the same job with a built-in simulator and a span
 collector, see [Support triage with the OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md).
 
-Video (coming soon): Support triage in the OpenAI Agents SDK
+Video: [Support triage in the OpenAI Agents SDK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-openai-agents.mp4) (4:14)
 
 ## What it demonstrates
 

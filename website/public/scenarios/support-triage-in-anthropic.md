@@ -14,7 +14,7 @@ project is `python/examples/tutorials/support-triage/anthropic/` in the SDK
 repository. For the shorter version of the same job with no tool or handler, see
 [Support triage with the Anthropic SDK](https://docs.donkey-kit.dev/scenarios/support-triage-anthropic.md).
 
-Video (coming soon): Support triage in the Anthropic SDK
+Video: [Support triage in the Anthropic SDK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-anthropic.mp4) (4:50)
 
 ## What it demonstrates
 

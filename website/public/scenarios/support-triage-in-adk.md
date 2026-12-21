@@ -13,7 +13,7 @@ project is `python/examples/tutorials/support-triage/adk/` in the SDK
 repository. For the demo version of the same job, with a local span collector, see
 [Support triage with Google ADK](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md).
 
-Video (coming soon): Support triage in Google ADK
+Video: [Support triage in Google ADK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-adk.mp4) (4:26)
 
 ## What it demonstrates
 

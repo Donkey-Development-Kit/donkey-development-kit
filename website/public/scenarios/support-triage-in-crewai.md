@@ -14,7 +14,7 @@ project is `python/examples/tutorials/support-triage/crewai/` in the SDK
 repository. For the LangGraph version of the same job, whose refusal handler
 masks and resends inside the SDK, see [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md).
 
-Video (coming soon): Support triage in CrewAI
+Video: [Support triage in CrewAI](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-crewai.mp4) (4:35)
 
   **CrewAI is supported at `connection_kwargs()` only, and that changes one
   step.** CrewAI's native OpenAI provider builds its own HTTP client, so no
