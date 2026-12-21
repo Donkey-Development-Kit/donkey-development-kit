@@ -180,6 +180,13 @@ because its moderation service was unreachable, and DDK raises
 the categories and thresholds in API Manager (for Model Armor, the template's
 filters in Google Cloud).
 
+Google Model Armor Guardrails 1.1.0 adds an `authMode` setting for how the
+policy authenticates to Model Armor. The default is a service-account key. The
+`Metadata Server` mode uses the gateway's own Google identity, so it applies
+only where the gateway runs on GKE, Compute Engine or Cloud Run. The `403` and
+`503` contract above is unchanged in 1.1.0 according to the policy source. The
+live capture is on 1.0.0.
+
 ## CrowdStrike AIDR Guardrails
 
 Policy-source
