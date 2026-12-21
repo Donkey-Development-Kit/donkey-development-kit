@@ -192,13 +192,48 @@
   },
   "ddk-tutorial-support-triage": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 209.7,
-   "mb": 4.8
+   "dur": 261.9,
+   "mb": 6.2
+  },
+  "ddk-tutorial-support-triage-adk": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 266.1,
+   "mb": 6.0
+  },
+  "ddk-tutorial-support-triage-agent-framework": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 223.8,
+   "mb": 5.0
+  },
+  "ddk-tutorial-support-triage-anthropic": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 289.6,
+   "mb": 6.4
+  },
+  "ddk-tutorial-support-triage-crewai": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 275.3,
+   "mb": 5.8
+  },
+  "ddk-tutorial-support-triage-llamaindex": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 222.4,
+   "mb": 5.0
+  },
+  "ddk-tutorial-support-triage-openai-agents": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 253.7,
+   "mb": 5.8
   },
   "ddk-tutorial-support-triage-shipped": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 101.4,
    "mb": 1.5
+  },
+  "ddk-tutorial-support-triage-strands": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 230.6,
+   "mb": 5.1
   },
   "ddk-typed-refusals": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
