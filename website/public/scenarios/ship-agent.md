@@ -16,7 +16,7 @@ The finished project is `python/examples/tutorials/ship-agent/` in the SDK
 repository. The same agent runs in the other support-triage tutorials, so you
 can compare the paths: see [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md).
 
-Video (coming soon): From an existing agent to an Exchange asset
+Video: [From an existing agent to an Exchange asset](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-ship-agent.mp4) (2:32)
 
 ## What it demonstrates
 
