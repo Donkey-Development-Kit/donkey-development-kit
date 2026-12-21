@@ -13,7 +13,7 @@ The finished project is `python/examples/tutorials/a2a-callable/` in the SDK
 repository. It uses the same five tickets as the other
 [support-triage tutorials](https://docs.donkey-kit.dev/scenarios/support-triage.md), so the paths compare.
 
-Video (coming soon): Make your agent callable by other agents
+Video: [Make your agent callable by other agents](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-a2a-callable.mp4) (2:01)
 
 ## What it demonstrates
 
