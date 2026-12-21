@@ -13,7 +13,7 @@ project is `python/examples/tutorials/support-triage/agent-framework/` in the SD
 repository. For the demo version of the same job, with a bundled OTLP collector, see
 [Support triage with Microsoft Agent Framework](https://docs.donkey-kit.dev/scenarios/support-triage-agent-framework.md).
 
-Video (coming soon): Support triage in Microsoft Agent Framework
+Video: [Support triage in Microsoft Agent Framework](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-agent-framework.mp4) (3:44)
 
 ## What it demonstrates
 

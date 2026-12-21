@@ -13,7 +13,7 @@ project is `python/examples/tutorials/support-triage/strands/` in the SDK
 repository. For the shorter demo version of the same job, see
 [Support triage (Strands Agents)](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md).
 
-Video (coming soon): Support triage in Strands
+Video: [Support triage in Strands](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-strands.mp4) (3:51)
 
 ## What it demonstrates
 

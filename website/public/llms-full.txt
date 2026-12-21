@@ -12426,7 +12426,7 @@ only — no Anypoint credentials, no real gateway — exercising the governance
 pieces below. The finished project is
 `python/examples/tutorials/support-triage/local/` in the SDK repository.
 
-Video: [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4) (3:30)
+Video: [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4) (4:22)
 
 ## What it demonstrates
 
@@ -12828,7 +12828,7 @@ project is `python/examples/tutorials/support-triage/openai-agents/` in the SDK
 repository. For the shorter demo of the same job with a built-in simulator and a span
 collector, see [Support triage with the OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md).
 
-Video (coming soon): Support triage in the OpenAI Agents SDK
+Video: [Support triage in the OpenAI Agents SDK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-openai-agents.mp4) (4:14)
 
 ## What it demonstrates
 
@@ -12978,7 +12978,7 @@ project is `python/examples/tutorials/support-triage/llamaindex/` in the SDK
 repository. For the shorter, completion-only version of the same job, see
 [Support triage with LlamaIndex](https://docs.donkey-kit.dev/scenarios/support-triage-llamaindex.md).
 
-Video (coming soon): Support triage in LlamaIndex
+Video: [Support triage in LlamaIndex](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-llamaindex.mp4) (3:42)
 
 ## What it demonstrates
 
@@ -13127,7 +13127,7 @@ project is `python/examples/tutorials/support-triage/anthropic/` in the SDK
 repository. For the shorter version of the same job with no tool or handler, see
 [Support triage with the Anthropic SDK](https://docs.donkey-kit.dev/scenarios/support-triage-anthropic.md).
 
-Video (coming soon): Support triage in the Anthropic SDK
+Video: [Support triage in the Anthropic SDK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-anthropic.mp4) (4:50)
 
 ## What it demonstrates
 
@@ -13291,7 +13291,7 @@ project is `python/examples/tutorials/support-triage/agent-framework/` in the SD
 repository. For the demo version of the same job, with a bundled OTLP collector, see
 [Support triage with Microsoft Agent Framework](https://docs.donkey-kit.dev/scenarios/support-triage-agent-framework.md).
 
-Video (coming soon): Support triage in Microsoft Agent Framework
+Video: [Support triage in Microsoft Agent Framework](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-agent-framework.mp4) (3:44)
 
 ## What it demonstrates
 
@@ -13593,7 +13593,7 @@ project is `python/examples/tutorials/support-triage/adk/` in the SDK
 repository. For the demo version of the same job, with a local span collector, see
 [Support triage with Google ADK](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md).
 
-Video (coming soon): Support triage in Google ADK
+Video: [Support triage in Google ADK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-adk.mp4) (4:26)
 
 ## What it demonstrates
 
@@ -14099,7 +14099,7 @@ project is `python/examples/tutorials/support-triage/strands/` in the SDK
 repository. For the shorter demo version of the same job, see
 [Support triage (Strands Agents)](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md).
 
-Video (coming soon): Support triage in Strands
+Video: [Support triage in Strands](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-strands.mp4) (3:51)
 
 ## What it demonstrates
 
@@ -15265,7 +15265,7 @@ project is `python/examples/tutorials/support-triage/crewai/` in the SDK
 repository. For the LangGraph version of the same job, whose refusal handler
 masks and resends inside the SDK, see [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md).
 
-Video (coming soon): Support triage in CrewAI
+Video: [Support triage in CrewAI](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-crewai.mp4) (4:35)
 
   **CrewAI is supported at `connection_kwargs()` only, and that changes one
   step.** CrewAI's native OpenAI provider builds its own HTTP client, so no
@@ -20363,17 +20363,17 @@ sits next to the docs page it relates to.
 
 ## Tutorials
 
-- [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4): Tutorial, 3:30. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+- [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4): Tutorial, 4:22. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
 - [Support triage, shipped](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-shipped.mp4): Tutorial, 1:41. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
 - Support triage in LangGraph: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-langgraph](https://docs.donkey-kit.dev/scenarios/support-triage-langgraph.md)
-- Support triage in the OpenAI Agents SDK: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-openai-agents](https://docs.donkey-kit.dev/scenarios/support-triage-in-openai-agents.md)
-- Support triage in Strands: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-strands](https://docs.donkey-kit.dev/scenarios/support-triage-in-strands.md)
-- Support triage in LlamaIndex: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-llamaindex](https://docs.donkey-kit.dev/scenarios/support-triage-in-llamaindex.md)
-- Support triage in the Anthropic SDK: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-anthropic](https://docs.donkey-kit.dev/scenarios/support-triage-in-anthropic.md)
+- [Support triage in the OpenAI Agents SDK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-openai-agents.mp4): Tutorial, 4:14. Related docs: [/scenarios/support-triage-in-openai-agents](https://docs.donkey-kit.dev/scenarios/support-triage-in-openai-agents.md)
+- [Support triage in Strands](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-strands.mp4): Tutorial, 3:51. Related docs: [/scenarios/support-triage-in-strands](https://docs.donkey-kit.dev/scenarios/support-triage-in-strands.md)
+- [Support triage in LlamaIndex](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-llamaindex.mp4): Tutorial, 3:42. Related docs: [/scenarios/support-triage-in-llamaindex](https://docs.donkey-kit.dev/scenarios/support-triage-in-llamaindex.md)
+- [Support triage in the Anthropic SDK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-anthropic.mp4): Tutorial, 4:50. Related docs: [/scenarios/support-triage-in-anthropic](https://docs.donkey-kit.dev/scenarios/support-triage-in-anthropic.md)
 - From an existing agent to an Exchange asset: Tutorial, Coming soon. Related docs: [/scenarios/ship-agent](https://docs.donkey-kit.dev/scenarios/ship-agent.md)
-- Support triage in Google ADK: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-adk](https://docs.donkey-kit.dev/scenarios/support-triage-in-adk.md)
-- Support triage in Microsoft Agent Framework: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-agent-framework](https://docs.donkey-kit.dev/scenarios/support-triage-in-agent-framework.md)
-- Support triage in CrewAI: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-in-crewai](https://docs.donkey-kit.dev/scenarios/support-triage-in-crewai.md)
+- [Support triage in Google ADK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-adk.mp4): Tutorial, 4:26. Related docs: [/scenarios/support-triage-in-adk](https://docs.donkey-kit.dev/scenarios/support-triage-in-adk.md)
+- [Support triage in Microsoft Agent Framework](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-agent-framework.mp4): Tutorial, 3:44. Related docs: [/scenarios/support-triage-in-agent-framework](https://docs.donkey-kit.dev/scenarios/support-triage-in-agent-framework.md)
+- [Support triage in CrewAI](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-crewai.mp4): Tutorial, 4:35. Related docs: [/scenarios/support-triage-in-crewai](https://docs.donkey-kit.dev/scenarios/support-triage-in-crewai.md)
 - From an A2D design to a governed MCP tool: Tutorial, Coming soon. Related docs: [/scenarios/design-first-mcp](https://docs.donkey-kit.dev/scenarios/design-first-mcp.md)
 - Make your agent callable by other agents: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-callable](https://docs.donkey-kit.dev/scenarios/support-triage-callable.md)
 - From an A2D design to a governed A2A agent: Tutorial, Coming soon. Related docs: [/scenarios/design-first-agent](https://docs.donkey-kit.dev/scenarios/design-first-agent.md)

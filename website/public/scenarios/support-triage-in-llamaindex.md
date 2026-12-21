@@ -13,7 +13,7 @@ project is `python/examples/tutorials/support-triage/llamaindex/` in the SDK
 repository. For the shorter, completion-only version of the same job, see
 [Support triage with LlamaIndex](https://docs.donkey-kit.dev/scenarios/support-triage-llamaindex.md).
 
-Video (coming soon): Support triage in LlamaIndex
+Video: [Support triage in LlamaIndex](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-llamaindex.mp4) (3:42)
 
 ## What it demonstrates
 

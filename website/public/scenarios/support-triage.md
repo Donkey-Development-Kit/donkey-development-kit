@@ -14,7 +14,7 @@ only — no Anypoint credentials, no real gateway — exercising the governance
 pieces below. The finished project is
 `python/examples/tutorials/support-triage/local/` in the SDK repository.
 
-Video: [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4) (3:30)
+Video: [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4) (4:22)
 
 ## What it demonstrates
 
