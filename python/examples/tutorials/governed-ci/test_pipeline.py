@@ -29,6 +29,9 @@ from donkey_kit import Donkey, PIIDetected
 
 HERE = Path(__file__).parent
 REPO = HERE.parents[3]
+# Inside the SDK checkout the shipped action is next to python/; a project copied out of it
+# (a recording workspace, a template) has no action to compare against.
+IN_SDK_CHECKOUT = HERE.parent.name == "tutorials" and HERE.parents[1].name == "examples"
 DONKEY = shutil.which("donkey") or "donkey"
 ORG = "00000000-0000-4000-8000-000000000000"
 
@@ -153,6 +156,10 @@ def test_no_step_swallows_an_exit_code(name: str) -> None:
             assert "|| true" not in run and "set +e" not in run
 
 
+@pytest.mark.skipif(
+    not IN_SDK_CHECKOUT,
+    reason="the project is outside the SDK checkout, so there is no shipped action to compare",
+)
 def test_the_action_step_uses_the_action_the_repository_ships() -> None:
     shipped: dict[str, Any] = yaml.safe_load((REPO / "action" / "action.yml").read_text())
     steps = _steps(_workflow("release.yml"), "release")
