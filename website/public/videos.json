@@ -190,6 +190,11 @@
    "dur": 238.2,
    "mb": 4.0
   },
+  "ddk-tutorial-ship-agent": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 152.4,
+   "mb": 3.2
+  },
   "ddk-tutorial-support-triage": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 261.9,
