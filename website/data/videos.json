@@ -440,5 +440,12 @@
     "tag": "Tutorial",
     "page": "/scenarios/governed-ci",
     "issue": 2049
+  },
+  "ddk-tutorial-internal-copilot": {
+    "title": "Internal copilot, end to end",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/internal-copilot",
+    "issue": 2038
   }
 }
