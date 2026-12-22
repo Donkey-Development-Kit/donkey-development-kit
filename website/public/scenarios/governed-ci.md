@@ -15,7 +15,7 @@ gate between them is a process exit code:
   [scan-and-publish action](https://docs.donkey-kit.dev/registry/publish/ci.md#from-github-actions)) and
   `donkey verify` checks the published version against its live side.
 
-Video (coming soon): A governed CI pipeline
+Video: [A governed CI pipeline](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-governed-ci.mp4) (1:38)
 
 The finished project is `python/examples/tutorials/governed-ci/` in the SDK
 repository: the agent (`triage.py`), its `.donkey-kit.toml`, the two workflow
