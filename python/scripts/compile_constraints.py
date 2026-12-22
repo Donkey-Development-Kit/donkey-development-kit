@@ -208,6 +208,13 @@ _COMBOS: tuple[Combo, ...] = (
         "ship-agent-tutorial",
     ),
     Combo(
+        "nightly-batch-tutorial",
+        ("llm", "cli", "local", "otel"),
+        True,
+        ("3.11",),
+        "nightly-batch-tutorial",
+    ),
+    Combo(
         "support-triage-agent-framework-tutorial",
         ("llm", "cli", "agent_framework", "local", "otel"),
         True,
