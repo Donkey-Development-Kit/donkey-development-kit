@@ -35,7 +35,7 @@ sits next to the docs page it relates to.
 - From an A2D design to a governed MCP tool: Tutorial, Coming soon. Related docs: [/scenarios/design-first-mcp](https://docs.donkey-kit.dev/scenarios/design-first-mcp.md)
 - [Make your agent callable by other agents](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-a2a-callable.mp4): Tutorial, 2:01. Related docs: [/scenarios/support-triage-callable](https://docs.donkey-kit.dev/scenarios/support-triage-callable.md)
 - From an A2D design to a governed A2A agent: Tutorial, Coming soon. Related docs: [/scenarios/design-first-agent](https://docs.donkey-kit.dev/scenarios/design-first-agent.md)
-- A governed CI pipeline: Tutorial, Coming soon. Related docs: [/scenarios/governed-ci](https://docs.donkey-kit.dev/scenarios/governed-ci.md)
+- [A governed CI pipeline](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-governed-ci.mp4): Tutorial, 1:38. Related docs: [/scenarios/governed-ci](https://docs.donkey-kit.dev/scenarios/governed-ci.md)
 
 ## Connect
 

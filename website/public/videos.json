@@ -195,6 +195,11 @@
    "dur": 120.7,
    "mb": 2.9
   },
+  "ddk-tutorial-governed-ci": {
+   "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
+   "dur": 97.9,
+   "mb": 1.7
+  },
   "ddk-tutorial-ship-agent": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
    "dur": 152.4,
