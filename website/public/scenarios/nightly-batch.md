@@ -63,7 +63,7 @@ not each batch, so the request that would cross the reserve is never sent. On
 `BudgetReserveReached` you wait for the window and retry the same record when
 `.reset_at` is known. If it is unknown, propagate the signal instead of retrying
 at zero delay. A batch is checkpointed only once every record in it has succeeded.
-This is the code in [`python/examples/tutorials/nightly-batch/enrich.py`](https://github.com/Donkey-Development-Kit/donkey-development-kit/tree/develop/python/examples/tutorials/nightly-batch),
+This is the code in [`python/examples/tutorials/nightly-batch/enrich.py`](https://github.com/Donkey-Development-Kit/donkey-development-kit/tree/main/python/examples/tutorials/nightly-batch),
 which the scenario runs:
 
 ```python
