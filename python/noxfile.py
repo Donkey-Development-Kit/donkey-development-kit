@@ -180,6 +180,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,cli,local,otel]" --group dev '
         "-c constraints/ship-agent-tutorial-py3.11.txt"
     ),
+    "nightly-batch-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,local,otel]" --group dev '
+        "-c constraints/nightly-batch-tutorial-py3.11.txt"
+    ),
     "support-triage-adk-tutorial": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,cli,adk,local,otel]" --group dev '
@@ -774,6 +779,19 @@ def support_triage_openai_agents_tutorial(session: nox.Session) -> None:
     with session.chdir(project):
         session.run("python", "-m", "pytest", "-q", "test_triage.py")
         session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="nightly-batch-tutorial", python="3.11")
+def nightly_batch_tutorial(session: nox.Session) -> None:
+    """The "Nightly batch" tutorial's Path 1 (Local) project (#2037): records are enriched
+    against `donkey mock`'s budget scenario. The loop paces each request, waits for the
+    window to reset and finishes without a 429; its pytest covers both the first run and a
+    rerun that resumes from the checkpoint."""
+    _install(session, "nightly-batch-tutorial")
+    project = "examples/tutorials/nightly-batch"
+    session.run("mypy", f"{project}/enrich.py", f"{project}/test_nightly_batch.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_nightly_batch.py")
 
 
 @nox.session(name="ship-agent-tutorial", python="3.11")

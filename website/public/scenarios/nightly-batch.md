@@ -58,31 +58,34 @@ python enrich.py
 
 ## The batch loop
 
-The pacing and resume logic is a handful of lines. `pace()` guards each batch;
-on `BudgetReserveReached` you wait for the window and continue from where you
-left off when `.reset_at` is known. If it is unknown, propagate the signal
-instead of retrying at zero delay:
+The pacing and resume logic is a handful of lines. `pace()` guards each request,
+not each batch, so the request that would cross the reserve is never sent. On
+`BudgetReserveReached` you wait for the window and retry the same record when
+`.reset_at` is known. If it is unknown, propagate the signal instead of retrying
+at zero delay. A batch is checkpointed only once every record in it has succeeded.
+This is the code in [`python/examples/tutorials/nightly-batch/enrich.py`](https://github.com/Donkey-Development-Kit/donkey-development-kit/tree/main/python/examples/tutorials/nightly-batch),
+which the scenario runs:
 
 ```python
-import asyncio
-from donkey_kit import Donkey, BudgetReserveReached
+from donkey_kit import BudgetReserveReached, Donkey
 
-async def enrich_all(records, enrich):
-    async with Donkey.from_env() as donkey:
-        i = 0
-        while i < len(records):
-            batch = records[i : i + 200]
-            try:
-                async with donkey.budget.pace(reserve=0.05):
-                    await enrich(donkey, batch)
-            except BudgetReserveReached as exc:
-                # We're within 5% of the window's limit — don't take the 429.
-                if exc.reset_at is None:
-                    raise  # waiting cannot make progress without a reset time
-                await donkey.budget.wait_for_reset()   # sleeps until reset_at
-                continue                                # retry the same batch
-            checkpoint(batch)                           # only advance on success
-            i += 200
+async def enrich_all(donkey, client, todo, out):
+    waits = 0
+    for start in range(0, len(todo), BATCH):
+        rows = []
+        for record in todo[start : start + BATCH]:
+            while True:
+                try:
+                    rows.append(await enrich_one(donkey, client, record))  # paced per request
+                    break
+                except BudgetReserveReached as exc:
+                    # We're within 5% of the window's limit — don't take the 429.
+                    if exc.reset_at is None:
+                        raise  # waiting cannot make progress without a reset time
+                    waits += 1
+                    await donkey.budget.wait_for_reset(window=exc.window)
+        checkpoint(out, rows)  # only advance once the batch is complete
+    return waits
 ```
 
   `pace(reserve=0.05)` raises `BudgetReserveReached` **before** issuing the
