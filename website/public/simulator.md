@@ -2,7 +2,7 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4) (3:05)
+Video: [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4) (3:03)
 
 Nobody can make the production gateway emit a PII block on cue, so the branch
 of your agent that handles `PIIDetected` usually runs for the first time on a
