@@ -2,7 +2,7 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4) (3:47)
+Video: [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4) (3:57)
 
 The proxy doesn't just pass model calls through — it enforces policy. When it
 rejects a call, DDK turns the response into a **typed exception** so you
@@ -30,7 +30,7 @@ For what each model policy means for your code, policy by policy, see
 | Agent kill switch | `403` | nested `{"error":{code:"agent_killed"}}`, **no** `type`, **no** `www-authenticate` | `AgentKilled` |
 | Injection protection | `400` | header `x-injection-protection: blocked` (**not** the status) | `PromptInjectionBlocked` |
 | Regex prompt guard | `403` | top-level `matched_patterns` list (flat `error`) | `PromptInjectionBlocked` (`policy="regex-prompt-guard"`) |
-| LLM Gateway v2 Prompt Guard | `403` | OpenAI: flat `error` + `code: "prompt_blocked"`. Anthropic / Gemini: nested `permission_error` / `PERMISSION_DENIED` with the fixed message "The request was blocked by a content policy." No header, and no rule name. Read from the policy's source, not captured from a live gateway. The fail-closed `503` (`guard_unavailable`) is `UpstreamModelError` | `PromptInjectionBlocked` (`policy="llm-v2-prompt-guard"`) |
+| LLM Gateway v2 Prompt Guard | `403` | OpenAI: flat `error` + `code: "prompt_blocked"`. Anthropic / Gemini: nested `permission_error` / `PERMISSION_DENIED` with the fixed message "The request was blocked by a content policy." No header, and no rule name; a regex match and a classification match answer alike. Captured live in all three formats. The fail-closed `503` (`guard_unavailable`) is `UpstreamModelError` | `PromptInjectionBlocked` (`policy="llm-v2-prompt-guard"`) |
 | Content safety / guardrails | `403` | header `x-llm-proxy-<vendor>-…-action: reject` (Azure Content Safety / Bedrock Guardrails / Google Model Armor / CrowdStrike AIDR). The CrowdStrike AIDR shape is read from the policy's source, not captured from a live gateway. The same header on a `503` is the policy failing closed (its moderation service was unreachable): an `UpstreamModelError` | `ContentSafetyBlocked` (sets `provider`, parses `categories`) |
 | Token rate limit | `429` | **empty body**; `x-token-limit`/`-remaining`/`-reset` headers (ms) | `TokenBudgetExceeded` (`retry_after` derived) |
 | Model wallet exhausted | `429` | `x-model-wallet-selected` and `retry-after` (seconds), `text/plain` body `{"error":"token rate limit exceeded"}`, **no** `x-token-*` | `WalletExhausted` (`retry_after`, `wallet`) |
