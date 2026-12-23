@@ -7,7 +7,7 @@
   },
   "ddk-a2a-faults": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 292.7,
+   "dur": 290.8,
    "mb": 4.6
   },
   "ddk-a2d-f5-publish": {
@@ -102,8 +102,8 @@
   },
   "ddk-mcp-faults": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 248.5,
-   "mb": 3.6
+   "dur": 249.1,
+   "mb": 3.7
   },
   "ddk-mcp-tools": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
@@ -167,7 +167,7 @@
   },
   "ddk-simulator": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 185.3,
+   "dur": 183.4,
    "mb": 2.8
   },
   "ddk-site-tour": {
@@ -252,7 +252,7 @@
   },
   "ddk-typed-refusals": {
    "base": "https://donkey-development-kit.github.io/donkey-development-kit-videos/v/",
-   "dur": 226.5,
+   "dur": 227.2,
    "mb": 4.0
   },
   "ddk-version-compat": {
