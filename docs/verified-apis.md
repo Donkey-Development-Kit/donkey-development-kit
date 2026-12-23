@@ -312,7 +312,10 @@ checked at the `1.66.0` floor, `2.54.0` and `3.24.0`) and `anthropic`
 floor and `1.11.0`) both check the response header `x-should-retry: false`
 before their default `>=500` retry rule. The governed transport stamps this SDK-facing header on a
 final 4xx and on a 502/504 model POST when its retry decision is `unsafe`.
-It does not claim the gateway emits the header. End-to-end mock-transport tests
+It does not claim the gateway emits the header. The transport also reads the header on
+a retryable response it receives and does not retry one that carries `x-should-retry:
+false` (#2408): the LLM Gateway v2 Prompt Guard answers `503` with it when its
+classifier is unreachable (§4, #2383). End-to-end mock-transport tests
 with default provider retries are in `test_transport.py` and
 `test_anthropic_client_stacks.py`; the shared sync/async policy is covered in
 `test_transport_both_clients.py`.

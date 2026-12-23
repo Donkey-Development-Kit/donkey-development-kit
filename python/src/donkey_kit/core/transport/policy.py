@@ -63,7 +63,7 @@ class Retry:
 @dataclass(frozen=True)
 class Finish:
     """Return this response. ``reason`` says why a retryable status was not
-    retried (``"fallback"``, ``"exhausted"`` or ``"unsafe"``), and is ``None``
+    retried (``"fallback"``, ``"declined"``, ``"exhausted"`` or ``"unsafe"``), and is ``None``
     for every other response."""
 
     reason: str | None = None
@@ -89,7 +89,8 @@ def decide_retry(
     retried with backoff unless the gateway already failed it over (a routing
     fallback: its Enhanced Resilience routing is the first recovery layer, and
     an SDK retry on top multiplies latency, docs/verified-apis.md §3, #309,
-    #183), the retries ran out, or it is a 502/504 on a model ``POST`` that was
+    #183), the gateway said not to repeat it (``x-should-retry: false``, #2408),
+    the retries ran out, or it is a 502/504 on a model ``POST`` that was
     not opted in to the re-send (see :data:`_AMBIGUOUS_STATUS`). ``is_fallback`` is
     definitive-True-only, so a non-proxy 5xx with no routing header still
     retries. Everything else, every 4xx included, finishes (BG §1.2)."""
@@ -102,6 +103,8 @@ def decide_retry(
         return Finish()
     if is_fallback(response):
         return Finish("fallback")
+    if response.headers.get(_SHOULD_RETRY_HEADER, "").strip().lower() == "false":
+        return Finish("declined")
     if (
         status in _AMBIGUOUS_STATUS
         and not cfg.retry_model_calls_on_gateway_errors
