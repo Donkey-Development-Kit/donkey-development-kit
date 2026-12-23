@@ -19,7 +19,7 @@ introduced the policy) — no longer left open as "no URL recorded" (#253):
 |---|---|---|
 | Injection Protection (row 3) | https://docs.mulesoft.com/gateway/latest/policies-included-injection-protection | v1.12.0 |
 | Regex Prompt Guard (row 7) | https://docs.mulesoft.com/gateway/latest/policies-included-regex-prompt-guard | v1.11.4 |
-| LLM Gateway v2 Prompt Guard (row 7, sibling; derived from the policy source, see below) | `llm-v2-in-prompt-guard-policy` 1.0.0, Exchange 2026-12-17 (no public docs page yet) | n/a |
+| LLM Gateway v2 Prompt Guard (row 7, sibling; live capture, see below) | `llm-v2-in-prompt-guard-policy` 1.0.0, Exchange 2026-12-17 (no public docs page yet) | n/a |
 | LLM PII Detection (row 2) | https://docs.mulesoft.com/gateway/latest/policies-included-llm-pii-detection | v1.13.0 |
 | LLM Token Rate Limit (row 1) | https://docs.mulesoft.com/gateway/latest/policies-included-llm-token-rate-limit | v1.11.0 |
 | Azure Content Safety (row 8) | https://docs.mulesoft.com/gateway/latest/policies-included-azure-content-safety | v1.13.0 |
@@ -90,22 +90,29 @@ covers served files. #1184 replaces it with a capture. Its fail-closed `503`
 also sends `action: reject` (reason `auth_failed`, `timeout`, `indeterminate`,
 …) and is typed as row 6.
 
-**LLM Gateway v2 Prompt Guard — VERIFIED (POLICY SOURCE) (#2382, ADR 0016):** a
-row 7 sibling that is **derived from the policy source, not captured**. No DDK
-proxy runs the v2 inbound chain (`llm-v2-in-model-policy` + prompt guard) yet;
-the live capture is #2383. The source is `llm-v2-in-prompt-guard-policy` 1.0.0
-(`implementation/docs/spec.md` "Error responses" and `src/lib.rs`, in
-`microgateway-hybrid-policies`@`cb56fdbe`, read 2026-12-23). A block is a `403`
-with `content-type: application/json` and no identifying header; the OpenAI body
-is `{"error":"The request was blocked by a content policy.","code":"prompt_blocked"}`
-(compact, no trailing newline, as the policy serialises it). The message is fixed
-and never names the matched rule. These bytes were written from that source, not
-recorded off a gateway. They live as `reject.llm-v2-prompt-guard.{headers.txt,body.json}`,
-asserted by `test_row7_llm_v2_prompt_guard_sibling_is_prompt_injection_from_policy_source`,
-and the simulator serves them as `donkey-sim/llm-v2-prompt-guard`, so they are in
-`fixtures.lock`. #2383 replaces them with a capture. The Anthropic and Gemini
-renderings are asserted in `tests/unit/test_errors.py` and are not fixtures. The
-fail-closed `503` (`guard_unavailable`) is typed as row 6 and is not served.
+**LLM Gateway v2 Prompt Guard — VERIFIED (LIVE) (#2383, 2026-12-23):** a row 7
+sibling, captured against `ddk-prompt-guard-v2` (DDK / Sandbox, API instance
+90257814, `shared-omni-gateway`; `llm-v2-in-model-policy` 1.1.0 plus
+`llm-v2-in-prompt-guard-policy` 1.0.0, one regex `block` rule, one classification
+`block` rule and one `passthrough` rule). It first landed in #2382 from the policy
+source (`microgateway-hybrid-policies`@`cb56fdbe`), and the capture agreed with that
+reading on every status, body and the `x-should-retry` rule. A block is a `403` with
+`content-type: application/json`, `server: Anypoint Flex Gateway` and **no header that
+identifies the policy**. The OpenAI body is the 80 bytes
+`{"code":"prompt_blocked","error":"The request was blocked by a content policy."}`
+(compact, no trailing newline, keys in alphabetical order, which the policy-source
+reading had the other way round). A regex match and a classification match answer with
+identical bytes, and the message never names the matched rule. The fixture is
+`reject.llm-v2-prompt-guard.{headers.txt,body.json}`, asserted by
+`test_row7_llm_v2_prompt_guard_sibling_is_prompt_injection_live`, and the simulator
+serves it as `donkey-sim/llm-v2-prompt-guard`, so it is in `fixtures.lock`. The
+headers file keeps only the status line and `content-type`, like every other row; the
+rest of the captured header set is in `docs/verified-apis.md` §4. The Anthropic (109
+bytes) and Gemini (108 bytes) 403 renderings were captured too and are asserted in
+`tests/unit/test_errors.py`; they are not fixtures. The fail-closed `503`
+(`guard_unavailable`, 96/115/115 bytes) is typed as row 6 and is not served. It carries
+`x-should-retry: false` when a classifier is configured but unreachable, and no such
+header when a rule names a classifier that is not configured.
 
 **Agent Kill Switch capture (#694, 2026-09-29):** row 9 was live-captured
 against `ddk-agent-kill-switch` (DDK / Sandbox, API instance 90692555,

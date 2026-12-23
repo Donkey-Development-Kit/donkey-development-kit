@@ -382,8 +382,8 @@ class PromptInjectionBlocked(PolicyViolation):
     """The prompt-injection-protection policy flagged the request as an injection attempt.
 
     Identified from the ``x-injection-protection`` header, the regex prompt
-    guard's ``matched_patterns`` or the LLM Gateway v2 Prompt Guard's fixed 403 (read from its
-    policy source; its classification rules can block any category). Terminal and never retried
+    guard's ``matched_patterns`` or the LLM Gateway v2 Prompt Guard's fixed 403 (live-captured,
+    #2383; its classification rules can block any category). Terminal and never retried
     by the SDK, like every :class:`PolicyViolation`. The raw body is on ``.response``.
 
     Docs: https://docs.donkey-kit.dev/errors
@@ -715,9 +715,9 @@ def classify(
       blocked by a content policy."), rendered in the caller's wire format: a flat-string
       ``error`` with ``code == "prompt_blocked"`` (OpenAI), or a nested ``permission_error`` /
       ``PERMISSION_DENIED`` carrying that message (Anthropic / Gemini) →
-      :class:`PromptInjectionBlocked` (``policy="llm-v2-prompt-guard"``), read from the policy's
-      source, not a live capture (ADR 0016). Its fail-closed ``503`` (``guard_unavailable``) is
-      the retryable 5xx.
+      :class:`PromptInjectionBlocked` (``policy="llm-v2-prompt-guard"``), live-captured in
+      all three formats (#2383). No header identifies it. Its fail-closed ``503``
+      (``guard_unavailable``) is the retryable 5xx.
     * **Content safety / guardrails** (Azure Content Safety, Amazon Bedrock Guardrails, Google
       Model Armor; CrowdStrike AIDR from its policy source) reject with **403** and a vendor
       header ``x-llm-proxy-<vendor>-...-action: reject`` → :class:`ContentSafetyBlocked`
@@ -809,8 +809,8 @@ _V2_PROMPT_GUARD_MESSAGE = "The request was blocked by a content policy."
 _V2_PROMPT_GUARD_REMEDIATION = (
     "The LLM Gateway v2 Prompt Guard blocked this prompt. The gateway never says which rule "
     "matched, so review the prompt for what its regex and classification rules deny (for "
-    "example a jailbreak), or ask the instance owner to adjust them in API Manager. This shape "
-    "is read from the policy's source, not captured from a live gateway."
+    "example a jailbreak), or ask the instance owner to adjust them in API Manager. The "
+    "message is the same for a regex match and a classification match."
 )
 _UNCONFIRMED_REFUSAL_REMEDIATION = (
     "This refusal matched no documented rejection shape; it is terminal and was not retried. "

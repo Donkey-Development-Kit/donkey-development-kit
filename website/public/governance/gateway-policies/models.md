@@ -162,7 +162,7 @@ instance owner to adjust the policy. Rehearse it with
 
 ## LLM Gateway v2 Prompt Guard
 
-Policy-source
+Live
 
 The `llm-v2-in-prompt-guard-policy` (1.0.0, on the LLM Gateway v2 inbound chain) blocks
 a prompt on regex deny rules, or on classification rules such as a `safety` or
@@ -171,10 +171,13 @@ a prompt on regex deny rules, or on classification rules such as a `safety` or
 policy never says which rule matched, so the exception cannot either: the classifier
 rules can block on any category, not only injection.
 
-This shape is read from the policy's source, not captured from a live gateway, because
-no DDK proxy runs the v2 inbound chain yet. If the live response differs, the capture
-wins. When the guard cannot evaluate a request (`guard_unavailable`) it fails closed
-with a `503`, which stays `UpstreamModelError`.
+The shape was captured live on 2026-12-23 against a proxy running the v2 inbound chain,
+in all three wire formats. A regex match and a classification match answer with the same
+bytes, and no response header names the policy. An Anthropic or Gemini block is told from
+any other permission error only by its fixed message, so `classify()` matches that exact
+sentence. When the guard cannot evaluate a request (`guard_unavailable`) it fails closed
+with a `503`, which stays `UpstreamModelError`. The gateway adds `x-should-retry: false`
+to that `503` when a classifier it depends on is unreachable.
 
 Rehearse it by sending the model name `donkey-sim/llm-v2-prompt-guard` to
 [the simulator](https://docs.donkey-kit.dev/simulator.md). `donkey.simulate(PromptInjectionBlocked)` serves the
