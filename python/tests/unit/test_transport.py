@@ -2390,6 +2390,54 @@ def test_sync_does_not_retry_a_503_the_gateway_marked_a_fallback() -> None:
     assert calls["n"] == 1
 
 
+# --- x-should-retry: false on a retryable status is terminal (#2408) --------------
+# The LLM Gateway v2 Prompt Guard answers 503 guard_unavailable with this header when its
+# classifier is unreachable (docs/verified-apis.md, #2383); the openai and anthropic SDKs
+# honour it, so the transport must too. A 503 without it (a rule naming a missing
+# classifier) is still transient and retries.
+
+
+@pytest.mark.parametrize("value", ["false", "False", " false "])
+async def test_does_not_retry_a_503_marked_x_should_retry_false(value: str) -> None:
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return httpx.Response(503, headers={"x-should-retry": value})
+
+    async with _client(handler, DonkeyConfig(max_retries=3)) as client:
+        resp = await client.get("https://x")
+    assert resp.status_code == 503
+    assert calls["n"] == 1
+
+
+@pytest.mark.parametrize("headers", [{}, {"x-should-retry": "true"}])
+async def test_still_retries_a_503_without_x_should_retry_false(headers: dict[str, str]) -> None:
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return httpx.Response(503, headers=headers) if calls["n"] < 3 else httpx.Response(200)
+
+    async with _client(handler, DonkeyConfig(max_retries=3)) as client:
+        resp = await client.get("https://x")
+    assert resp.status_code == 200
+    assert calls["n"] == 3
+
+
+def test_sync_does_not_retry_a_503_marked_x_should_retry_false() -> None:
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return httpx.Response(503, headers={"x-should-retry": "false"})
+
+    with _sync_client(handler, DonkeyConfig(max_retries=3)) as client:
+        resp = client.get("https://x")
+    assert resp.status_code == 503
+    assert calls["n"] == 1
+
+
 def _substitution_handler(request: httpx.Request) -> httpx.Response:
     # 200, but the gateway served a different model than the body requested.
     return httpx.Response(

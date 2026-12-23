@@ -95,7 +95,7 @@ CrewAI retries any `429` three times inside its own code. See the
 
 ### `5xx`
 
-`UpstreamModelError` is a provider failure. The SDK retries a `503`, and
+`UpstreamModelError` is a provider failure. The SDK retries a `503` unless the gateway marked it `x-should-retry: false`, and
 retries a `502` or `504` on a model call only with
 [`retry_model_calls_on_gateway_errors`](/reference/configuration/attribution#behaviour).
 If it persists, the provider is down: retry later or fall back.

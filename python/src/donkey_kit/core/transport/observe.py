@@ -122,11 +122,14 @@ def _log_finish(
     request: httpx.Request, response: httpx.Response, finish: Finish, attempts: int
 ) -> None:
     """DEBUG record when a retryable status is returned without a retry: the
-    gateway already failed over (routing fallback, #309), a 502/504 on a model
+    gateway already failed over (routing fallback, #309), it said not to repeat the
+    request (``x-should-retry: false``, #2408), a 502/504 on a model
     call that is not re-sent by default (docs/adr/0009-*.md), or retries ran out."""
     target, status = _log_target(request), response.status_code
     if finish.reason == "fallback":
         _log.debug("%s returned %d after a gateway routing fallback; not retrying", target, status)
+    elif finish.reason == "declined":
+        _log.debug("%s returned %d with x-should-retry: false; not retrying", target, status)
     elif finish.reason == "unsafe":
         _log.debug(
             "%s returned %d on a model call; not re-sent, because the upstream call "

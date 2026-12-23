@@ -524,6 +524,8 @@ request either plane sends passes the same origin check.
   no gateway idempotency key is verified (docs/verified-apis.md). Set
   `retry_model_calls_on_gateway_errors` to retry it; a `503`, and every other
    request outside the scoped A2A plane, still retries (docs/adr/0009-*.md, #728).
+   A retryable status whose response carries `x-should-retry: false` is not retried
+   either: the gateway said not to repeat it (#2408).
    A2A never automatically replays any response, including 401 and every 5xx.
 
   Three contracts matter: **override the hook, not `send()`**; a subclass that
