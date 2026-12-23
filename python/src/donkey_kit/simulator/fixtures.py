@@ -219,6 +219,14 @@ SHAPES: dict[str, _Spec] = {
         "reject.regex-prompt-guard.body.json",
         403,
     ),
+    # LLM Gateway v2 Prompt Guard (docs/verified-apis.md §4, #2382): derived from the policy
+    # source, not captured (ADR 0016), so its bytes are the policy's, labelled in the README.
+    "llm-v2-prompt-guard": _Spec(
+        "rejections",
+        "reject.llm-v2-prompt-guard.headers.txt",
+        "reject.llm-v2-prompt-guard.body.json",
+        403,
+    ),
     "content-safety": _Spec(
         "rejections",
         "reject.content-safety.headers.txt",

@@ -24,6 +24,7 @@ _CONTRACT_STATUS = {
     "pii-detected": 403,
     "injection-protection": 400,
     "regex-prompt-guard": 403,
+    "llm-v2-prompt-guard": 403,
     "content-safety": 403,
     "content-moderation": 400,
     "agent-killed": 403,

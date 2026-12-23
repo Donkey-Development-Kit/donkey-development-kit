@@ -710,6 +710,11 @@ everything else. The captures established, for example, that:
 - A **Regex Prompt Guard** block is a **403** with a flat-string `error` and a
   top-level `matched_patterns` list → `PromptInjectionBlocked`
   (`policy="regex-prompt-guard"`), also ahead of the auth rule (#253).
+- An **LLM Gateway v2 Prompt Guard** block is a **403** carrying the policy's fixed
+  message (`code == "prompt_blocked"` in the OpenAI body; a nested `permission_error`
+  or `PERMISSION_DENIED` with that message for Anthropic and Gemini) →
+  `PromptInjectionBlocked` (`policy="llm-v2-prompt-guard"`), read from the policy
+  source and not captured live (ADR 0016, #2382).
 - A **token-budget** rejection is a **429** with an *empty body*; the budget state
   lives entirely in headers (`x-token-reset` in ms), with no standard `retry-after`
   → `TokenBudgetExceeded`.

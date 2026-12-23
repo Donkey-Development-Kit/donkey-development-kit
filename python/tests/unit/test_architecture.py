@@ -368,7 +368,8 @@ _OVERSIZED_CORE_MODULES = {
     "approvals.py": 509,  # +9: get() honours expiry through one shared lookup (#2287)
     # +6: telemetry_logs (#1945); +6: hard-link refusal (#1993); +4: inbound trust (#1988)
     "config.py": 1069,
-    "errors.py": 1042,  # +9: OWASP category per refusal (#318); +3: pickling (#2269)
+    # +9: OWASP category per refusal (#318); +3: pickling (#2269); +42: v2 Prompt Guard (#2382)
+    "errors.py": 1084,
     # +1: request_id docstring (#2288)
     "lastcall.py": 837,  # +9: each stream holds its own call (#2254)
     "telemetry.py": 672,  # +7: donkey.residency (#239); +10: as_context (#1945); +2: #1988

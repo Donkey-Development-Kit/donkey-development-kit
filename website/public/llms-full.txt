@@ -4713,6 +4713,7 @@ and the retry rule and next step for every exception are in the
 | [PII detection](#pii-detection) | Refuses a prompt carrying personal data | `PIIDetected` | `--scenario pii_block:…` |
 | [Injection Protection](#injection-protection-and-regex-prompt-guard) | Refuses a prompt-injection attempt | `PromptInjectionBlocked` | `--scenario injection:…` |
 | [Regex Prompt Guard](#injection-protection-and-regex-prompt-guard) | Refuses a prompt matching configured patterns | `PromptInjectionBlocked` | `donkey.simulate(PromptInjectionBlocked)` |
+| [LLM Gateway v2 Prompt Guard](#llm-gateway-v2-prompt-guard) | Refuses a prompt matching regex or classification rules | `PromptInjectionBlocked` | model name `donkey-sim/llm-v2-prompt-guard` |
 | [Content safety and guardrails](#content-safety-and-guardrails) | Refuses content an external moderation service flags | `ContentSafetyBlocked` | `donkey.simulate(ContentSafetyBlocked)` |
 | [CrowdStrike AIDR Guardrails](#crowdstrike-aidr-guardrails) | Same, through CrowdStrike AIDR | `ContentSafetyBlocked` | `donkey.simulate(ContentSafetyBlocked)` |
 | [Agent Kill Switch](#agent-kill-switch) | Blocks a killed agent outright | `AgentKilled` | `donkey.simulate(AgentKilled)` |
@@ -4837,6 +4838,26 @@ Review and sanitise the untrusted input that reached the prompt, or ask the
 instance owner to adjust the policy. Rehearse it with
 `donkey mock --scenario injection:on-pattern="ignore previous"`
 ([scenario](https://docs.donkey-kit.dev/simulator.md#injectionon-patternsubstring)).
+
+## LLM Gateway v2 Prompt Guard
+
+Policy-source
+
+The `llm-v2-in-prompt-guard-policy` (1.0.0, on the LLM Gateway v2 inbound chain) blocks
+a prompt on regex deny rules, or on classification rules such as a `safety` or
+`jailbreak` classifier. A block surfaces as `PromptInjectionBlocked` with `.policy`
+`"llm-v2-prompt-guard"`, in the caller's wire format (OpenAI, Anthropic or Gemini). The
+policy never says which rule matched, so the exception cannot either: the classifier
+rules can block on any category, not only injection.
+
+This shape is read from the policy's source, not captured from a live gateway, because
+no DDK proxy runs the v2 inbound chain yet. If the live response differs, the capture
+wins. When the guard cannot evaluate a request (`guard_unavailable`) it fails closed
+with a `503`, which stays `UpstreamModelError`.
+
+Rehearse it by sending the model name `donkey-sim/llm-v2-prompt-guard` to
+[the simulator](https://docs.donkey-kit.dev/simulator.md). `donkey.simulate(PromptInjectionBlocked)` serves the
+Injection Protection shape instead.
 
 ## Content safety and guardrails
 
@@ -5421,6 +5442,7 @@ For what each model policy means for your code, policy by policy, see
 | Agent kill switch | `403` | nested `{"error":{code:"agent_killed"}}`, **no** `type`, **no** `www-authenticate` | `AgentKilled` |
 | Injection protection | `400` | header `x-injection-protection: blocked` (**not** the status) | `PromptInjectionBlocked` |
 | Regex prompt guard | `403` | top-level `matched_patterns` list (flat `error`) | `PromptInjectionBlocked` (`policy="regex-prompt-guard"`) |
+| LLM Gateway v2 Prompt Guard | `403` | OpenAI: flat `error` + `code: "prompt_blocked"`. Anthropic / Gemini: nested `permission_error` / `PERMISSION_DENIED` with the fixed message "The request was blocked by a content policy." No header, and no rule name. Read from the policy's source, not captured from a live gateway. The fail-closed `503` (`guard_unavailable`) is `UpstreamModelError` | `PromptInjectionBlocked` (`policy="llm-v2-prompt-guard"`) |
 | Content safety / guardrails | `403` | header `x-llm-proxy-<vendor>-…-action: reject` (Azure Content Safety / Bedrock Guardrails / Google Model Armor / CrowdStrike AIDR). The CrowdStrike AIDR shape is read from the policy's source, not captured from a live gateway. The same header on a `503` is the policy failing closed (its moderation service was unreachable): an `UpstreamModelError` | `ContentSafetyBlocked` (sets `provider`, parses `categories`) |
 | Token rate limit | `429` | **empty body**; `x-token-limit`/`-remaining`/`-reset` headers (ms) | `TokenBudgetExceeded` (`retry_after` derived) |
 | Model wallet exhausted | `429` | `x-model-wallet-selected` and `retry-after` (seconds), `text/plain` body `{"error":"token rate limit exceeded"}`, **no** `x-token-*` | `WalletExhausted` (`retry_after`, `wallet`) |
@@ -5434,7 +5456,7 @@ For what each model policy means for your code, policy by policy, see
 | OAuth2 OBO step-up (CIBA), waiting for the user | `401` | flat `{"error":"authorization_pending"}` + `retry-after`, **no** `www-authenticate` | `GatewayApprovalPending` (`retry_after`) |
 | OAuth2 OBO step-up (CIBA), user denied | `403` | flat `{"error":"access_denied"}`, **no** `www-authenticate` | `GatewayApprovalDenied` (`policy="oauth2-obo-ciba"`) |
 
-`PIIDetected`, `AgentKilled`, the regex-prompt-guard check, and the content-safety
+`PIIDetected`, `AgentKilled`, the regex-prompt-guard and v2-prompt-guard checks, and the content-safety
 check are all evaluated **before** the generic 401/403→auth rule, because each is
 a `403` (or `4xx`) that is *not* an auth failure. `AgentKilled` is also checked
 before the upstream-4xx rule: its nested `error` object would otherwise read as
@@ -9565,7 +9587,7 @@ curl -s http://localhost:8080/responses \
 ```
 
 The selectable shapes are `token-rate-limit`, `pii-detected`,
-`injection-protection`, `regex-prompt-guard`, `content-safety`,
+`injection-protection`, `regex-prompt-guard`, `llm-v2-prompt-guard`, `content-safety`,
 `content-moderation`, `agent-killed`, `model-not-found`, `upstream-5xx`,
 `client-id-missing`, `model-not-routable`, `model-missing`, `request-rate-limit`,
 `ciba-pending`, and `ciba-denied` — the ten documented rejections (including the

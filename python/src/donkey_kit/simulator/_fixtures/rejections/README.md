@@ -19,6 +19,7 @@ introduced the policy) — no longer left open as "no URL recorded" (#253):
 |---|---|---|
 | Injection Protection (row 3) | https://docs.mulesoft.com/gateway/latest/policies-included-injection-protection | v1.12.0 |
 | Regex Prompt Guard (row 7) | https://docs.mulesoft.com/gateway/latest/policies-included-regex-prompt-guard | v1.11.4 |
+| LLM Gateway v2 Prompt Guard (row 7, sibling; derived from the policy source, see below) | `llm-v2-in-prompt-guard-policy` 1.0.0, Exchange 2026-12-17 (no public docs page yet) | n/a |
 | LLM PII Detection (row 2) | https://docs.mulesoft.com/gateway/latest/policies-included-llm-pii-detection | v1.13.0 |
 | LLM Token Rate Limit (row 1) | https://docs.mulesoft.com/gateway/latest/policies-included-llm-token-rate-limit | v1.11.0 |
 | Azure Content Safety (row 8) | https://docs.mulesoft.com/gateway/latest/policies-included-azure-content-safety | v1.13.0 |
@@ -88,6 +89,23 @@ the simulator does not serve it, so it is absent from `fixtures.lock`, which
 covers served files. #1184 replaces it with a capture. Its fail-closed `503`
 also sends `action: reject` (reason `auth_failed`, `timeout`, `indeterminate`,
 …) and is typed as row 6.
+
+**LLM Gateway v2 Prompt Guard — VERIFIED (POLICY SOURCE) (#2382, ADR 0016):** a
+row 7 sibling that is **derived from the policy source, not captured**. No DDK
+proxy runs the v2 inbound chain (`llm-v2-in-model-policy` + prompt guard) yet;
+the live capture is #2383. The source is `llm-v2-in-prompt-guard-policy` 1.0.0
+(`implementation/docs/spec.md` "Error responses" and `src/lib.rs`, in
+`microgateway-hybrid-policies`@`cb56fdbe`, read 2026-12-23). A block is a `403`
+with `content-type: application/json` and no identifying header; the OpenAI body
+is `{"error":"The request was blocked by a content policy.","code":"prompt_blocked"}`
+(compact, no trailing newline, as the policy serialises it). The message is fixed
+and never names the matched rule. These bytes were written from that source, not
+recorded off a gateway. They live as `reject.llm-v2-prompt-guard.{headers.txt,body.json}`,
+asserted by `test_row7_llm_v2_prompt_guard_sibling_is_prompt_injection_from_policy_source`,
+and the simulator serves them as `donkey-sim/llm-v2-prompt-guard`, so they are in
+`fixtures.lock`. #2383 replaces them with a capture. The Anthropic and Gemini
+renderings are asserted in `tests/unit/test_errors.py` and are not fixtures. The
+fail-closed `503` (`guard_unavailable`) is typed as row 6 and is not served.
 
 **Agent Kill Switch capture (#694, 2026-09-29):** row 9 was live-captured
 against `ddk-agent-kill-switch` (DDK / Sandbox, API instance 90692555,
