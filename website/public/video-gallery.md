@@ -74,11 +74,11 @@ sits next to the docs page it relates to.
 
 ## Test & simulate
 
-- [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4): Feature, 3:05. Related docs: [/simulator](https://docs.donkey-kit.dev/simulator.md)
+- [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4): Feature, 3:03. Related docs: [/simulator](https://docs.donkey-kit.dev/simulator.md)
 - [Simulate refusals in your tests](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulate-in-tests.mp4): Feature, 4:00. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
 - [Conformance tests for your agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-testing-conformance.mp4): Feature, 3:39. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
 - [MCP faults and captures](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-faults.mp4): Feature, 4:09. Related docs: [/simulator/mcp](https://docs.donkey-kit.dev/simulator/mcp.md)
-- [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4): Feature, 4:53. Related docs: [/simulator/a2a](https://docs.donkey-kit.dev/simulator/a2a.md)
+- [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4): Feature, 4:51. Related docs: [/simulator/a2a](https://docs.donkey-kit.dev/simulator/a2a.md)
 
 ## Starting from an A2D design
 

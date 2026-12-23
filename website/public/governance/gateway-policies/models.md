@@ -34,6 +34,7 @@ and the retry rule and next step for every exception are in the
 | [PII detection](#pii-detection) | Refuses a prompt carrying personal data | `PIIDetected` | `--scenario pii_block:…` |
 | [Injection Protection](#injection-protection-and-regex-prompt-guard) | Refuses a prompt-injection attempt | `PromptInjectionBlocked` | `--scenario injection:…` |
 | [Regex Prompt Guard](#injection-protection-and-regex-prompt-guard) | Refuses a prompt matching configured patterns | `PromptInjectionBlocked` | `donkey.simulate(PromptInjectionBlocked)` |
+| [LLM Gateway v2 Prompt Guard](#llm-gateway-v2-prompt-guard) | Refuses a prompt matching regex or classification rules | `PromptInjectionBlocked` | model name `donkey-sim/llm-v2-prompt-guard` |
 | [Content safety and guardrails](#content-safety-and-guardrails) | Refuses content an external moderation service flags | `ContentSafetyBlocked` | `donkey.simulate(ContentSafetyBlocked)` |
 | [CrowdStrike AIDR Guardrails](#crowdstrike-aidr-guardrails) | Same, through CrowdStrike AIDR | `ContentSafetyBlocked` | `donkey.simulate(ContentSafetyBlocked)` |
 | [Agent Kill Switch](#agent-kill-switch) | Blocks a killed agent outright | `AgentKilled` | `donkey.simulate(AgentKilled)` |
@@ -158,6 +159,26 @@ Review and sanitise the untrusted input that reached the prompt, or ask the
 instance owner to adjust the policy. Rehearse it with
 `donkey mock --scenario injection:on-pattern="ignore previous"`
 ([scenario](https://docs.donkey-kit.dev/simulator.md#injectionon-patternsubstring)).
+
+## LLM Gateway v2 Prompt Guard
+
+Policy-source
+
+The `llm-v2-in-prompt-guard-policy` (1.0.0, on the LLM Gateway v2 inbound chain) blocks
+a prompt on regex deny rules, or on classification rules such as a `safety` or
+`jailbreak` classifier. A block surfaces as `PromptInjectionBlocked` with `.policy`
+`"llm-v2-prompt-guard"`, in the caller's wire format (OpenAI, Anthropic or Gemini). The
+policy never says which rule matched, so the exception cannot either: the classifier
+rules can block on any category, not only injection.
+
+This shape is read from the policy's source, not captured from a live gateway, because
+no DDK proxy runs the v2 inbound chain yet. If the live response differs, the capture
+wins. When the guard cannot evaluate a request (`guard_unavailable`) it fails closed
+with a `503`, which stays `UpstreamModelError`.
+
+Rehearse it by sending the model name `donkey-sim/llm-v2-prompt-guard` to
+[the simulator](https://docs.donkey-kit.dev/simulator.md). `donkey.simulate(PromptInjectionBlocked)` serves the
+Injection Protection shape instead.
 
 ## Content safety and guardrails
 

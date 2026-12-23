@@ -381,9 +381,10 @@ class ModelSubstituted(DonkeyError):
 class PromptInjectionBlocked(PolicyViolation):
     """The prompt-injection-protection policy flagged the request as an injection attempt.
 
-    Identified from the ``x-injection-protection`` header or the regex prompt
-    guard's ``matched_patterns``. Terminal and never retried by the SDK, like
-    every :class:`PolicyViolation`. The raw body is on ``.response``.
+    Identified from the ``x-injection-protection`` header, the regex prompt
+    guard's ``matched_patterns`` or the LLM Gateway v2 Prompt Guard's fixed 403 (read from its
+    policy source; its classification rules can block any category). Terminal and never retried
+    by the SDK, like every :class:`PolicyViolation`. The raw body is on ``.response``.
 
     Docs: https://docs.donkey-kit.dev/errors
     """
@@ -710,6 +711,13 @@ def classify(
       ``matched_patterns`` list → :class:`PromptInjectionBlocked` (``policy="regex-prompt-guard"``).
       Keyed on ``matched_patterns`` and checked BEFORE the 401/403→auth rule so a deny-list
       block is not mis-typed as auth.
+    * **LLM Gateway v2 Prompt Guard** rejects with **403** and a fixed message ("The request was
+      blocked by a content policy."), rendered in the caller's wire format: a flat-string
+      ``error`` with ``code == "prompt_blocked"`` (OpenAI), or a nested ``permission_error`` /
+      ``PERMISSION_DENIED`` carrying that message (Anthropic / Gemini) →
+      :class:`PromptInjectionBlocked` (``policy="llm-v2-prompt-guard"``), read from the policy's
+      source, not a live capture (ADR 0016). Its fail-closed ``503`` (``guard_unavailable``) is
+      the retryable 5xx.
     * **Content safety / guardrails** (Azure Content Safety, Amazon Bedrock Guardrails, Google
       Model Armor; CrowdStrike AIDR from its policy source) reject with **403** and a vendor
       header ``x-llm-proxy-<vendor>-...-action: reject`` → :class:`ContentSafetyBlocked`
@@ -796,6 +804,14 @@ _REGEX_PROMPT_GUARD_REMEDIATION = (
     "or rephrase the flagged content, or adjust the policy's deny-list patterns in "
     "API Manager."
 )
+# The v2 Prompt Guard's fixed block message, the same in all three wire formats (#2382).
+_V2_PROMPT_GUARD_MESSAGE = "The request was blocked by a content policy."
+_V2_PROMPT_GUARD_REMEDIATION = (
+    "The LLM Gateway v2 Prompt Guard blocked this prompt. The gateway never says which rule "
+    "matched, so review the prompt for what its regex and classification rules deny (for "
+    "example a jailbreak), or ask the instance owner to adjust them in API Manager. This shape "
+    "is read from the policy's source, not captured from a live gateway."
+)
 _UNCONFIRMED_REFUSAL_REMEDIATION = (
     "This refusal matched no documented rejection shape; it is terminal and was not retried. "
     "Read the status, headers and body on .response to see which policy refused it. Then "
@@ -862,6 +878,31 @@ def _match_regex_prompt_guard(s: _Shape) -> DonkeyError | None:
         + (f": matched {pats}." if pats else "."),
         policy="regex-prompt-guard",
         remediation=_REGEX_PROMPT_GUARD_REMEDIATION,
+        **s.kw,
+    )
+
+
+def _match_llm_v2_prompt_guard(s: _Shape) -> DonkeyError | None:
+    """LLM Gateway v2 Prompt Guard: ``403`` + its fixed block message, in the caller's wire
+    format (docs/verified-apis.md §4, #2382). OpenAI is a flat ``error`` with ``code ==
+    "prompt_blocked"``; Anthropic and Gemini a nested ``permission_error`` / ``PERMISSION_DENIED``,
+    told from other permission errors by the exact message. No header identifies it. Ahead of
+    the auth rule. The fail-closed 503 (``guard_unavailable``) stays a retryable 5xx."""
+    if s.status != 403 or s.body is None:
+        return None
+    if s.error_obj is None:
+        blocked = s.body.get("code") == "prompt_blocked" and isinstance(s.body.get("error"), str)
+    else:
+        blocked = (
+            s.error_type in {"permission_error", "PERMISSION_DENIED"}
+            and s.error_obj.get("message") == _V2_PROMPT_GUARD_MESSAGE
+        )
+    if not blocked:
+        return None
+    return PromptInjectionBlocked(
+        f"Request blocked by the LLM Gateway v2 prompt-guard policy ({s.status}).",
+        policy="llm-v2-prompt-guard",
+        remediation=_V2_PROMPT_GUARD_REMEDIATION,
         **s.kw,
     )
 
@@ -1021,6 +1062,7 @@ _POLICY_MATCHERS: tuple[Callable[[_Shape], DonkeyError | None], ...] = (
     _match_agent_killed,
     _match_content_safety,
     _match_regex_prompt_guard,
+    _match_llm_v2_prompt_guard,
     _match_injection_protection,
     _match_step_up,
     _match_auth,

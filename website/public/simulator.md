@@ -2,7 +2,7 @@
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4) (3:05)
+Video: [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4) (3:03)
 
 Nobody can make the production gateway emit a PII block on cue, so the branch
 of your agent that handles `PIIDetected` usually runs for the first time on a
@@ -30,7 +30,7 @@ curl -s http://localhost:8080/responses \
 ```
 
 The selectable shapes are `token-rate-limit`, `pii-detected`,
-`injection-protection`, `regex-prompt-guard`, `content-safety`,
+`injection-protection`, `regex-prompt-guard`, `llm-v2-prompt-guard`, `content-safety`,
 `content-moderation`, `agent-killed`, `model-not-found`, `upstream-5xx`,
 `client-id-missing`, `model-not-routable`, `model-missing`, `request-rate-limit`,
 `ciba-pending`, and `ciba-denied` — the ten documented rejections (including the

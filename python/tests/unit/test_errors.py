@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import httpx
 import pytest
 
@@ -201,6 +203,84 @@ def test_regex_prompt_guard_403_is_prompt_injection_not_auth() -> None:
     assert not isinstance(err, AuthError)
     assert err.policy == "regex-prompt-guard"
     assert err.remediation  # required, non-empty
+
+
+_V2_GUARD_MESSAGE = "The request was blocked by a content policy."
+
+
+def test_llm_v2_prompt_guard_openai_403_is_prompt_injection_not_auth() -> None:
+    """#2382: the LLM Gateway v2 Prompt Guard's OpenAI-format block, ``403`` + a flat-string
+    ``error`` + ``code == "prompt_blocked"``, typed BEFORE the auth rule. Read from the policy
+    source (ADR 0016); the body never names the matched rule."""
+    err = classify(_json_resp(403, {"error": _V2_GUARD_MESSAGE, "code": "prompt_blocked"}))
+    assert isinstance(err, PromptInjectionBlocked)
+    assert not isinstance(err, AuthError)
+    assert err.policy == "llm-v2-prompt-guard"
+    assert err.owasp == "LLM01"
+    assert "matched" in err.remediation and "not captured from a live gateway" in err.remediation
+
+
+def test_llm_v2_prompt_guard_anthropic_403_is_prompt_injection() -> None:
+    """#2382: the Anthropic rendering is a nested ``permission_error`` carrying the fixed
+    message, told from any other permission error by that message."""
+    err = classify(
+        _json_resp(
+            403,
+            {"type": "error", "error": {"type": "permission_error", "message": _V2_GUARD_MESSAGE}},
+        )
+    )
+    assert isinstance(err, PromptInjectionBlocked)
+    assert err.policy == "llm-v2-prompt-guard"
+
+
+def test_llm_v2_prompt_guard_gemini_403_is_prompt_injection() -> None:
+    """#2382: the Gemini rendering is a nested ``PERMISSION_DENIED`` carrying the fixed message."""
+    err = classify(
+        _json_resp(
+            403,
+            {"error": {"code": 403, "message": _V2_GUARD_MESSAGE, "status": "PERMISSION_DENIED"}},
+        )
+    )
+    assert isinstance(err, PromptInjectionBlocked)
+    assert err.policy == "llm-v2-prompt-guard"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        # Another permission error: same type, a different message. Not this policy's.
+        {"type": "error", "error": {"type": "permission_error", "message": "Forbidden."}},
+        {"error": {"code": 403, "message": "Forbidden.", "status": "PERMISSION_DENIED"}},
+        # The code alone on a nested envelope, or the message alone on a flat one, is not the shape.
+        {"error": {"code": "prompt_blocked", "message": _V2_GUARD_MESSAGE}},
+        {"error": _V2_GUARD_MESSAGE},
+    ],
+)
+def test_llm_v2_prompt_guard_does_not_claim_other_403s(body: dict[str, Any]) -> None:
+    assert not (
+        isinstance(err := classify(_json_resp(403, body)), PromptInjectionBlocked)
+        and err.policy == "llm-v2-prompt-guard"
+    )
+
+
+def test_llm_v2_prompt_guard_fail_closed_503_stays_upstream_model_error() -> None:
+    """#2382: ``guard_unavailable`` is the retryable 5xx, as every other guardrail's fail-closed
+    503 is. A failed evaluation is not a block."""
+    err = classify(
+        _json_resp(
+            503,
+            {
+                "error": "The request could not be evaluated by the content policy.",
+                "code": "guard_unavailable",
+            },
+        )
+    )
+    assert type(err) is UpstreamModelError
+
+
+def test_a_403_with_the_fixed_message_but_a_5xx_status_is_not_a_block() -> None:
+    err = classify(_json_resp(503, {"error": _V2_GUARD_MESSAGE, "code": "prompt_blocked"}))
+    assert type(err) is UpstreamModelError
 
 
 def test_content_safety_403_header_is_content_safety_not_auth() -> None:
