@@ -87,7 +87,9 @@ The jobs, grouped by what they protect:
   fails a PR that changes code a published gallery video shows until the PR
   also carries that video's refreshed entry in `website/public/videos.json`.
   A video's map entry may list the code it shows (`code` globs), so code its page
-  describes but it does not show leaves it alone (#2231).
+  describes but it does not show leaves it alone (#2231). A `symbols` map narrows a
+  matched file to the top-level names the video shows, so an edit to another
+  definition in it leaves the video alone (#2407).
 - **Static checks.** `typecheck-and-lint` runs `mypy`, `ruff check`,
   `lint-imports`, the verification-claim and doc-link checkers, the fixture
   scrub check and `vulture`.

@@ -1171,7 +1171,8 @@ discipline with two automated backstops (#797):
   `ci.yml` (part of `ci-ok`) fails the PR until the video is re-recorded and
   republished first (the video-making skill's `gallery/publish.sh`), and the
   video's entry in `website/public/videos.json` changes in the same diff (its
-  `dur` and `mb` move on a re-publish). A video with no manifest entry is
+  `dur` and `mb` move on a re-publish, and its `rev`, a hash of the published
+  file, moves with every new recording even when those two do not). A video with no manifest entry is
   "coming soon" and never blocks; docs, tests and the ledger are not code.
   A video entry in `website/data/videos.json` may carry a `code` list of globs
   (relative to `python/src/donkey_kit/`) naming the code it actually shows; it is
@@ -1179,7 +1180,14 @@ discipline with two automated backstops (#797):
   the LangGraph starter, so another framework's starter, a `new mcp` template or
   an additive change to the shared `new.py`/`_starter.py` does not stale it
   (#2231, #2239). Edit the LangGraph starter, or change what `new agent`
-  writes, and re-record. `ddk-init-doctor` and `ddk-scan-scaffold` do not list
+  writes, and re-record. The entry may also carry a `symbols` map, from a file
+  (relative to `python/src/donkey_kit/`) to the top-level `def`, `class` or
+  assignment names the video shows: a changed file that has an entry blocks the
+  video only when the syntax tree of one of those names differs from the
+  branch's merge base (comments and formatting do not count; a new, deleted or
+  unparsable file, and a name the file does not define, count as a change, so a
+  bad entry blocks rather than exempts). It cannot see code a listed name calls,
+  so list the helpers and constants the video's output depends on. `ddk-init-doctor` and `ddk-scan-scaffold` do not list
   `cli/doctor.py`: the generated-project checks (#2196) run only inside a
   generated project, which those demos never enter. If `donkey doctor` ever
   changes what the init demo prints, re-record and add `cli/doctor.py` back.
