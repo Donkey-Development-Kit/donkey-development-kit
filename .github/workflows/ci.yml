@@ -863,7 +863,8 @@ jobs:
     # use. Then its Path 3 (Shipped) project in .../shipped/: the MCP tool server
     # in memory, `donkey scan`, a dry-run `donkey publish` and the agent's call
     # through a simulated gateway catalog. Runs on a clean runner: no credentials,
-    # no gateway, no Heroku.
+    # no gateway, no Heroku. Also .../langgraph/ (#2039): the "Support triage in
+    # LangGraph" framework tutorial, run the same way (pytest, then donkey test).
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -888,6 +889,104 @@ jobs:
           key: ${{ steps.pip-cache.outputs.cache-primary-key }}
       - name: run the tutorial project against donkey mock, then donkey test
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-tutorial
+
+  nightly-batch-tutorial:
+    # #2037: the "Nightly batch" tutorial's Path 1 (Local) project in
+    # python/examples/tutorials/nightly-batch/. It enriches records against `donkey mock`'s
+    # budget scenario, paces each request before the window is spent, waits for the reset
+    # and finishes without a 429; a rerun resumes from its checkpoint. No credentials, no
+    # gateway. Path 2 (Governed) is a "coming" card until the gateway's budget surface is
+    # verified for a batch run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/nightly-batch-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,local,otel]" --group dev -c constraints/nightly-batch-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the nightly-batch tutorial project against donkey mock
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s nightly-batch-tutorial
+
+  ship-agent-tutorial:
+    # #2047: the "From an existing agent to an Exchange asset" tutorial project in
+    # python/examples/tutorials/ship-agent/. The agent answers through `donkey mock`;
+    # `donkey scan`, `donkey scaffold` (twice: the second changes nothing) and
+    # `donkey publish --dry-run` run for real on a scratch copy. The real `publish`
+    # and `verify` need a sandbox org and are not run here. No credentials, no
+    # gateway, no Heroku.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/ship-agent-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,local,otel]" --group dev -c constraints/ship-agent-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project against donkey mock, then scan, scaffold and publish --dry-run
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s ship-agent-tutorial
+
+  support-triage-agent-framework-tutorial:
+    # #2043: the "Support triage in Microsoft Agent Framework" tutorial project in
+    # python/examples/tutorials/support-triage/agent-framework/. Its agent is an
+    # agent_framework.Agent built with donkey.agent_framework and triages five
+    # tickets against `donkey mock`'s pii_block:every=5 scenario (the ticket with
+    # an SSN is refused as a typed PIIDetected, masked and resent), its pytest
+    # starts `donkey mock` itself, and `donkey test` then runs the conformance
+    # suite over the same build() factory. Runs on a clean runner: no
+    # credentials, no gateway, no Heroku.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/support-triage-agent-framework-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,agent_framework,local,otel]" --group dev -c constraints/support-triage-agent-framework-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project against donkey mock, then donkey test
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-agent-framework-tutorial
 
   openai-agents-demo:
     # #223 / BG §1.8: the second deep adapter's worked demo, the counterpart of
@@ -927,6 +1026,36 @@ jobs:
       - name: run and conformance-test the Scenario-A demo
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s openai-agents-demo
 
+  support-triage-openai-agents-tutorial:
+    # #2040: the "Support triage in the OpenAI Agents SDK" framework tutorial in
+    # python/examples/tutorials/support-triage/openai-agents/. The same job as the
+    # LangGraph one: pytest starts `donkey mock` itself, then `donkey test` runs
+    # conformance over its build() factory. No credentials, no gateway.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/support-triage-openai-agents-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,openai-agents,local,otel]" --group dev -c constraints/support-triage-openai-agents-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial's tests and conformance
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-openai-agents-tutorial
+
   adk-demo:
     # #1959 / BG §1.8: the third deep adapter's worked demo, the counterpart of
     # openai-agents-demo. examples/adk/main.py triages the same five support
@@ -965,6 +1094,36 @@ jobs:
       - name: run and conformance-test the Scenario-A demo
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s adk-demo
 
+  support-triage-adk-tutorial:
+    # #2041: the "Support triage in Google ADK" framework tutorial in
+    # python/examples/tutorials/support-triage/adk/. Its pytest starts
+    # `donkey mock` itself, then `donkey test` runs the conformance suite on
+    # triage:build. Runs on a clean runner: no credentials, no gateway.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/support-triage-adk-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,adk,local,otel]" --group dev -c constraints/support-triage-adk-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project and its conformance test
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-adk-tutorial
+
   strands-demo:
     # #1960 / BG §1.8: the fourth deep adapter's worked demo, the counterpart of
     # adk-demo. examples/strands/main.py triages the same five support tickets
@@ -1002,6 +1161,38 @@ jobs:
       # factory: the `--donkey-conformance` invocation a team runs on its agent.
       - name: run and conformance-test the Scenario-A demo
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s strands-demo
+
+  support-triage-strands-tutorial:
+    # #2042: the "Support triage in Strands" framework tutorial in
+    # python/examples/tutorials/support-triage/strands/. A native strands.Agent
+    # built from the shared Donkey triages five tickets against `donkey mock`'s
+    # pii_block:every=5 scenario; the handler masks the SSN and resends, its pytest
+    # starts `donkey mock` itself, and `donkey test` runs the conformance suite
+    # over the same build() factory. Clean runner: no credentials, no gateway.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/support-triage-strands-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,strands,local,otel]" --group dev -c constraints/support-triage-strands-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project against donkey mock, then donkey test
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-strands-tutorial
 
   agent-framework-demo:
     # #2135 / BG §1.8: the fifth deep adapter's worked demo, the counterpart of
@@ -1079,6 +1270,40 @@ jobs:
       - name: run and conformance-test the Scenario-A demo
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s anthropic-demo
 
+  support-triage-anthropic-tutorial:
+    # #2044: the "Support triage in the Anthropic SDK" framework tutorial in
+    # python/examples/tutorials/support-triage/anthropic/. The same job as the
+    # LangGraph tutorial: five tickets through a native AsyncAnthropic client and a
+    # small tool-use loop against `donkey mock`'s pii_block:every=5 scenario (the
+    # ticket with an SSN is masked and resent by a refusal handler), its pytest
+    # starts `donkey mock` itself, and `donkey test` then runs the conformance suite
+    # over the same build() factory. Runs on a clean runner: no credentials, no
+    # gateway, no Heroku. The lock pins one anthropic major (2.x, the current one).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/support-triage-anthropic-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,anthropic,local,otel]" --group dev -c constraints/support-triage-anthropic-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project against donkey mock, then donkey test
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-anthropic-tutorial
+
   llamaindex-demo:
     # #2137 / BG §1.8: the seventh deep adapter's worked demo, the counterpart of
     # anthropic-demo. examples/llamaindex/main.py triages the same five support
@@ -1115,6 +1340,208 @@ jobs:
       # factory: the `--donkey-conformance` invocation a team runs on its agent.
       - name: run and conformance-test the Scenario-A demo
         run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s llamaindex-demo
+
+  support-triage-llamaindex-tutorial:
+    # #2046: the "Support triage in LlamaIndex" framework tutorial in
+    # python/examples/tutorials/support-triage/llamaindex/. A FunctionAgent over the
+    # governed OpenAILike triages five tickets against `donkey mock`'s
+    # pii_block:every=5 scenario; the refusal handler masks the SSN and resends it.
+    # Its pytest starts `donkey mock` itself, then `donkey test` runs the conformance
+    # suite over the same build() factory. Clean runner: no credentials, no gateway.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/support-triage-llamaindex-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,llamaindex,local,otel]" --group dev -c constraints/support-triage-llamaindex-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project against donkey mock, then donkey test
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-llamaindex-tutorial
+
+  design-first-agent-tutorial:
+    # #2051: the design-first tutorial's project in
+    # python/examples/tutorials/design-first-agent/. The A2A agent the A2D
+    # extension scaffolds (kept as generated, with its logic filled in) is served
+    # by `donkey dev` behind the simulated ingress, a second agent calls it with
+    # donkey.a2a.send(), and the pii_block and request_limit refusals are
+    # handled. `donkey scan` and a dry-run `donkey publish` plan the scaffold.
+    # Runs on a clean runner: no credentials, no gateway, no A2D account.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/design-first-agent-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[a2a,cli,local]" --group dev -c constraints/design-first-agent-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project against the simulated ingress
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s design-first-agent-tutorial
+
+  support-triage-crewai-tutorial:
+    # #2045: the support-triage tutorial in CrewAI, python/examples/tutorials/
+    # support-triage/crewai/. CrewAI is supported at connection_kwargs() only and
+    # owns its HTTP transport, so a refusal reaches the caller as the provider's
+    # own error: the project classifies it, masks the SSN and resends. Its pytest
+    # starts `donkey mock` (pii_block:every=5) itself, and `donkey test` runs the
+    # conformance suite over the same build() factory with every scenario an
+    # asserted exemption. Runs on a clean runner: no credentials, no gateway.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/support-triage-crewai-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,crewai,local,otel]" --group dev -c constraints/support-triage-crewai-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project against donkey mock, then donkey test
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s support-triage-crewai-tutorial
+
+  design-first-mcp-tutorial:
+    # #2050: the "From an A2D design to a governed MCP tool" tutorial in
+    # python/examples/tutorials/design-first-mcp/. The Order Tools server project
+    # (FastMCP plus `@Donkey.tool`) is tested in memory, scanned and planned for
+    # publication (`donkey publish --dry-run`); `donkey preflight` and `donkey verify`
+    # are shown to stop at exit 2 without credentials. Then a LangGraph agent
+    # discovers the tool through a simulated gateway catalog (`simulate_mcp`), its
+    # model on `donkey mock`, and the test asserts it hands off on a typed
+    # ToolNotInProfile and PIIDetected refusal; `donkey test` runs the conformance
+    # suite over its build() factory. Runs on a clean runner: no credentials, no
+    # gateway.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/design-first-mcp-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,langgraph,local,otel]" --group dev --group contract-langgraph -c constraints/design-first-mcp-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project against donkey mock and a simulated catalog, then donkey test
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s design-first-mcp-tutorial
+
+  governed-ci-tutorial:
+    # #2049: the governed-CI tutorial's project in
+    # python/examples/tutorials/governed-ci/. It runs the commands a pull
+    # request's pipeline runs, offline: `donkey test` on the support-triage
+    # agent, `donkey publish --dry-run --json` (the plan_format 1 document the
+    # docs cite), and a failing conformance case that must exit non-zero. It
+    # also parses the workflow files a reader copies (workflows/pr.yml and
+    # workflows/release.yml) and asserts their gating. The merge side
+    # (`donkey publish` and `donkey verify`) needs the sandbox org and is not
+    # run here. No credentials, no gateway, no Heroku.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/governed-ci-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,langgraph,local,otel]" --group dev -c constraints/governed-ci-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the PR-side pipeline commands offline, then check the workflow files
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s governed-ci-tutorial
+
+  a2a-callable-tutorial:
+    # #2048: the "Make your agent callable by other agents" tutorial project in
+    # python/examples/tutorials/a2a-callable/. The support-triage agent is an
+    # @donkey.agent served by `donkey dev` behind its simulated ingress; a second
+    # "router" agent calls it with donkey.a2a.send(), and its pytest triggers the
+    # ingress refusals (pii_block, request_limit) and the outbound simulate_a2a()
+    # ones and asserts each is handled. Runs on a clean runner: no credentials, no
+    # gateway, no Heroku. `donkey expose` against a real org is not run here.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - id: pip-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py3.11-${{ github.job }}-${{ hashFiles('python/constraints/a2a-callable-tutorial-py3.11.txt') }}
+          restore-keys: pip-${{ runner.os }}-py3.11-${{ github.job }}-
+      # -c locks the resolve (ADR 0007 rule 3, #948); refresh with scripts/compile_constraints.py.
+      - run: python -m pip install --upgrade pip && pip install -e ".[llm,cli,local,a2a]" --group dev -c constraints/a2a-callable-tutorial-py3.11.txt
+      - if: github.event_name == 'push' && steps.pip-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: run the tutorial project against the simulated ingress
+        run: pipx run --spec "nox==$NOX_VERSION" nox --no-venv --no-install -s a2a-callable-tutorial
 
   # The nightly framework matrix (§8.4) is .github/workflows/nightly-matrix.yml.
   # It resolves fresh against the newest upstream releases: `matrix` re-checks
@@ -1474,12 +1901,25 @@ jobs:
       - quickstart
       - langgraph-demo
       - support-triage-tutorial
+      - support-triage-openai-agents-tutorial
+      - ship-agent-tutorial
+      - nightly-batch-tutorial
+      - support-triage-agent-framework-tutorial
       - openai-agents-demo
       - adk-demo
+      - support-triage-adk-tutorial
       - strands-demo
+      - support-triage-strands-tutorial
       - agent-framework-demo
       - anthropic-demo
+      - support-triage-anthropic-tutorial
       - llamaindex-demo
+      - support-triage-llamaindex-tutorial
+      - design-first-agent-tutorial
+      - support-triage-crewai-tutorial
+      - design-first-mcp-tutorial
+      - governed-ci-tutorial
+      - a2a-callable-tutorial
       - docs-llms-drift
       - docs-site
       - renovate-config

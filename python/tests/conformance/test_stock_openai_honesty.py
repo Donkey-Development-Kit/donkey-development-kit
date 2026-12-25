@@ -33,6 +33,7 @@ REJECTION_SHAPES = [
     "pii-detected",
     "injection-protection",
     "regex-prompt-guard",
+    "llm-v2-prompt-guard",
     "content-safety",
     "content-moderation",
     "model-not-found",

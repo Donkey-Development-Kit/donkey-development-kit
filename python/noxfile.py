@@ -165,6 +165,61 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,cli,langgraph,local,otel]" --group dev '
         "--group contract-langgraph -c constraints/support-triage-tutorial-py3.11.txt"
     ),
+    "support-triage-openai-agents-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,openai-agents,local,otel]" --group dev '
+        "-c constraints/support-triage-openai-agents-tutorial-py3.11.txt"
+    ),
+    "support-triage-llamaindex-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,llamaindex,local,otel]" --group dev '
+        "-c constraints/support-triage-llamaindex-tutorial-py3.11.txt"
+    ),
+    "ship-agent-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,local,otel]" --group dev '
+        "-c constraints/ship-agent-tutorial-py3.11.txt"
+    ),
+    "nightly-batch-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,local,otel]" --group dev '
+        "-c constraints/nightly-batch-tutorial-py3.11.txt"
+    ),
+    "support-triage-adk-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,adk,local,otel]" --group dev '
+        "-c constraints/support-triage-adk-tutorial-py3.11.txt"
+    ),
+    "support-triage-agent-framework-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,agent_framework,local,otel]" --group dev '
+        "-c constraints/support-triage-agent-framework-tutorial-py3.11.txt"
+    ),
+    "design-first-agent-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[a2a,cli,local]" --group dev '
+        "-c constraints/design-first-agent-tutorial-py3.11.txt"
+    ),
+    "support-triage-crewai-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,crewai,local,otel]" --group dev '
+        "-c constraints/support-triage-crewai-tutorial-py3.11.txt"
+    ),
+    "design-first-mcp-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,langgraph,local,otel]" --group dev '
+        "--group contract-langgraph -c constraints/design-first-mcp-tutorial-py3.11.txt"
+    ),
+    "governed-ci-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,langgraph,local,otel]" --group dev '
+        "-c constraints/governed-ci-tutorial-py3.11.txt"
+    ),
+    "a2a-callable-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,local,a2a]" --group dev '
+        "-c constraints/a2a-callable-tutorial-py3.11.txt"
+    ),
     "openai-agents-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,openai-agents,local,otel]" --group dev '
@@ -180,6 +235,11 @@ CI_INSTALLS: dict[str, str | None] = {
         'pip install -e ".[llm,strands,local,otel]" --group dev '
         "-c constraints/strands-demo-py3.11.txt"
     ),
+    "support-triage-strands-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,strands,local,otel]" --group dev '
+        "-c constraints/support-triage-strands-tutorial-py3.11.txt"
+    ),
     "agent-framework-demo": (
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,agent_framework,local,otel]" --group dev '
@@ -189,6 +249,11 @@ CI_INSTALLS: dict[str, str | None] = {
         "python -m pip install --upgrade pip && "
         'pip install -e ".[llm,anthropic,local,otel]" --group dev '
         "-c constraints/anthropic-demo-py3.11.txt"
+    ),
+    "support-triage-anthropic-tutorial": (
+        "python -m pip install --upgrade pip && "
+        'pip install -e ".[llm,cli,anthropic,local,otel]" --group dev '
+        "-c constraints/support-triage-anthropic-tutorial-py3.11.txt"
     ),
     "llamaindex-demo": (
         "python -m pip install --upgrade pip && "
@@ -695,6 +760,191 @@ def support_triage_tutorial(session: nox.Session) -> None:
     )
     with session.chdir(shipped):
         session.run("python", "-m", "pytest", "-q", "test_tools.py")
+    # The "Support triage in LangGraph" framework tutorial (#2039): the same job with a
+    # hand-built StateGraph. Its own triage.py, so mypy runs separately from Path 1's.
+    graph = "examples/tutorials/support-triage/langgraph"
+    session.run("mypy", f"{graph}/triage.py", f"{graph}/test_triage.py")
+    with session.chdir(graph):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="support-triage-openai-agents-tutorial", python="3.11")
+def support_triage_openai_agents_tutorial(session: nox.Session) -> None:
+    """The "Support triage in the OpenAI Agents SDK" framework tutorial (#2040): the
+    support-triage job on an agents.Agent under Runner.run, against donkey mock."""
+    _install(session, "support-triage-openai-agents-tutorial")
+    project = "examples/tutorials/support-triage/openai-agents"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="nightly-batch-tutorial", python="3.11")
+def nightly_batch_tutorial(session: nox.Session) -> None:
+    """The "Nightly batch" tutorial's Path 1 (Local) project (#2037): records are enriched
+    against `donkey mock`'s budget scenario. The loop paces each request, waits for the
+    window to reset and finishes without a 429; its pytest covers both the first run and a
+    rerun that resumes from the checkpoint."""
+    _install(session, "nightly-batch-tutorial")
+    project = "examples/tutorials/nightly-batch"
+    session.run("mypy", f"{project}/enrich.py", f"{project}/test_nightly_batch.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_nightly_batch.py")
+
+
+@nox.session(name="ship-agent-tutorial", python="3.11")
+def ship_agent_tutorial(session: nox.Session) -> None:
+    """The "From an existing agent to an Exchange asset" tutorial project (#2047): the
+    agent answers through `donkey mock`, and `donkey scan`, `donkey scaffold` (run twice,
+    the second changes nothing) and `donkey publish --dry-run` run for real on a scratch
+    copy of it. The real `publish` and `verify` need a sandbox org and are not run here."""
+    _install(session, "ship-agent-tutorial")
+    project = "examples/tutorials/ship-agent"
+    session.run("mypy", f"{project}/agent.py", f"{project}/test_ship.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_ship.py")
+        # The committed project is what the walkthrough ends with: it scans clean and
+        # its dry-run plan needs no network (the org id is a placeholder).
+        session.run("donkey", "scan", ".")
+        session.run(
+            "donkey",
+            "publish",
+            "--dry-run",
+            ".",
+            env={"ANYPOINT_ORG_ID": "00000000-0000-4000-8000-000000000000"},
+        )
+
+
+@nox.session(name="support-triage-adk-tutorial", python="3.11")
+def support_triage_adk_tutorial(session: nox.Session) -> None:
+    """The "Support triage in Google ADK" framework tutorial (#2041): the support-triage
+    job with an ADK LlmAgent on the shared Donkey, a governed tool and a refusal handler
+    that masks and resends. Its pytest starts `donkey mock` itself; `donkey test` runs
+    the conformance suite over the same build factory."""
+    _install(session, "support-triage-adk-tutorial")
+    project = "examples/tutorials/support-triage/adk"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="support-triage-agent-framework-tutorial", python="3.11")
+def support_triage_agent_framework_tutorial(session: nox.Session) -> None:
+    """The "Support triage in Microsoft Agent Framework" tutorial (#2043): the same job as
+    the LangGraph one, with an agent_framework.Agent. Every ticket is triaged against
+    `donkey mock`'s pii_block scenario, the PII refusal is masked and resent, and the
+    project passes `donkey test`."""
+    _install(session, "support-triage-agent-framework-tutorial")
+    project = "examples/tutorials/support-triage/agent-framework"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="design-first-agent-tutorial", python="3.11")
+def design_first_agent_tutorial(session: nox.Session) -> None:
+    """The design-first tutorial (#2051): the A2A agent the A2D extension scaffolds, with
+    its logic filled in, served by `donkey dev` behind the simulated ingress, called by a
+    second agent through `donkey.a2a.send()`, and refused on cue. Plus `donkey scan` and a
+    `donkey publish --dry-run` plan over the scaffold. All offline; publish, verify and
+    expose against a gateway are not run here."""
+    _install(session, "design-first-agent-tutorial")
+    root = "examples/tutorials/design-first-agent"
+    agent = f"{root}/order-support-agent-ddk"
+    caller = f"{root}/second-agent"
+    # Each project is checked from its own folder, as its modules import each other flat.
+    for folder, files in (
+        (agent, ("agent.py", "implementation.py")),
+        (caller, ("concierge.py",)),
+        (root, ("test_design_first_agent.py",)),
+    ):
+        with session.chdir(folder):
+            # The test imports both projects' modules by name, as pytest does via sys.path.
+            session.run(
+                "mypy",
+                *files,
+                env={"MYPYPATH": "order-support-agent-ddk:second-agent"},
+            )
+    with session.chdir(root):
+        session.run("python", "-m", "pytest", "-q", "test_design_first_agent.py")
+
+
+@nox.session(name="support-triage-crewai-tutorial", python="3.11")
+def support_triage_crewai_tutorial(session: nox.Session) -> None:
+    """The support-triage tutorial in CrewAI (#2045): every ticket is triaged against
+    `donkey mock`'s pii_block scenario, the PII refusal is caught at the boundary
+    (CrewAI owns the transport, so no `donkey.on` handler fires), masked and resent, and
+    the same project passes `donkey test` with its asserted conformance exemptions."""
+    _install(session, "support-triage-crewai-tutorial")
+    # crewai is installed here, so the project is typed against the real package
+    # (typecheck-and-lint skips examples/tutorials, as it skips examples/crewai).
+    project = "examples/tutorials/support-triage/crewai"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="design-first-mcp-tutorial", python="3.11")
+def design_first_mcp_tutorial(session: nox.Session) -> None:
+    """The "From an A2D design to a governed MCP tool" tutorial (#2050): the Order Tools
+    server project (a FastMCP server with `@Donkey.tool` functions) is tested in memory,
+    scanned and planned for publication (dry run), then a LangGraph agent discovers its
+    tool through a simulated gateway catalog and hands off when the call is refused
+    (`ToolNotInProfile`, `PIIDetected`), with its model on `donkey mock`. All offline."""
+    _install(session, "design-first-mcp-tutorial")
+    # LangGraph and FastMCP (mcp 1.x, via the contract-langgraph group) are installed here,
+    # so the project is typed against the real packages (typecheck-and-lint skips
+    # examples/tutorials, as it does for support-triage).
+    root = "examples/tutorials/design-first-mcp"
+    server = f"{root}/order-tools-fastmcp-ddk"
+    agent = f"{root}/agent"
+    session.run(
+        "mypy",
+        f"{server}/implementation.py",
+        f"{server}/server.py",
+        f"{server}/test_server.py",
+        f"{agent}/order_agent.py",
+        f"{agent}/test_order_agent.py",
+    )
+    with session.chdir(server):
+        session.run("python", "-m", "pytest", "-q", "test_server.py")
+        session.run("donkey", "scan", ".")
+    with session.chdir(agent):
+        session.run("python", "-m", "pytest", "-q", "test_order_agent.py")
+        session.run("donkey", "test", "--agent", "order_agent:build")
+
+
+@nox.session(name="governed-ci-tutorial", python="3.11")
+def governed_ci_tutorial(session: nox.Session) -> None:
+    """The governed-CI tutorial's project (#2049): the PR-side commands run offline
+    (`donkey test`, `donkey publish --dry-run --json`, a failing conformance case
+    exits non-zero) and the workflow files a reader copies are parsed and checked.
+    The merge-side `publish` and `verify` need the sandbox org and are not run."""
+    _install(session, "governed-ci-tutorial")
+    project = "examples/tutorials/governed-ci"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_pipeline.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_pipeline.py")
+        session.run("donkey", "test", "--agent", "triage:build")
+
+
+@nox.session(name="a2a-callable-tutorial", python="3.11")
+def a2a_callable_tutorial(session: nox.Session) -> None:
+    """The "Make your agent callable by other agents" tutorial project (#2048): the
+    support-triage agent served behind `donkey dev`'s simulated ingress, a second
+    "router" agent calling it with `donkey.a2a.send()`, and the refusals the A2A docs
+    show handled. All offline: no gateway, no credentials, no network beyond loopback."""
+    _install(session, "a2a-callable-tutorial")
+    project = "examples/tutorials/a2a-callable"
+    files = [f"{project}/triage_agent.py", f"{project}/router.py", f"{project}/test_callable.py"]
+    session.run("mypy", *files)
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_callable.py")
 
 
 @nox.session(name="openai-agents-demo", python="3.11")
@@ -757,6 +1007,20 @@ def strands_demo(session: nox.Session) -> None:
         )
 
 
+@nox.session(name="support-triage-strands-tutorial", python="3.11")
+def support_triage_strands_tutorial(session: nox.Session) -> None:
+    """The "Support triage in Strands" framework tutorial (#2042): the support-triage job
+    with a native strands.Agent, its PII refusal masked and resent by a handler, run against
+    `donkey mock`, then through `donkey test`."""
+    _install(session, "support-triage-strands-tutorial")
+    # Its own session, so a Strands change never blocks the LangGraph tutorial's.
+    project = "examples/tutorials/support-triage/strands"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
+
+
 @nox.session(name="agent-framework-demo", python="3.11")
 def agent_framework_demo(session: nox.Session) -> None:
     """The fifth deep adapter's Scenario A, then through conformance in both modes
@@ -798,6 +1062,22 @@ def anthropic_demo(session: nox.Session) -> None:
         )
 
 
+@nox.session(name="support-triage-anthropic-tutorial", python="3.11")
+def support_triage_anthropic_tutorial(session: nox.Session) -> None:
+    """The "Support triage in the Anthropic SDK" framework tutorial (#2044): the same
+    job as the LangGraph one, with a native AsyncAnthropic client and a small tool-use
+    loop. Its pytest runs every ticket against `donkey mock`'s pii_block scenario and
+    the same project passes `donkey test`, all offline."""
+    _install(session, "support-triage-anthropic-tutorial")
+    # The anthropic SDK is installed here, so the project is typed against the real
+    # package (typecheck-and-lint skips examples/tutorials).
+    project = "examples/tutorials/support-triage/anthropic"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
+
+
 @nox.session(name="llamaindex-demo", python="3.11")
 def llamaindex_demo(session: nox.Session) -> None:
     """The seventh deep adapter's Scenario A, then through conformance in both modes
@@ -816,6 +1096,21 @@ def llamaindex_demo(session: nox.Session) -> None:
             "--donkey-agent=examples.llamaindex.main:build",
             f"--donkey-mode={mode}",
         )
+
+
+@nox.session(name="support-triage-llamaindex-tutorial", python="3.11")
+def support_triage_llamaindex_tutorial(session: nox.Session) -> None:
+    """The "Support triage in LlamaIndex" framework tutorial (#2046): the support-triage job
+    on a FunctionAgent over the governed OpenAILike. Its pytest starts `donkey mock` and
+    asserts four drafted replies and one masked one, then the same `build` factory passes
+    `donkey test`, all offline."""
+    _install(session, "support-triage-llamaindex-tutorial")
+    # typecheck-and-lint skips examples/tutorials, so the project is typed here.
+    project = "examples/tutorials/support-triage/llamaindex"
+    session.run("mypy", f"{project}/triage.py", f"{project}/test_triage.py")
+    with session.chdir(project):
+        session.run("python", "-m", "pytest", "-q", "test_triage.py")
+        session.run("donkey", "test", "--agent", "triage:build")
 
 
 @nox.session(name="docs-llms-drift", venv_backend="none")

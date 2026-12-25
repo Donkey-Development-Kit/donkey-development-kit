@@ -62,6 +62,20 @@ test('the manifest validator rejects an unknown id, a bad base and a bad duratio
   assert.ok(problems.some(p => /dur must be/.test(p)))
 })
 
+test('the validators check symbols in the map and rev in the manifest', () => {
+  const entry = { title: 'x', module: 'm', tag: 'Feature', page: '/p', issue: 1 }
+  const ok = { v: { ...entry, symbols: { 'core/errors.py': ['classify'] } } }
+  assert.deepEqual(validateVideoMap(ok, () => true), [])
+  for (const symbols of [[], {}, { f: [] }, { f: [''] }, { f: 'classify' }]) {
+    const problems = validateVideoMap({ v: { ...entry, symbols } }, () => true)
+    assert.ok(problems.some(p => /symbols must map a file/.test(p)), JSON.stringify(symbols))
+  }
+  const map = { v: entry }
+  const published = { base: 'https://h.example/v/', dur: 3 }
+  assert.deepEqual(validateManifest({ v: { ...published, rev: 'a1b2c3d4e5f6' } }, map), [])
+  assert.ok(validateManifest({ v: { ...published, rev: '' } }, map).some(p => /rev must be/.test(p)))
+})
+
 test('mediaOf joins a published video and leaves an unpublished one coming', () => {
   const manifest = { 'ddk-quickstart': { base: 'https://h.example/v/', dur: 12.4 } }
   assert.deepEqual(mediaOf('ddk-quickstart', manifest), {

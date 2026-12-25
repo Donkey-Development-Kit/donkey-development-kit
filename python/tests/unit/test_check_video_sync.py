@@ -277,3 +277,74 @@ def test_a_video_dropped_from_develop_after_the_branch_point_still_blocks_the_pr
     _git(repo, "checkout", "-q", "pr")
     assert video.main(["--root", str(repo), "--base", "develop"]) == 1
     assert "video-sync: ddk-quickstart" in capsys.readouterr().err
+
+
+# --- symbols: the names a video shows, not the whole file (#2407) ------------------
+
+_ERRORS = "llm/client.py"  # a file whose surface maps to the quickstart page
+_OLD_SRC = (
+    "class Shown:\n    remediation = 'a'\n\n"
+    "class Other:\n    remediation = 'x'\n\n"
+    "LIMIT = 1\n\n"
+    "def classify():\n    return Shown()\n"
+)
+
+
+def test_symbols_changed_ignores_a_definition_the_video_does_not_list() -> None:
+    new = _OLD_SRC.replace("remediation = 'x'", "remediation = 'y'")
+    assert not video.symbols_changed(_OLD_SRC, new, ["Shown", "classify"])
+
+
+@pytest.mark.parametrize("old", ["remediation = 'a'", "return Shown()", "LIMIT = 1"])
+def test_symbols_changed_sees_a_listed_definition_change(old: str) -> None:
+    new = _OLD_SRC.replace(
+        old, old.replace("'a'", "'b'").replace("Shown()", "Other()").replace("1", "2")
+    )
+    assert video.symbols_changed(_OLD_SRC, new, ["Shown", "classify", "LIMIT"])
+
+
+def test_symbols_changed_ignores_comments_and_formatting() -> None:
+    new = _OLD_SRC.replace("def classify():", "# a note\ndef classify( ):  # trailing")
+    assert not video.symbols_changed(_OLD_SRC, new, ["classify"])
+
+
+def test_symbols_changed_is_conservative() -> None:
+    assert video.symbols_changed(None, _OLD_SRC, ["Shown"])  # a new file
+    assert video.symbols_changed(_OLD_SRC, None, ["Shown"])  # a deleted one
+    assert video.symbols_changed(_OLD_SRC, "def (:", ["Shown"])  # one that does not parse
+    assert video.symbols_changed(_OLD_SRC, _OLD_SRC, ["Typo"])  # a name neither defines
+    assert video.symbols_changed(_OLD_SRC, _OLD_SRC + "\nclass Added: ...\n", ["Added"])
+
+
+def _with_symbols(names: list[str]) -> dict[str, dict[str, object]]:
+    return {"ddk-quickstart": {**_MAP["ddk-quickstart"], "symbols": {_ERRORS: names}}}
+
+
+def test_a_change_outside_the_listed_symbols_lets_the_video_stand() -> None:
+    asked: list[tuple[str, list[str]]] = []
+
+    def shows_changed(path: str, names: list[str]) -> bool:
+        asked.append((path, names))
+        return False
+
+    changed = [f"{_SRC}{_ERRORS}"]
+    assert video.stale_videos(changed, _with_symbols(["classify"]), _OLD, _OLD, shows_changed) == []
+    assert asked == [(f"{_SRC}{_ERRORS}", ["classify"])]
+
+
+def test_a_change_in_a_listed_symbol_blocks() -> None:
+    changed = [f"{_SRC}{_ERRORS}"]
+    found = video.stale_videos(
+        changed, _with_symbols(["classify"]), _OLD, _OLD, lambda path, names: True
+    )
+    assert [s.video for s in found] == ["ddk-quickstart"]
+
+
+def test_symbols_for_one_file_do_not_exempt_another() -> None:
+    other = f"{_SRC}llm/catalog.py"
+
+    def shows_changed(path: str, names: list[str]) -> bool:
+        raise AssertionError("no symbols are listed for this file")
+
+    found = video.stale_videos([other], _with_symbols(["classify"]), _OLD, _OLD, shows_changed)
+    assert [s.video for s in found] == ["ddk-quickstart"]

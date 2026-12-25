@@ -104,6 +104,7 @@ _CFG = DonkeyConfig(
 SPAN_CATEGORIES = [
     ("injection-protection", "LLM01"),
     ("regex-prompt-guard", "LLM01"),
+    ("llm-v2-prompt-guard", "LLM01"),
     ("pii-detected", "LLM02"),
     ("content-safety", "LLM05"),
     ("agent-killed", "LLM06"),

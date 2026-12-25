@@ -21,8 +21,22 @@ sits next to the docs page it relates to.
 
 ## Tutorials
 
-- [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4): Tutorial, 3:30. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+- [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4): Tutorial, 4:22. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
 - [Support triage, shipped](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-shipped.mp4): Tutorial, 1:41. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+- Support triage in LangGraph: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-langgraph](https://docs.donkey-kit.dev/scenarios/support-triage-langgraph.md)
+- [Support triage in the OpenAI Agents SDK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-openai-agents.mp4): Tutorial, 4:14. Related docs: [/scenarios/support-triage-in-openai-agents](https://docs.donkey-kit.dev/scenarios/support-triage-in-openai-agents.md)
+- [Support triage in Strands](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-strands.mp4): Tutorial, 3:51. Related docs: [/scenarios/support-triage-in-strands](https://docs.donkey-kit.dev/scenarios/support-triage-in-strands.md)
+- [Support triage in LlamaIndex](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-llamaindex.mp4): Tutorial, 3:42. Related docs: [/scenarios/support-triage-in-llamaindex](https://docs.donkey-kit.dev/scenarios/support-triage-in-llamaindex.md)
+- [Support triage in the Anthropic SDK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-anthropic.mp4): Tutorial, 4:50. Related docs: [/scenarios/support-triage-in-anthropic](https://docs.donkey-kit.dev/scenarios/support-triage-in-anthropic.md)
+- [From an existing agent to an Exchange asset](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-ship-agent.mp4): Tutorial, 2:32. Related docs: [/scenarios/ship-agent](https://docs.donkey-kit.dev/scenarios/ship-agent.md)
+- [Support triage in Google ADK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-adk.mp4): Tutorial, 4:26. Related docs: [/scenarios/support-triage-in-adk](https://docs.donkey-kit.dev/scenarios/support-triage-in-adk.md)
+- [Support triage in Microsoft Agent Framework](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-agent-framework.mp4): Tutorial, 3:44. Related docs: [/scenarios/support-triage-in-agent-framework](https://docs.donkey-kit.dev/scenarios/support-triage-in-agent-framework.md)
+- [Support triage in CrewAI](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-crewai.mp4): Tutorial, 4:35. Related docs: [/scenarios/support-triage-in-crewai](https://docs.donkey-kit.dev/scenarios/support-triage-in-crewai.md)
+- From an A2D design to a governed MCP tool: Tutorial, Coming soon. Related docs: [/scenarios/design-first-mcp](https://docs.donkey-kit.dev/scenarios/design-first-mcp.md)
+- [Make your agent callable by other agents](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-a2a-callable.mp4): Tutorial, 2:01. Related docs: [/scenarios/support-triage-callable](https://docs.donkey-kit.dev/scenarios/support-triage-callable.md)
+- From an A2D design to a governed A2A agent: Tutorial, Coming soon. Related docs: [/scenarios/design-first-agent](https://docs.donkey-kit.dev/scenarios/design-first-agent.md)
+- [A governed CI pipeline](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-governed-ci.mp4): Tutorial, 1:38. Related docs: [/scenarios/governed-ci](https://docs.donkey-kit.dev/scenarios/governed-ci.md)
+- Internal copilot, end to end: Tutorial, Coming soon. Related docs: [/scenarios/internal-copilot](https://docs.donkey-kit.dev/scenarios/internal-copilot.md)
 
 ## Connect
 
@@ -44,7 +58,7 @@ sits next to the docs page it relates to.
 ## Governance
 
 - [Gateway policies: what your code sees](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-gateway-policies.mp4): Intro, 3:44. Related docs: [/governance/gateway-policies](https://docs.donkey-kit.dev/governance/gateway-policies.md)
-- [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4): Feature, 3:47. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
+- [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4): Feature, 3:57. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
 - [Refusal handlers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-refusal-handlers.mp4): Feature, 3:35. Related docs: [/refusal-handlers](https://docs.donkey-kit.dev/refusal-handlers.md)
 - [Budget and pacing](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-budget-pacing.mp4): Feature, 3:28. Related docs: [/budget](https://docs.donkey-kit.dev/budget.md)
 - [Custom policies](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-custom-policies.mp4): Feature, 4:20. Related docs: [/custom-policies](https://docs.donkey-kit.dev/custom-policies.md)
@@ -60,11 +74,11 @@ sits next to the docs page it relates to.
 
 ## Test & simulate
 
-- [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4): Feature, 3:05. Related docs: [/simulator](https://docs.donkey-kit.dev/simulator.md)
+- [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4): Feature, 3:03. Related docs: [/simulator](https://docs.donkey-kit.dev/simulator.md)
 - [Simulate refusals in your tests](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulate-in-tests.mp4): Feature, 4:00. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
 - [Conformance tests for your agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-testing-conformance.mp4): Feature, 3:39. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
 - [MCP faults and captures](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-faults.mp4): Feature, 4:09. Related docs: [/simulator/mcp](https://docs.donkey-kit.dev/simulator/mcp.md)
-- [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4): Feature, 4:53. Related docs: [/simulator/a2a](https://docs.donkey-kit.dev/simulator/a2a.md)
+- [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4): Feature, 4:51. Related docs: [/simulator/a2a](https://docs.donkey-kit.dev/simulator/a2a.md)
 
 ## Starting from an A2D design
 

@@ -79,7 +79,7 @@ POLICY_SLUGS: tuple[tuple[type[DonkeyError], str], ...] = (
 _RESERVED_SLUGS = frozenset(
     {slug for _kind, slug in POLICY_SLUGS}
     | {str(getattr(kind, "policy", "")) for kind, _slug in POLICY_SLUGS}
-    | {"regex-prompt-guard", "mcp-pii-detector", ToolNotInProfile.policy}
+    | {"regex-prompt-guard", "llm-v2-prompt-guard", "mcp-pii-detector", ToolNotInProfile.policy}
 )
 _SLUG_RE = re.compile(r"[a-z][a-z0-9_-]{0,63}")
 

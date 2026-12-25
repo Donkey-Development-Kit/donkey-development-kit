@@ -1,0 +1,49 @@
+# Copy to .github/workflows/release.yml in your repository.
+# On merge to main: the same conformance gate, then publish, then verify.
+# The credentials sit in a GitHub environment named "production", so only this
+# job can read them. publish and verify exit non-zero on a refusal or on drift.
+name: governed-ci / release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: donkey-publish
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install donkey-kit
+        run: pip install "donkey-kit[cli,langgraph,test]==0.5.3"
+      - name: Conformance (donkey test)
+        run: donkey test --agent triage:build
+      - name: Publish (the scan-and-publish action)
+        uses: Donkey-Development-Kit/donkey-development-kit/action@0297730137983d858b0437b5e24dde62fc199072 # v0.5.3
+        with:
+          dry-run: "false"
+          client-id: ${{ secrets.ANYPOINT_CLIENT_ID }}
+          client-secret: ${{ secrets.ANYPOINT_CLIENT_SECRET }}
+          org-id: ${{ secrets.ANYPOINT_ORG_ID }}
+      - name: Verify (donkey verify)
+        run: donkey verify .
+        env:
+          ANYPOINT_CLIENT_ID: ${{ secrets.ANYPOINT_CLIENT_ID }}
+          ANYPOINT_CLIENT_SECRET: ${{ secrets.ANYPOINT_CLIENT_SECRET }}
+          ANYPOINT_ORG_ID: ${{ secrets.ANYPOINT_ORG_ID }}
+          DONKEY_LLM_PROXY_AUTH: client-id
+          DONKEY_LLM_PROXY_CLIENT_ID: ${{ secrets.DONKEY_LLM_PROXY_CLIENT_ID }}
+          DONKEY_LLM_PROXY_CLIENT_SECRET: ${{ secrets.DONKEY_LLM_PROXY_CLIENT_SECRET }}

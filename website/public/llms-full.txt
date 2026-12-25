@@ -1588,17 +1588,17 @@ install takes each framework's newest release.
 
 | Framework | Tier | Extra | Package | Minimum supported | Tested on every PR | Known incompatible |
 |---|---|---|---|---|---|---|
-| [LangGraph](https://docs.donkey-kit.dev/frameworks/langgraph.md) | Conformance-tested | `[langgraph]` | `langgraph` | 0.4 | 1.3.2 | `langgraph==0.5.0` with `langchain-core>=1.0` |
-|  |  |  | `langchain-openai` | 0.3.9 | 1.8.8 |  |
+| [LangGraph](https://docs.donkey-kit.dev/frameworks/langgraph.md) | Conformance-tested | `[langgraph]` | `langgraph` | 0.4 | 1.3.3 | `langgraph==0.5.0` with `langchain-core>=1.0` |
+|  |  |  | `langchain-openai` | 0.3.9 | 1.8.9 |  |
 |  |  |  | `langchain-core` | 0.3.45 | 1.9.4 |  |
 | [Google ADK](https://docs.donkey-kit.dev/frameworks/adk.md) | Conformance-tested | `[adk]` | `google-adk` | 2.4 | 2.16.1 | None known |
-|  |  |  | `litellm` | 1.84 | 1.113.2 |  |
+|  |  |  | `litellm` | 1.84 | 1.113.4 |  |
 | [Strands](https://docs.donkey-kit.dev/frameworks/strands.md) | Conformance-tested | `[strands]` | `strands-agents` | 1.57.1 | 1.69.0 | None known |
 | [MS Agent Framework](https://docs.donkey-kit.dev/frameworks/agent-framework.md) | Conformance-tested | `[agent_framework]` | `agent-framework` | 1.13 | 1.27.0 | None known |
 | [OpenAI Agents SDK](https://docs.donkey-kit.dev/frameworks/openai.md) | Conformance-tested | `[openai-agents]` | `openai-agents` | 0.20 | 0.27.0 | None known |
-|  |  |  | `openai` | 2.45 | 3.66.0 |  |
+|  |  |  | `openai` | 2.45 | 3.68.0 |  |
 | [Anthropic SDK](https://docs.donkey-kit.dev/frameworks/anthropic.md) | Conformance-tested | `[anthropic]` | `anthropic` | 0.116 | 2.20.0 | None known |
-| [CrewAI](https://docs.donkey-kit.dev/frameworks/crewai.md) | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.51 | None known; not conformance-tested (`connection_kwargs()` only) |
+| [CrewAI](https://docs.donkey-kit.dev/frameworks/crewai.md) | `connection_kwargs()` | `[crewai]` | `crewai` | 1.15.3 | 1.15.52 | None known; not conformance-tested (`connection_kwargs()` only) |
 | [LlamaIndex](https://docs.donkey-kit.dev/frameworks/llamaindex.md) | Conformance-tested | `[llamaindex]` | `llama-index-llms-openai-like` | 0.8 | 0.9.0 | None known |
 
 ## Installing several frameworks together
@@ -4713,6 +4713,7 @@ and the retry rule and next step for every exception are in the
 | [PII detection](#pii-detection) | Refuses a prompt carrying personal data | `PIIDetected` | `--scenario pii_block:…` |
 | [Injection Protection](#injection-protection-and-regex-prompt-guard) | Refuses a prompt-injection attempt | `PromptInjectionBlocked` | `--scenario injection:…` |
 | [Regex Prompt Guard](#injection-protection-and-regex-prompt-guard) | Refuses a prompt matching configured patterns | `PromptInjectionBlocked` | `donkey.simulate(PromptInjectionBlocked)` |
+| [LLM Gateway v2 Prompt Guard](#llm-gateway-v2-prompt-guard) | Refuses a prompt matching regex or classification rules | `PromptInjectionBlocked` | model name `donkey-sim/llm-v2-prompt-guard` |
 | [Content safety and guardrails](#content-safety-and-guardrails) | Refuses content an external moderation service flags | `ContentSafetyBlocked` | `donkey.simulate(ContentSafetyBlocked)` |
 | [CrowdStrike AIDR Guardrails](#crowdstrike-aidr-guardrails) | Same, through CrowdStrike AIDR | `ContentSafetyBlocked` | `donkey.simulate(ContentSafetyBlocked)` |
 | [Agent Kill Switch](#agent-kill-switch) | Blocks a killed agent outright | `AgentKilled` | `donkey.simulate(AgentKilled)` |
@@ -4838,6 +4839,29 @@ instance owner to adjust the policy. Rehearse it with
 `donkey mock --scenario injection:on-pattern="ignore previous"`
 ([scenario](https://docs.donkey-kit.dev/simulator.md#injectionon-patternsubstring)).
 
+## LLM Gateway v2 Prompt Guard
+
+Live
+
+The `llm-v2-in-prompt-guard-policy` (1.0.0, on the LLM Gateway v2 inbound chain) blocks
+a prompt on regex deny rules, or on classification rules such as a `safety` or
+`jailbreak` classifier. A block surfaces as `PromptInjectionBlocked` with `.policy`
+`"llm-v2-prompt-guard"`, in the caller's wire format (OpenAI, Anthropic or Gemini). The
+policy never says which rule matched, so the exception cannot either: the classifier
+rules can block on any category, not only injection.
+
+The shape was captured live on 2026-12-23 against a proxy running the v2 inbound chain,
+in all three wire formats. A regex match and a classification match answer with the same
+bytes, and no response header names the policy. An Anthropic or Gemini block is told from
+any other permission error only by its fixed message, so `classify()` matches that exact
+sentence. When the guard cannot evaluate a request (`guard_unavailable`) it fails closed
+with a `503`, which stays `UpstreamModelError`. The gateway adds `x-should-retry: false`
+to that `503` when a classifier it depends on is unreachable.
+
+Rehearse it by sending the model name `donkey-sim/llm-v2-prompt-guard` to
+[the simulator](https://docs.donkey-kit.dev/simulator.md). `donkey.simulate(PromptInjectionBlocked)` serves the
+Injection Protection shape instead.
+
 ## Content safety and guardrails
 
 Live
@@ -4858,6 +4882,13 @@ because its moderation service was unreachable, and DDK raises
 `UpstreamModelError`, which is retryable. Revise the flagged content, or adjust
 the categories and thresholds in API Manager (for Model Armor, the template's
 filters in Google Cloud).
+
+Google Model Armor Guardrails 1.1.0 adds an `authMode` setting for how the
+policy authenticates to Model Armor. The default is a service-account key. The
+`Metadata Server` mode uses the gateway's own Google identity, so it applies
+only where the gateway runs on GKE, Compute Engine or Cloud Run. The `403` and
+`503` contract above is unchanged in 1.1.0 according to the policy source. The
+live capture is on 1.0.0.
 
 ## CrowdStrike AIDR Guardrails
 
@@ -5386,7 +5417,7 @@ Source: https://docs.donkey-kit.dev/errors.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4) (3:47)
+Video: [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4) (3:57)
 
 The proxy doesn't just pass model calls through — it enforces policy. When it
 rejects a call, DDK turns the response into a **typed exception** so you
@@ -5414,6 +5445,7 @@ For what each model policy means for your code, policy by policy, see
 | Agent kill switch | `403` | nested `{"error":{code:"agent_killed"}}`, **no** `type`, **no** `www-authenticate` | `AgentKilled` |
 | Injection protection | `400` | header `x-injection-protection: blocked` (**not** the status) | `PromptInjectionBlocked` |
 | Regex prompt guard | `403` | top-level `matched_patterns` list (flat `error`) | `PromptInjectionBlocked` (`policy="regex-prompt-guard"`) |
+| LLM Gateway v2 Prompt Guard | `403` | OpenAI: flat `error` + `code: "prompt_blocked"`. Anthropic / Gemini: nested `permission_error` / `PERMISSION_DENIED` with the fixed message "The request was blocked by a content policy." No header, and no rule name; a regex match and a classification match answer alike. Captured live in all three formats. The fail-closed `503` (`guard_unavailable`) is `UpstreamModelError` | `PromptInjectionBlocked` (`policy="llm-v2-prompt-guard"`) |
 | Content safety / guardrails | `403` | header `x-llm-proxy-<vendor>-…-action: reject` (Azure Content Safety / Bedrock Guardrails / Google Model Armor / CrowdStrike AIDR). The CrowdStrike AIDR shape is read from the policy's source, not captured from a live gateway. The same header on a `503` is the policy failing closed (its moderation service was unreachable): an `UpstreamModelError` | `ContentSafetyBlocked` (sets `provider`, parses `categories`) |
 | Token rate limit | `429` | **empty body**; `x-token-limit`/`-remaining`/`-reset` headers (ms) | `TokenBudgetExceeded` (`retry_after` derived) |
 | Model wallet exhausted | `429` | `x-model-wallet-selected` and `retry-after` (seconds), `text/plain` body `{"error":"token rate limit exceeded"}`, **no** `x-token-*` | `WalletExhausted` (`retry_after`, `wallet`) |
@@ -5427,7 +5459,7 @@ For what each model policy means for your code, policy by policy, see
 | OAuth2 OBO step-up (CIBA), waiting for the user | `401` | flat `{"error":"authorization_pending"}` + `retry-after`, **no** `www-authenticate` | `GatewayApprovalPending` (`retry_after`) |
 | OAuth2 OBO step-up (CIBA), user denied | `403` | flat `{"error":"access_denied"}`, **no** `www-authenticate` | `GatewayApprovalDenied` (`policy="oauth2-obo-ciba"`) |
 
-`PIIDetected`, `AgentKilled`, the regex-prompt-guard check, and the content-safety
+`PIIDetected`, `AgentKilled`, the regex-prompt-guard and v2-prompt-guard checks, and the content-safety
 check are all evaluated **before** the generic 401/403→auth rule, because each is
 a `403` (or `4xx`) that is *not* an auth failure. `AgentKilled` is also checked
 before the upstream-4xx rule: its nested `error` object would otherwise read as
@@ -9530,7 +9562,7 @@ Source: https://docs.donkey-kit.dev/simulator.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4) (3:05)
+Video: [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4) (3:03)
 
 Nobody can make the production gateway emit a PII block on cue, so the branch
 of your agent that handles `PIIDetected` usually runs for the first time on a
@@ -9558,7 +9590,7 @@ curl -s http://localhost:8080/responses \
 ```
 
 The selectable shapes are `token-rate-limit`, `pii-detected`,
-`injection-protection`, `regex-prompt-guard`, `content-safety`,
+`injection-protection`, `regex-prompt-guard`, `llm-v2-prompt-guard`, `content-safety`,
 `content-moderation`, `agent-killed`, `model-not-found`, `upstream-5xx`,
 `client-id-missing`, `model-not-routable`, `model-missing`, `request-rate-limit`,
 `ciba-pending`, and `ciba-denied` — the ten documented rejections (including the
@@ -10187,7 +10219,7 @@ Source: https://docs.donkey-kit.dev/simulator/a2a.md
 
 Status: Live. Shipped, and verified against a real governed gateway.
 
-Video: [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4) (4:53)
+Video: [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4) (4:51)
 
 The [local simulator](https://docs.donkey-kit.dev/simulator.md) replays model-route refusals. This page covers
 its A2A counterparts: refusing an outbound call made through `donkey.a2a` with
@@ -12301,7 +12333,7 @@ CrewAI retries any `429` three times inside its own code. See the
 
 ### `5xx`
 
-`UpstreamModelError` is a provider failure. The SDK retries a `503`, and
+`UpstreamModelError` is a provider failure. The SDK retries a `503` unless the gateway marked it `x-should-retry: false`, and
 retries a `502` or `504` on a model call only with
 [`retry_model_calls_on_gateway_errors`](https://docs.donkey-kit.dev/reference/configuration/attribution.md#behaviour).
 If it persists, the provider is down: retry later or fall back.
@@ -12419,7 +12451,7 @@ only — no Anypoint credentials, no real gateway — exercising the governance
 pieces below. The finished project is
 `python/examples/tutorials/support-triage/local/` in the SDK repository.
 
-Video: [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4) (3:30)
+Video: [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4) (4:22)
 
 ## What it demonstrates
 
@@ -12657,6 +12689,767 @@ verify succeeded, and a governed call returned `lookup_customer`'s reply.
 
 ---
 
+Source: https://docs.donkey-kit.dev/scenarios/support-triage-langgraph.md
+
+# Support triage in LangGraph
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+Five support tickets, one with a customer's SSN. This tutorial builds the agent
+as a hand-wired LangGraph `StateGraph`, binds one governed tool, and registers a
+**refusal handler** so the PII-laden ticket is masked and resent instead of
+dropped. It runs against the [local simulator](https://docs.donkey-kit.dev/simulator.md) only, with no
+Anypoint credentials and no real gateway.
+
+This is the Local path of the framework tutorial (`BG §1.8`). The finished
+project is `python/examples/tutorials/support-triage/langgraph/` in the SDK
+repository. For the shorter, single-node version of the same job, see
+[Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md).
+
+Video (coming soon): Support triage in LangGraph
+
+## What it demonstrates
+
+- **A native object, governed.** `donkey.langgraph.chat_model()` returns a
+  normal LangChain chat model that rides the shared `Donkey`'s transport.
+  `bind_tools`, `ToolNode` and `tools_condition` are plain LangGraph.
+- **A governed tool.** `@Donkey.tool` registers `lookup_customer` with the SDK
+  (its docstring becomes the tool description) and the same function is bound
+  to the model and run by the `ToolNode`.
+- **A handled refusal.** The simulator's `pii_block:every=5`
+  [scenario](https://docs.donkey-kit.dev/simulator.md#scenario-scripting) serves the fifth call a captured
+  `pii-detected` **403**. A handler registered with
+  `donkey.on(PIIDetected).call(...)` masks the SSN in the request body and
+  resends it once, so the ticket gets a draft rather than an exception.
+- **Correlation for free.** Each ticket runs in `donkey.run(id=...)`; the run id
+  appears in the graph node's own log line, with no state
+  threading. See [Correlation](https://docs.donkey-kit.dev/correlation.md).
+- **Tested.** The project's pytest starts `donkey mock` itself and asserts four
+  drafted replies and one masked one; `donkey test` runs the
+  [conformance suite](https://docs.donkey-kit.dev/testing.md) over the same `build` factory. Both run in CI.
+
+## Run it
+
+### Install the extras
+
+```bash
+pip install "donkey-kit[llm,cli,langgraph,local,otel]"
+```
+
+### Start the local gateway
+
+```bash
+donkey mock --port 8080 --scenario pii_block:every=5
+```
+
+### Run the agent
+
+In a second terminal, from `python/examples/tutorials/support-triage/langgraph/`:
+
+```bash
+export DONKEY_LLM_PROXY_URL=http://127.0.0.1:8080
+export DONKEY_LLM_PROXY_CLIENT_ID=local
+export DONKEY_LLM_PROXY_CLIENT_SECRET=local
+python triage.py
+```
+
+```text
+  run: ticket-1
+  ticket-1: drafted
+  run: ticket-2
+  ticket-2: drafted
+  run: ticket-3
+  ticket-3: drafted
+  run: ticket-4
+  ticket-4: drafted
+  run: ticket-5
+  ticket-5: PIIDetected, masked and resent
+  ticket-5: masked
+budget remaining: 97500 tokens
+```
+
+### Test it
+
+```bash
+python -m pytest -q
+donkey test --agent triage:build
+```
+
+The pytest asserts `["drafted"] * 4 + ["masked"]`. `donkey test` runs the four
+conformance checks against `triage:build`.
+
+## The governed core
+
+The model comes off the shared `Donkey`, then the tool is bound to it:
+
+```python
+model = donkey.langgraph.chat_model("gpt-4o")
+model_with_tools = model.bind_tools([lookup_customer])
+```
+
+The call node wraps the model call in `typed_refusals()`, so a gateway refusal
+surfaces out of the graph as its typed exception rather than a
+framework-wrapped error:
+
+```python
+async def call_model(state: State) -> dict[str, Any]:
+    with typed_refusals():
+        reply = await model_with_tools.ainvoke(state["messages"])
+    return {"messages": [reply]}
+```
+
+The handler receives a `RefusalContext`. `ctx.body` is a deep copy of the
+request, so masking it never touches the original, and `ctx.resend(json=...)`
+sends the masked body through the same governed transport:
+
+```python
+def mask_and_resend(ctx: RefusalContext) -> None:
+    ctx.resend(json=redact(ctx.body or {}))
+
+donkey.on(PIIDetected).call(mask_and_resend)
+```
+
+The handler is `max_times`-bounded by default, so a body that is still refused
+after masking raises `PIIDetected` to the caller instead of looping.
+
+  **Honest note on the block.** The simulator triggers on the request *count*
+  (`every=5`), not by scanning content: it replays a captured fixture and is not
+  a PII detector. The real gateway does the detection; the SSN in ticket five
+  only makes the masked ticket read true. See
+  [It replays; it does not evaluate](https://docs.donkey-kit.dev/simulator.md#how-the-simulator-works).
+
+## Verification status
+
+The proxy contract this depends on (base URL shape, header pair,
+`/chat/completions` route, and the PII rejection shape) is **live-verified**.
+The simulator run above is **offline-verified**. A governed path against a real
+gateway is not part of this page until the adapter is recorded there.
+
+## Where to go next
+
+- [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md): the single-node LangGraph version
+  and the shipped tool server.
+- [LangGraph adapter](https://docs.donkey-kit.dev/frameworks/langgraph.md): `chat_model()`, `typed_refusals()`
+  and the tool helpers.
+- [Typed refusals](https://docs.donkey-kit.dev/errors.md): the taxonomy the handler above sits on.
+- [Testing](https://docs.donkey-kit.dev/testing.md): the conformance suite `donkey test` runs.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/support-triage-in-openai-agents.md
+
+# Support triage in the OpenAI Agents SDK
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+Five support tickets, one with a customer's SSN. This tutorial builds the agent
+as an `agents.Agent` under `Runner.run`, binds one governed tool, and registers a
+**refusal handler** so the PII-laden ticket is masked and resent instead of
+dropped. It runs against the [local simulator](https://docs.donkey-kit.dev/simulator.md) only, with no
+Anypoint credentials and no real gateway.
+
+This is the Local path of the framework tutorial (`BG §1.8`). The finished
+project is `python/examples/tutorials/support-triage/openai-agents/` in the SDK
+repository. For the shorter demo of the same job with a built-in simulator and a span
+collector, see [Support triage with the OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md).
+
+Video: [Support triage in the OpenAI Agents SDK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-openai-agents.mp4) (4:14)
+
+## What it demonstrates
+
+- **A native object, governed.** `donkey.openai_agents.model()` returns a
+  normal `OpenAIChatCompletionsModel` that rides the shared `Donkey`'s
+  transport. `Agent`, `Runner.run` and `RunConfig` are plain Agents SDK.
+- **A governed tool.** `@Donkey.tool` registers `lookup_customer` with the SDK
+  (its docstring becomes the tool description) and
+  `openai_agents.function_tool()` turns the same function into the native
+  `FunctionTool` the `Agent` runs.
+- **A handled refusal.** The simulator's `pii_block:every=5`
+  [scenario](https://docs.donkey-kit.dev/simulator.md#scenario-scripting) serves the fifth call a captured
+  `pii-detected` **403**. A handler registered with
+  `donkey.on(PIIDetected).call(...)` masks the SSN in the request body and
+  resends it once, so the ticket gets a draft rather than an exception.
+- **Correlation for free.** Each ticket runs in `donkey.run(id=...)`; the run id
+  appears in the agent's own log line, with no state
+  threading. See [Correlation](https://docs.donkey-kit.dev/correlation.md).
+- **Tested.** The project's pytest starts `donkey mock` itself and asserts four
+  drafted replies and one masked one; `donkey test` runs the
+  [conformance suite](https://docs.donkey-kit.dev/testing.md) over the same `build` factory. Both run in CI.
+
+## Run it
+
+### Install the extras
+
+```bash
+pip install "donkey-kit[llm,cli,openai-agents,local,otel]"
+```
+
+### Start the local gateway
+
+```bash
+donkey mock --port 8080 --scenario pii_block:every=5
+```
+
+### Run the agent
+
+In a second terminal, from `python/examples/tutorials/support-triage/openai-agents/`:
+
+```bash
+export DONKEY_LLM_PROXY_URL=http://127.0.0.1:8080
+export DONKEY_LLM_PROXY_CLIENT_ID=local
+export DONKEY_LLM_PROXY_CLIENT_SECRET=local
+python triage.py
+```
+
+```text
+  ticket-1: drafted
+  ticket-2: drafted
+  ticket-3: drafted
+  ticket-4: drafted
+  ticket-5: PIIDetected, masked and resent
+  ticket-5: masked
+budget remaining: 97500 tokens
+```
+
+### Test it
+
+```bash
+python -m pytest -q
+donkey test --agent triage:build
+```
+
+The pytest asserts `["drafted"] * 4 + ["masked"]`. `donkey test` runs the four
+conformance checks against `triage:build`.
+
+## The governed core
+
+The model comes off the shared `Donkey`, then the governed tool becomes a native
+`FunctionTool` on the agent:
+
+```python
+agent = Agent(
+    name="triage",
+    instructions=_instructions,
+    model=donkey.openai_agents.model("gpt-4o"),
+    tools=[function_tool(lookup_customer)],
+)
+```
+
+The run is wrapped in `typed_refusals()`, so a gateway refusal surfaces out of
+`Runner.run` as its typed exception rather than the OpenAI client's generic
+status error. Tracing is switched off with `RunConfig(tracing_disabled=True)`:
+the Agents SDK's default exporter posts to OpenAI, not to your proxy.
+
+```python
+async def run(self, text: str) -> RunResult:
+    async with typed_refusals():
+        return await Runner.run(self._agent, text, run_config=_RUN_CONFIG)
+```
+
+The handler receives a `RefusalContext`. `ctx.body` is a deep copy of the
+request, so masking it never touches the original, and `ctx.resend(json=...)`
+sends the masked body through the same governed transport:
+
+```python
+def mask_and_resend(ctx: RefusalContext) -> None:
+    ctx.resend(json=redact(ctx.body or {}))
+
+donkey.on(PIIDetected).call(mask_and_resend)
+```
+
+The handler is `max_times`-bounded by default, so a body that is still refused
+after masking raises `PIIDetected` to the caller instead of looping.
+
+  **Honest note on the block.** The simulator triggers on the request *count*
+  (`every=5`), not by scanning content: it replays a captured fixture and is not
+  a PII detector. The real gateway does the detection; the SSN in ticket five
+  only makes the masked ticket read true. See
+  [It replays; it does not evaluate](https://docs.donkey-kit.dev/simulator.md#how-the-simulator-works).
+
+## Verification status
+
+The proxy contract this depends on (base URL shape, header pair,
+`/chat/completions` route, and the PII rejection shape) is **live-verified**.
+The simulator run above is **offline-verified**. A governed path against a real
+gateway is not part of this page yet; the Governed path for this framework is
+not covered here.
+
+## Where to go next
+
+- [Support triage with the OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md):
+  the shorter demo of the same job, with spans in a local collector.
+- [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md): the LangGraph tutorial and the
+  shipped tool server.
+- [OpenAI adapter](https://docs.donkey-kit.dev/frameworks/openai.md): the model factory and `typed_refusals()`.
+- [Typed refusals](https://docs.donkey-kit.dev/errors.md): the taxonomy the handler above sits on.
+- [Testing](https://docs.donkey-kit.dev/testing.md): the conformance suite `donkey test` runs.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/support-triage-in-llamaindex.md
+
+# Support triage in LlamaIndex
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+Five support tickets, one with a customer's SSN. This tutorial builds the agent
+as a LlamaIndex `FunctionAgent`, binds one governed tool, and registers a
+**refusal handler** so the PII-laden ticket is masked and resent instead of
+dropped. It runs against the [local simulator](https://docs.donkey-kit.dev/simulator.md) only, with no
+Anypoint credentials and no real gateway.
+
+This is the Local path of the framework tutorial (`BG §1.8`). The finished
+project is `python/examples/tutorials/support-triage/llamaindex/` in the SDK
+repository. For the shorter, completion-only version of the same job, see
+[Support triage with LlamaIndex](https://docs.donkey-kit.dev/scenarios/support-triage-llamaindex.md).
+
+Video: [Support triage in LlamaIndex](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-llamaindex.mp4) (3:42)
+
+## What it demonstrates
+
+- **A native object, governed.** `donkey.llamaindex.llm()` returns a normal
+  `OpenAILike` that rides the shared `Donkey`'s transport. `FunctionAgent` and
+  `FunctionTool` are plain LlamaIndex.
+- **A governed tool.** `@Donkey.tool` registers `lookup_customer` with the SDK
+  (its docstring becomes the tool description) and the same function is wrapped
+  in a `FunctionTool` and handed to the agent.
+- **A handled refusal.** The simulator's `pii_block:every=5`
+  [scenario](https://docs.donkey-kit.dev/simulator.md#scenario-scripting) serves the fifth call a captured
+  `pii-detected` **403**. A handler registered with
+  `donkey.on(PIIDetected).call(...)` masks the SSN in the request body and
+  resends it once, so the ticket gets a draft rather than an exception.
+- **Correlation for free.** Each ticket runs in `donkey.run(id=...)`; the run id
+  appears in the agent's own log line, with no state
+  threading. See [Correlation](https://docs.donkey-kit.dev/correlation.md).
+- **Tested.** The project's pytest starts `donkey mock` itself and asserts four
+  drafted replies and one masked one; `donkey test` runs the
+  [conformance suite](https://docs.donkey-kit.dev/testing.md) over the same `build` factory. Both run in CI.
+
+## Run it
+
+### Install the extras
+
+```bash
+pip install "donkey-kit[llm,cli,llamaindex,local,otel]"
+```
+
+### Start the local gateway
+
+```bash
+donkey mock --port 8080 --scenario pii_block:every=5
+```
+
+### Run the agent
+
+In a second terminal, from `python/examples/tutorials/support-triage/llamaindex/`:
+
+```bash
+export DONKEY_LLM_PROXY_URL=http://127.0.0.1:8080
+export DONKEY_LLM_PROXY_CLIENT_ID=local
+export DONKEY_LLM_PROXY_CLIENT_SECRET=local
+python triage.py
+```
+
+```text
+  run: ticket-1
+  ticket-1: drafted
+  run: ticket-2
+  ticket-2: drafted
+  run: ticket-3
+  ticket-3: drafted
+  run: ticket-4
+  ticket-4: drafted
+  run: ticket-5
+  ticket-5: PIIDetected, masked and resent
+  ticket-5: masked
+budget remaining: 97500 tokens
+```
+
+### Test it
+
+```bash
+python -m pytest -q
+donkey test --agent triage:build
+```
+
+The pytest asserts `["drafted"] * 4 + ["masked"]`. `donkey test` runs the four
+conformance checks against `triage:build`.
+
+## The governed core
+
+The model comes off the shared `Donkey`, and the tool is wrapped and handed to
+the agent:
+
+```python
+model = donkey.llamaindex.llm("gpt-4o")
+agent = FunctionAgent(tools=[FunctionTool.from_defaults(fn=lookup_customer)], llm=model)
+```
+
+The run wraps the agent call in `typed_refusals()`, so a gateway refusal
+surfaces as its typed exception rather than the openai client's
+`APIStatusError`:
+
+```python
+async def run(self, text: str) -> str:
+    with typed_refusals():
+        response = await self._agent.run(user_msg=text)
+    return str(response)
+```
+
+The handler receives a `RefusalContext`. `ctx.body` is a deep copy of the
+request, so masking it never touches the original, and `ctx.resend(json=...)`
+sends the masked body through the same governed transport:
+
+```python
+def mask_and_resend(ctx: RefusalContext) -> None:
+    ctx.resend(json=redact(ctx.body or {}))
+
+donkey.on(PIIDetected).call(mask_and_resend)
+```
+
+The handler is `max_times`-bounded by default, so a body that is still refused
+after masking raises `PIIDetected` to the caller instead of looping.
+
+  **Honest note on the block.** The simulator triggers on the request *count*
+  (`every=5`), not by scanning content: it replays a captured fixture and is not
+  a PII detector. The real gateway does the detection; the SSN in ticket five
+  only makes the masked ticket read true. See
+  [It replays; it does not evaluate](https://docs.donkey-kit.dev/simulator.md#how-the-simulator-works).
+
+## Verification status
+
+The proxy contract this depends on (base URL shape, header pair,
+`/chat/completions` route, and the PII rejection shape) is **live-verified**.
+The simulator run above is **offline-verified**. A governed path against a real
+gateway is not part of this page until the adapter is recorded there.
+
+## Where to go next
+
+- [Support triage with LlamaIndex](https://docs.donkey-kit.dev/scenarios/support-triage-llamaindex.md): the
+  completion-only version of this job.
+- [LlamaIndex adapter](https://docs.donkey-kit.dev/frameworks/llamaindex.md): `llm()`, `typed_refusals()`
+  and `connection_kwargs()`.
+- [Typed refusals](https://docs.donkey-kit.dev/errors.md): the taxonomy the handler above sits on.
+- [Testing](https://docs.donkey-kit.dev/testing.md): the conformance suite `donkey test` runs.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/support-triage-in-anthropic.md
+
+# Support triage in the Anthropic SDK
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+Five support tickets, one with a customer's SSN. This tutorial builds the agent
+on the native Anthropic client with a small tool-use loop you write, binds one
+governed tool, and registers a **refusal handler** so the PII-laden ticket is
+masked and resent instead of dropped. It runs against the
+[local simulator](https://docs.donkey-kit.dev/simulator.md) only, with no Anthropic credentials and no real
+gateway.
+
+This is the Local path of the framework tutorial (`BG §1.8`). The finished
+project is `python/examples/tutorials/support-triage/anthropic/` in the SDK
+repository. For the shorter version of the same job with no tool or handler, see
+[Support triage with the Anthropic SDK](https://docs.donkey-kit.dev/scenarios/support-triage-anthropic.md).
+
+Video: [Support triage in the Anthropic SDK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-anthropic.mp4) (4:50)
+
+## What it demonstrates
+
+- **A native object, governed.** `donkey.anthropic.client()` returns a real
+  `anthropic.AsyncAnthropic` that rides the shared `Donkey`'s transport.
+  `messages.create` is plain Anthropic. The Anthropic SDK has no graph or agent
+  object, so the loop around it is a dozen lines of your own.
+- **A governed tool.** `@Donkey.tool` registers `lookup_customer` with the SDK
+  (its docstring becomes the tool description). The Anthropic SDK takes a tool as
+  a JSON schema, so the schema is written once and the loop runs the function when
+  the model answers with a `tool_use` block.
+- **A handled refusal.** The simulator's `pii_block:every=5`
+  [scenario](https://docs.donkey-kit.dev/simulator.md#scenario-scripting) serves the fifth call a captured
+  `pii-detected` **403**. A handler registered with
+  `donkey.on(PIIDetected).call(...)` masks the SSN in the request body and
+  resends it once, so the ticket gets a draft rather than an exception.
+- **Correlation for free.** Each ticket runs in `donkey.run(id=...)`; the run id
+  appears in the agent's own log line, with no state threading.
+  See [Correlation](https://docs.donkey-kit.dev/correlation.md).
+- **Tested.** The project's pytest starts `donkey mock` itself and asserts four
+  drafted replies and one masked one; `donkey test` runs the
+  [conformance suite](https://docs.donkey-kit.dev/testing.md) over the same `build` factory. Both run in CI.
+
+## Run it
+
+### Install the extras
+
+```bash
+pip install "donkey-kit[llm,cli,anthropic,local,otel]"
+```
+
+### Start the local gateway
+
+```bash
+donkey mock --port 8080 --scenario pii_block:every=5
+```
+
+### Run the agent
+
+In a second terminal, from `python/examples/tutorials/support-triage/anthropic/`:
+
+```bash
+export DONKEY_LLM_PROXY_URL=http://127.0.0.1:8080
+export DONKEY_LLM_PROXY_CLIENT_ID=local
+export DONKEY_LLM_PROXY_CLIENT_SECRET=local
+python triage.py
+```
+
+```text
+  run: ticket-1
+  ticket-1: drafted
+  run: ticket-2
+  ticket-2: drafted
+  run: ticket-3
+  ticket-3: drafted
+  run: ticket-4
+  ticket-4: drafted
+  run: ticket-5
+  ticket-5: PIIDetected, masked and resent
+  ticket-5: masked
+budget remaining: 97500 tokens
+```
+
+### Test it
+
+```bash
+python -m pytest -q
+donkey test --agent triage:build
+```
+
+The pytest asserts `["drafted"] * 4 + ["masked"]`, and that the loop runs the
+tool and sends its result back. `donkey test` runs the four conformance checks
+against `triage:build`.
+
+## The governed core
+
+The client comes off the shared `Donkey`. The model ID is a per-call argument,
+not a constructor one, so `build` keeps it beside the client:
+
+```python
+def build(donkey: Donkey) -> Triage:
+    model = os.environ.get("TRIAGE_MODEL", "claude-haiku-4-5-20251001")
+    return Triage(donkey.anthropic.client(), model)
+```
+
+The tool is bound by passing its schema on every call. When the model replies
+with `stop_reason == "tool_use"`, the loop runs the function and sends the
+result back. The call is wrapped so a gateway refusal surfaces as its typed
+exception rather than the SDK's `APIStatusError`:
+
+```python
+try:
+    reply = await self._client.messages.create(
+        model=self._model,
+        max_tokens=256,
+        tools=[LOOKUP_CUSTOMER_TOOL],
+        messages=messages,
+    )
+except APIStatusError as exc:
+    raise classify(exc.response) from exc
+```
+
+The handler receives a `RefusalContext`. `ctx.body` is a deep copy of the
+request, so masking it never touches the original, and `ctx.resend(json=...)`
+sends the masked body through the same governed transport:
+
+```python
+def mask_and_resend(ctx: RefusalContext) -> None:
+    ctx.resend(json=redact(ctx.body or {}))
+
+donkey.on(PIIDetected).call(mask_and_resend)
+```
+
+The handler is `max_times`-bounded by default, so a body that is still refused
+after masking raises `PIIDetected` to the caller instead of looping.
+
+  **Honest note on the block.** The simulator triggers on the request *count*
+  (`every=5`), not by scanning content: it replays a captured fixture and is not
+  a PII detector. The real gateway does the detection; the SSN in ticket five
+  only makes the masked ticket read true. See
+  [It replays; it does not evaluate](https://docs.donkey-kit.dev/simulator.md#how-the-simulator-works).
+
+  **A real gateway needs a `Format=Anthropic` proxy.** The native Messages route
+  is only served by a proxy provisioned with the Anthropic ingress Format. See
+  the [Anthropic adapter](https://docs.donkey-kit.dev/frameworks/anthropic.md).
+
+## Verification status
+
+The proxy contract this depends on (base URL shape, header pair, the native
+`/v1/messages` route, and the PII rejection shape) is **live-verified**. The
+simulator run above is **offline-verified**. The simulator never answers with a
+`tool_use` block, so the tool loop is covered by a unit test with a stand-in
+client, not by the mock. A governed path against a real gateway is not part of
+this page until the adapter is recorded there.
+
+## Where to go next
+
+- [Support triage with the Anthropic SDK](https://docs.donkey-kit.dev/scenarios/support-triage-anthropic.md):
+  the shorter demo of the same adapter.
+- [Anthropic SDK adapter](https://docs.donkey-kit.dev/frameworks/anthropic.md): `client()` and the
+  `Format=Anthropic` requirement.
+- [Typed refusals](https://docs.donkey-kit.dev/errors.md): the taxonomy the handler above sits on.
+- [Testing](https://docs.donkey-kit.dev/testing.md): the conformance suite `donkey test` runs.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/support-triage-in-agent-framework.md
+
+# Support triage in Microsoft Agent Framework
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+Five support tickets, one with a customer's SSN. This tutorial builds the agent
+as an `agent_framework.Agent`, gives it one governed tool, and registers a
+**refusal handler** so the PII-laden ticket is masked and resent instead of
+dropped. It runs against the [local simulator](https://docs.donkey-kit.dev/simulator.md) only, with no
+Anypoint credentials and no real gateway.
+
+This is the Local path of the framework tutorial (`BG §1.8`). The finished
+project is `python/examples/tutorials/support-triage/agent-framework/` in the SDK
+repository. For the demo version of the same job, with a bundled OTLP collector, see
+[Support triage with Microsoft Agent Framework](https://docs.donkey-kit.dev/scenarios/support-triage-agent-framework.md).
+
+Video: [Support triage in Microsoft Agent Framework](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-agent-framework.mp4) (3:44)
+
+## What it demonstrates
+
+- **A native object, governed.** `donkey.agent_framework.chat_client()` returns
+  a real `OpenAIChatCompletionClient` that rides the shared `Donkey`'s
+  transport. `Agent` and `Agent.run` are plain Agent Framework.
+- **A governed tool.** `@Donkey.tool` registers `lookup_customer` with the SDK
+  (its docstring becomes the tool description) and the same function is passed
+  to the `Agent` as one of its `tools`.
+- **A handled refusal.** The simulator's `pii_block:every=5`
+  [scenario](https://docs.donkey-kit.dev/simulator.md#scenario-scripting) serves the fifth call a captured
+  `pii-detected` **403**. A handler registered with
+  `donkey.on(PIIDetected).call(...)` masks the SSN in the request body and
+  resends it once, so the ticket gets a draft rather than an exception.
+- **Correlation for free.** Each ticket runs in `donkey.run(id=...)`; the run id
+  appears in the agent wrapper's own log line, with no state
+  threading. See [Correlation](https://docs.donkey-kit.dev/correlation.md).
+- **Tested.** The project's pytest starts `donkey mock` itself and asserts four
+  drafted replies and one masked one; `donkey test` runs the
+  [conformance suite](https://docs.donkey-kit.dev/testing.md) over the same `build` factory. Both run in CI.
+
+## Run it
+
+### Install the extras
+
+```bash
+pip install "donkey-kit[llm,cli,agent_framework,local,otel]"
+```
+
+### Start the local gateway
+
+```bash
+donkey mock --port 8080 --scenario pii_block:every=5
+```
+
+### Run the agent
+
+In a second terminal, from `python/examples/tutorials/support-triage/agent-framework/`:
+
+```bash
+export DONKEY_LLM_PROXY_URL=http://127.0.0.1:8080
+export DONKEY_LLM_PROXY_CLIENT_ID=local
+export DONKEY_LLM_PROXY_CLIENT_SECRET=local
+python triage.py
+```
+
+```text
+  run: ticket-1
+  ticket-1: drafted
+  run: ticket-2
+  ticket-2: drafted
+  run: ticket-3
+  ticket-3: drafted
+  run: ticket-4
+  ticket-4: drafted
+  run: ticket-5
+  ticket-5: PIIDetected, masked and resent
+  ticket-5: masked
+budget remaining: 97500 tokens
+```
+
+### Test it
+
+```bash
+python -m pytest -q
+donkey test --agent triage:build
+```
+
+The pytest asserts `["drafted"] * 4 + ["masked"]`. `donkey test` runs the four
+conformance checks against `triage:build`.
+
+## The governed core
+
+The agent is a plain `agent_framework.Agent`. Its chat client comes off the
+shared `Donkey`, the tool is passed as an ordinary callable, and the policy
+middleware is the one governed piece you add:
+
+```python
+agent = Agent(
+    client=donkey.agent_framework.chat_client("gpt-4o"),
+    name="triage",
+    instructions="Reply briefly.",
+    tools=[lookup_customer],
+    middleware=[donkey.agent_framework.policy_middleware()],
+)
+```
+
+`policy_middleware()` runs each model call inside the typed-refusal bridge, so
+a gateway refusal ends `agent.run()` as its typed exception rather than Agent
+Framework's generic `ChatClientException`:
+
+```python
+response = await agent.run(text)
+```
+
+The handler receives a `RefusalContext`. `ctx.body` is a deep copy of the
+request, so masking it never touches the original, and `ctx.resend(json=...)`
+sends the masked body through the same governed transport:
+
+```python
+def mask_and_resend(ctx: RefusalContext) -> None:
+    ctx.resend(json=redact(ctx.body or {}))
+
+donkey.on(PIIDetected).call(mask_and_resend)
+```
+
+The handler is `max_times`-bounded by default, so a body that is still refused
+after masking raises `PIIDetected` to the caller instead of looping.
+
+  **Honest note on the block.** The simulator triggers on the request *count*
+  (`every=5`), not by scanning content: it replays a captured fixture and is not
+  a PII detector. The real gateway does the detection; the SSN in ticket five
+  only makes the masked ticket read true. See
+  [It replays; it does not evaluate](https://docs.donkey-kit.dev/simulator.md#how-the-simulator-works).
+
+## Verification status
+
+The proxy contract this depends on (base URL shape, header pair,
+`/chat/completions` route, and the PII rejection shape) is **live-verified**.
+The simulator run above is **offline-verified**. A governed path against a real
+gateway is not part of this page until the adapter is recorded there.
+
+## Where to go next
+
+- [Support triage with Microsoft Agent Framework](https://docs.donkey-kit.dev/scenarios/support-triage-agent-framework.md):
+  the demo version of this job.
+- [Microsoft Agent Framework adapter](https://docs.donkey-kit.dev/frameworks/agent-framework.md):
+  `chat_client()` and `policy_middleware()`.
+- [Typed refusals](https://docs.donkey-kit.dev/errors.md): the taxonomy the handler above sits on.
+- [Testing](https://docs.donkey-kit.dev/testing.md): the conformance suite `donkey test` runs.
+
+---
+
 Source: https://docs.donkey-kit.dev/scenarios/support-triage-agents-sdk.md
 
 # Support triage with the OpenAI Agents SDK
@@ -12797,11 +13590,172 @@ everything after is the framework's own runtime.
 
 - [Support triage on LangGraph](https://docs.donkey-kit.dev/scenarios/support-triage.md) — the same job on
   the first deep adapter.
+- [Support triage in the OpenAI Agents SDK](https://docs.donkey-kit.dev/scenarios/support-triage-in-openai-agents.md)
+  — the step-by-step tutorial: a governed tool and a refusal handler that masks
+  and resends the PII-laden ticket.
 - [OpenAI Agents SDK examples](https://docs.donkey-kit.dev/examples/openai-agents.md) — a tool-calling
   `Runner`, simulated refusals, and the `/responses` route via
   `connection_kwargs()`.
 - [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands
   in.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/support-triage-in-adk.md
+
+# Support triage in Google ADK
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+Five support tickets, one with a customer's SSN. This tutorial builds the agent
+as a Google ADK `LlmAgent` run by `InMemoryRunner`, gives it one governed tool, and registers a
+**refusal handler** so the PII-laden ticket is masked and resent instead of
+dropped. It runs against the [local simulator](https://docs.donkey-kit.dev/simulator.md) only, with no
+Anypoint credentials and no real gateway.
+
+This is the Local path of the framework tutorial (`BG §1.8`). The finished
+project is `python/examples/tutorials/support-triage/adk/` in the SDK
+repository. For the demo version of the same job, with a local span collector, see
+[Support triage with Google ADK](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md).
+
+Video: [Support triage in Google ADK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-adk.mp4) (4:26)
+
+## What it demonstrates
+
+- **A native object, governed.** `donkey.adk.model()` returns a normal ADK
+  `LiteLlm` that rides the shared `Donkey`'s transport. `LlmAgent` and
+  `InMemoryRunner` are plain ADK.
+- **A governed tool.** `@Donkey.tool` registers `lookup_customer` with the SDK
+  (its docstring becomes the tool description) and the same function is passed
+  to the `LlmAgent` as a tool.
+- **A handled refusal.** The simulator's `pii_block:every=5`
+  [scenario](https://docs.donkey-kit.dev/simulator.md#scenario-scripting) serves the fifth call a captured
+  `pii-detected` **403**. A handler registered with
+  `donkey.on(PIIDetected).call(...)` masks the SSN in the request body and
+  resends it once, so the ticket gets a draft rather than an exception.
+- **Correlation for free.** Each ticket runs in `donkey.run(id=...)`; the run id
+  appears in the agent's own log line, with no state
+  threading. See [Correlation](https://docs.donkey-kit.dev/correlation.md).
+- **Tested.** The project's pytest starts `donkey mock` itself and asserts four
+  drafted replies and one masked one; `donkey test` runs the
+  [conformance suite](https://docs.donkey-kit.dev/testing.md) over the same `build` factory. Both run in CI.
+
+## Run it
+
+### Install the extras
+
+```bash
+pip install "donkey-kit[llm,cli,adk,local,otel]"
+```
+
+### Start the local gateway
+
+```bash
+donkey mock --port 8080 --scenario pii_block:every=5
+```
+
+### Run the agent
+
+In a second terminal, from `python/examples/tutorials/support-triage/adk/`:
+
+```bash
+export DONKEY_LLM_PROXY_URL=http://127.0.0.1:8080
+export DONKEY_LLM_PROXY_CLIENT_ID=local
+export DONKEY_LLM_PROXY_CLIENT_SECRET=local
+python triage.py
+```
+
+```text
+  run: ticket-1
+  ticket-1: drafted
+  run: ticket-2
+  ticket-2: drafted
+  run: ticket-3
+  ticket-3: drafted
+  run: ticket-4
+  ticket-4: drafted
+  run: ticket-5
+  ticket-5: PIIDetected, masked and resent
+  ticket-5: masked
+budget remaining: 97500 tokens
+```
+
+### Test it
+
+```bash
+python -m pytest -q
+donkey test --agent triage:build
+```
+
+The pytest asserts `["drafted"] * 4 + ["masked"]`. `donkey test` runs the four
+conformance checks against `triage:build`.
+
+## The governed core
+
+The model comes off the shared `Donkey`, and the governed tool goes straight
+into the `LlmAgent`, which turns the function and its docstring into a tool
+declaration:
+
+```python
+agent = LlmAgent(
+    name="triage",
+    model=donkey.adk.model("gpt-4o"),
+    instruction="Draft a one-line support reply. Look up the customer if an ID is given.",
+    tools=[lookup_customer],
+    on_model_error_callback=raise_typed_refusal,
+)
+```
+
+ADK reports a failed model call to `on_model_error_callback`. The callback
+re-raises a gateway refusal as its typed exception, so it surfaces out of the
+runner as `PIIDetected` rather than LiteLLM's generic error:
+
+```python
+def raise_typed_refusal(callback_context, llm_request, error):
+    typed = typed_refusals().resolve(error)
+    if typed is not None:
+        raise typed from error
+```
+
+The handler receives a `RefusalContext`. `ctx.body` is a deep copy of the
+request, so masking it never touches the original, and `ctx.resend(json=...)`
+sends the masked body through the same governed transport. It runs below ADK,
+so the framework only sees the draft:
+
+```python
+def mask_and_resend(ctx: RefusalContext) -> None:
+    ctx.resend(json=redact(ctx.body or {}))
+
+donkey.on(PIIDetected).call(mask_and_resend)
+```
+
+The handler is `max_times`-bounded by default, so a body that is still refused
+after masking raises `PIIDetected` to the caller instead of looping.
+
+  **Honest note on the block.** The simulator triggers on the request *count*
+  (`every=5`), not by scanning content: it replays a captured fixture and is not
+  a PII detector. The real gateway does the detection; the SSN in ticket five
+  only makes the masked ticket read true. See
+  [It replays; it does not evaluate](https://docs.donkey-kit.dev/simulator.md#how-the-simulator-works).
+
+## Verification status
+
+The proxy contract this depends on (base URL shape, header pair,
+`/chat/completions` route, and the PII rejection shape) is **live-verified**.
+The simulator run above is **offline-verified**. A governed path against a real
+gateway is not part of this page, and nothing here was run against one. The
+native `donkey.adk.gemini()` model for a `Format=Gemini` proxy is documented on
+the [adapter page](https://docs.donkey-kit.dev/frameworks/adk.md#native-gemini) and was not run for this tutorial.
+
+## Where to go next
+
+- [Support triage with Google ADK](https://docs.donkey-kit.dev/scenarios/support-triage-adk.md): the
+  Scenario A demo with a local span collector.
+- [Google ADK adapter](https://docs.donkey-kit.dev/frameworks/adk.md): `model()`, `typed_refusals()`
+  and the native `gemini()` model for a `Format=Gemini` proxy, which this
+  tutorial does not run.
+- [Typed refusals](https://docs.donkey-kit.dev/errors.md): the taxonomy the handler above sits on.
+- [Testing](https://docs.donkey-kit.dev/testing.md): the conformance suite `donkey test` runs.
 
 ---
 
@@ -13150,6 +14104,158 @@ after is the framework's own runtime.
   the manual equivalent.
 - [Typed refusals](https://docs.donkey-kit.dev/errors.md) — the full exception taxonomy the block above lands
   in.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/support-triage-in-strands.md
+
+# Support triage in Strands
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+Five support tickets, one with a customer's SSN. This tutorial builds the agent
+as a native Strands `Agent`, binds one governed tool, and registers a
+**refusal handler** so the PII-laden ticket is masked and resent instead of
+dropped. It runs against the [local simulator](https://docs.donkey-kit.dev/simulator.md) only, with no
+Anypoint credentials and no real gateway.
+
+This is the Local path of the framework tutorial (`BG §1.8`). The finished
+project is `python/examples/tutorials/support-triage/strands/` in the SDK
+repository. For the shorter demo version of the same job, see
+[Support triage (Strands Agents)](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md).
+
+Video: [Support triage in Strands](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-strands.mp4) (3:51)
+
+## What it demonstrates
+
+- **A native object, governed.** `donkey.strands.model()` returns a real
+  `strands.models.openai.OpenAIModel` that rides the shared `Donkey`'s transport.
+  `Agent` and `tool()` are plain Strands.
+- **A governed tool.** `@Donkey.tool` registers `lookup_customer` with the SDK
+  (its docstring becomes the tool description) and the same function, wrapped
+  in Strands' `tool()`, is bound to the `Agent`, which runs it.
+- **A handled refusal.** The simulator's `pii_block:every=5`
+  [scenario](https://docs.donkey-kit.dev/simulator.md#scenario-scripting) serves the fifth call a captured
+  `pii-detected` **403**. A handler registered with
+  `donkey.on(PIIDetected).call(...)` masks the SSN in the request body and
+  resends it once, so the ticket gets a draft rather than an exception.
+- **Correlation for free.** Each ticket runs in `donkey.run(id=...)`; the run id
+  appears in the agent's own log line, with no state
+  threading. See [Correlation](https://docs.donkey-kit.dev/correlation.md).
+- **Tested.** The project's pytest starts `donkey mock` itself and asserts four
+  drafted replies and one masked one; `donkey test` runs the
+  [conformance suite](https://docs.donkey-kit.dev/testing.md) over the same `build` factory. Both run in CI.
+
+## Run it
+
+### Install the extras
+
+```bash
+pip install "donkey-kit[llm,cli,strands,local,otel]"
+```
+
+### Start the local gateway
+
+```bash
+donkey mock --port 8080 --scenario pii_block:every=5
+```
+
+### Run the agent
+
+In a second terminal, from `python/examples/tutorials/support-triage/strands/`:
+
+```bash
+export DONKEY_LLM_PROXY_URL=http://127.0.0.1:8080
+export DONKEY_LLM_PROXY_CLIENT_ID=local
+export DONKEY_LLM_PROXY_CLIENT_SECRET=local
+python triage.py
+```
+
+```text
+  run: ticket-1
+  ticket-1: drafted
+  run: ticket-2
+  ticket-2: drafted
+  run: ticket-3
+  ticket-3: drafted
+  run: ticket-4
+  ticket-4: drafted
+  run: ticket-5
+  ticket-5: PIIDetected, masked and resent
+  ticket-5: masked
+budget remaining: 97500 tokens
+```
+
+### Test it
+
+```bash
+python -m pytest -q
+donkey test --agent triage:build
+```
+
+The pytest asserts `["drafted"] * 4 + ["masked"]`. `donkey test` runs the four
+conformance checks against `triage:build`.
+
+## The governed core
+
+The model comes off the shared `Donkey`, and the tool is wrapped in Strands'
+own `tool()` and handed to the `Agent`:
+
+```python
+agent = Agent(
+    model=donkey.strands.model("gpt-4o"),
+    system_prompt="Reply briefly.",
+    tools=[tool(lookup_customer)],
+    hooks=[GovernedToolHook()],
+    callback_handler=None,
+)
+```
+
+`GovernedToolHook()` stops the agent on a governed refusal raised inside a tool,
+instead of letting Strands send it to the model as an error result. The call is
+wrapped in `donkey.strands.typed_refusals()`, so a gateway refusal surfaces out
+of the agent as its typed exception rather than a Strands-wrapped error:
+
+```python
+with donkey.strands.typed_refusals():
+    return await agent.invoke_async(text)
+```
+
+The handler receives a `RefusalContext`. `ctx.body` is a deep copy of the
+request, so masking it never touches the original, and `ctx.resend(json=...)`
+sends the masked body through the same governed transport:
+
+```python
+def mask_and_resend(ctx: RefusalContext) -> None:
+    ctx.resend(json=redact(ctx.body or {}))
+
+donkey.on(PIIDetected).call(mask_and_resend)
+```
+
+The handler is `max_times`-bounded by default, so a body that is still refused
+after masking raises `PIIDetected` to the caller instead of looping.
+
+  **Honest note on the block.** The simulator triggers on the request *count*
+  (`every=5`), not by scanning content: it replays a captured fixture and is not
+  a PII detector. The real gateway does the detection; the SSN in ticket five
+  only makes the masked ticket read true. See
+  [It replays; it does not evaluate](https://docs.donkey-kit.dev/simulator.md#how-the-simulator-works).
+
+## Verification status
+
+The proxy contract this depends on (base URL shape, header pair,
+`/chat/completions` route, and the PII rejection shape) is **live-verified**.
+The simulator run above is **offline-verified**. A governed path against a real
+gateway is not part of this page until the adapter is recorded there.
+
+## Where to go next
+
+- [Support triage (Strands Agents)](https://docs.donkey-kit.dev/scenarios/support-triage-strands.md): the
+  demo version, with spans on a local collector.
+- [Strands adapter](https://docs.donkey-kit.dev/frameworks/strands.md): `model()`, `typed_refusals()`
+  and the tool hooks.
+- [Typed refusals](https://docs.donkey-kit.dev/errors.md): the taxonomy the handler above sits on.
+- [Testing](https://docs.donkey-kit.dev/testing.md): the conformance suite `donkey test` runs.
 
 ---
 
@@ -13661,6 +14767,1283 @@ with its evidence class. `acomplete` is LlamaIndex's own API; the SDK builds the
 
 ---
 
+Source: https://docs.donkey-kit.dev/scenarios/ship-agent.md
+
+# From an existing agent to an Exchange asset
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+You already have the support-triage agent: a plain async function and one tool,
+with nothing about shipping in it. This tutorial is the code-first path that
+turns it into an [Exchange](https://docs.donkey-kit.dev/registry/publish.md) asset: `donkey scan` →
+`donkey scaffold` → `donkey publish --dry-run` → `donkey publish` →
+`donkey verify`, and then the asset in Exchange.
+
+The first three steps run offline: no credentials, no gateway, no network. The
+last two, and the Exchange view, need a sandbox Anypoint org. They are written
+out below with their exact commands and marked **not run in CI**.
+
+The finished project is `python/examples/tutorials/ship-agent/` in the SDK
+repository. The same agent runs in the other support-triage tutorials, so you
+can compare the paths: see [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md).
+
+Video: [From an existing agent to an Exchange asset](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-ship-agent.mp4) (2:32)
+
+## What it demonstrates
+
+- **Marking code you already have.** `@Donkey.agent` and `@Donkey.tool` only
+  record a name, skills and a docstring. They change nothing about how the
+  functions run.
+- **A static scan.** `donkey scan` reads the decorators without importing your
+  code, and names what the code can't say.
+- **Declarations written for you.** `donkey scaffold` appends the
+  `.donkey-kit.toml` tables the project still needs, and `--set` fills the
+  values you know. Run it again and it changes nothing.
+- **A publish plan before anything is sent.** `donkey publish --dry-run` prints
+  each asset with its coordinates and digest.
+- **Tested.** The project's pytest runs the agent against `donkey mock` and
+  runs scan, scaffold (twice) and `publish --dry-run` for real on a scratch copy.
+  It runs in CI.
+
+## The agent you already have
+
+```python filename="agent.py"
+from __future__ import annotations
+
+import os
+
+from donkey_kit import Donkey
+
+@Donkey.tool(server="support-tools")
+def lookup_customer(customer_id: str) -> dict[str, str]:
+    """Look up a customer's plan and support tier by customer ID."""
+    return {"customer_id": customer_id, "plan": "team", "tier": "priority"}
+
+@Donkey.agent(name="support-triage", skills=["triage"])
+async def triage(donkey: Donkey, ticket: str) -> str:
+    """Triage a support ticket and draft a one-line reply for a human to send."""
+    customer = lookup_customer("C-1001")
+    reply = await donkey.openai().chat.completions.create(
+        model=os.environ.get("TRIAGE_MODEL", "gpt-4o"),
+        messages=[
+            {"role": "system", "content": f"You triage support tickets. Customer: {customer}."},
+            {"role": "user", "content": f"Draft a one-line reply to: {ticket}"},
+        ],
+    )
+    return reply.choices[0].message.content or ""
+```
+
+It answers through the gateway like any [`donkey.openai()`](https://docs.donkey-kit.dev/frameworks.md) call.
+To see it work first, start the [local simulator](https://docs.donkey-kit.dev/simulator.md) with
+`donkey mock --port 8080` and point `DONKEY_LLM_PROXY_URL` at it.
+
+## Run it
+
+### Install the extras
+
+```bash
+pip install "donkey-kit[llm,cli,local,otel]"
+```
+
+The org id below is a placeholder: `donkey publish --dry-run` only needs one to
+fill in the default group, and sends nothing.
+
+```bash
+export ANYPOINT_ORG_ID=00000000-0000-4000-8000-000000000000
+```
+
+### Scan
+
+```
+$ donkey scan .
+  agent  support-triage  (agent.py:21)
+  mcp    support-tools  (1 tool: lookup_customer)  transport undeclared (set transport in [donkey.mcp_servers.support-tools]; `donkey scaffold` adds the table if .donkey-kit.toml lacks it)
+found 1 agent, 1 tool, 1 MCP server
+```
+
+The scan found the agent and the tool's MCP server. It can't know how that
+server is reached, so it says which key is missing.
+
+### Scaffold
+
+`donkey scaffold --dry-run` previews the tables and writes nothing. Then write
+them, with the values you know. The endpoints here are examples:
+
+```
+$ donkey scaffold \
+    --set publication.version=1.0.0 \
+    --set mcp_servers.support-tools.transport=streamable-http \
+    --set mcp_servers.support-tools.endpoint=https://support-tools.example.com/mcp \
+    --set agents.support-triage.protocol=a2a_v1 \
+    --set agents.support-triage.endpoint=https://triage.example.com
+created .donkey-kit.toml with 5 tables, 1 placeholder to fill in
+readiness, offline from the committed file (live credentials and reachability not checked: donkey doctor, donkey preflight)
+  scan: valid
+  publish: ready
+      note  [donkey.publication] group_id: not declared: publish uses the configured org_id (ANYPOINT_ORG_ID), which is not checked offline
+  expose support-tools: incomplete
+      missing  [donkey.expose] target: the gateway to deploy to, or pass --target
+  expose support-triage: incomplete
+      missing  [donkey.expose] target: the gateway to deploy to, or pass --target
+```
+
+`.donkey-kit.toml` now holds the declarations. Run scaffold again and nothing
+changes:
+
+```
+$ donkey scaffold
+nothing to add to .donkey-kit.toml
+  already declared  donkey.agents.support-triage, donkey.mcp_servers.support-tools, donkey.publication.assets.support-tools, donkey.publication.assets.support-triage
+```
+
+### Review the publish plan
+
+```
+$ donkey publish --dry-run .
+  mcp    00000000-0000-4000-8000-000000000000:support-tools:1.0.0  support-tools  sha256:217d83ad…
+  agent  00000000-0000-4000-8000-000000000000:support-triage:1.0.0  support-triage  sha256:594726a4…
+would publish 2 assets (dry run: nothing was sent)
+```
+
+Run it twice: the plan, digests included, is the same, because neither the code
+nor the declarations changed. Skip the scaffold step and the plan exits `1` with
+`missing-version` and the command that adds it.
+
+### Publish (sandbox org, not run in CI)
+
+```bash
+export ANYPOINT_ORG_ID=<your sandbox org id>
+export ANYPOINT_CLIENT_ID=<connected app client id>
+export ANYPOINT_CLIENT_SECRET=<connected app client secret>
+donkey publish .
+```
+
+Each asset is reported as `published`. Run the same command again and each is
+`unchanged`, because the latest version already has the digest, and the command
+exits `0`. See [Scan & publish](https://docs.donkey-kit.dev/registry/publish.md#when-a-publish-fails) for
+the other outcomes.
+
+### Verify (sandbox org, not run in CI)
+
+```bash
+export DONKEY_LLM_PROXY_CLIENT_ID=<gateway client id>
+export DONKEY_LLM_PROXY_CLIENT_SECRET=<gateway client secret>
+donkey verify .
+```
+
+`donkey verify` compares what each asset was published with against what is live
+behind the gateway, and exits `0` when every verified asset is `match`. It needs
+the services to be reachable at the endpoints you declared, so on a real run
+replace the example endpoints above with where the MCP server and the agent are
+actually served.
+
+### See it in Exchange (sandbox org, not run in CI)
+
+Open the org's Exchange. The two assets, `support-tools` (MCP server) and
+`support-triage` (agent), are listed at version `1.0.0` with the page
+`donkey publish` generated.
+
+## Offline verification
+
+The project's pytest (`python/examples/tutorials/ship-agent/test_ship.py`) runs
+in CI, on a clean runner with no credentials:
+
+- the agent answers through `donkey mock`;
+- `donkey scan` finds the agent and the tool's server, and shows the transport
+  as undeclared before scaffold;
+- `donkey publish --dry-run` before scaffold exits `1` with `missing-version`;
+- `donkey scaffold` writes exactly the committed `.donkey-kit.toml`, and a
+  second run reports `nothing to add`;
+- `donkey publish --dry-run` plans two assets and prints identical output
+  twice;
+- `donkey publish` without control-plane credentials exits `2` before anything
+  is sent.
+
+  **Honest status.** Scan, scaffold and `publish --dry-run` are
+  **offline-verified**. The real `donkey publish`, `donkey verify` and the
+  Exchange view need a sandbox Anypoint org and are **not run in CI**: the
+  commands above are the documented ones, but this page doesn't show their
+  output. The `unchanged` outcome of a second publish is documented in
+  [Scan & publish](https://docs.donkey-kit.dev/registry/publish.md), not asserted here. No page here claims a
+  run against a live gateway.
+
+## Where to go next
+
+- [Ship](https://docs.donkey-kit.dev/cli/ship.md): every flag of the five commands.
+- [Scan & publish](https://docs.donkey-kit.dev/registry/publish.md): the publish flow in depth, including CI.
+- [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md): the same job, local and shipped.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/design-first-agent.md
+
+# From an A2D design to a governed A2A agent
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+The design-first path for an agent. You design the agent in A2D, the A2D
+extension writes a DDK project from the design, and from there it is an ordinary
+DDK A2A agent: you serve it, publish it, expose it behind a gateway, and a second
+agent calls it. This page builds the project the video builds, and the finished
+project is `python/examples/tutorials/design-first-agent/` in the SDK repository.
+
+Video (coming soon): From an A2D design to a governed A2A agent
+
+  **Extension version.** The extension step is shown with version **0.5.6** of
+  the A2D extension, the version that ships today. The tracking issue refers to
+  0.6.0, which does not exist yet; when it ships, the picker names on this page
+  are re-checked against it. The extension is a separate, proprietary install
+  and is not part of `donkey-kit` or this repository.
+
+  **What is verified.** Everything on this page that runs, runs offline: the
+  scaffolded agent served by `donkey dev` behind the **simulated** ingress,
+  `donkey.a2a.send()` from a second agent, the refusals the simulator replays,
+  `donkey scan` and `donkey publish --dry-run`. The tests are in CI. The
+  [**publish, verify and expose** step](#publish-verify-and-expose) needs an
+  Anypoint organization and a running Omni Gateway. It is documented here and
+  was **not run** for this page. The scaffold and the extension's own steps use
+  fake data only.
+
+## What it demonstrates
+
+- **The scaffold as the starting point.** The extension writes the project, and
+  the code on this page is that output with one file changed.
+- **An agent that runs before it has logic.** The scaffold answers from the
+  design's mock scenarios, so `donkey dev` works on minute one.
+- **A second agent over A2A.** `donkey.a2a.send()` calls the first agent by its
+  Exchange reference, the way it would through the gateway.
+- **Handled refusals.** The simulated ingress replays the captured `pii_block`
+  and `request_limit` refusals, and the second agent reports each instead of
+  retrying the same message.
+- **Tested.** One pytest runs all of it offline in CI.
+
+## Scaffold the agent
+
+This step uses the A2D extension, version 0.5.6, and an A2D account that holds
+the design. The design here is an A2A agent called Order Support Agent with one
+skill, `order-status`. It is the same flow as
+[Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md#an-a2a-agent-from-a-design).
+
+### Run the scaffold
+
+Run **A2D: Scaffold Project** from the command palette. Pick the design, then
+**Other framework**, then **DDK (Donkey Development Kit)**, and keep the
+defaults. The project folder is `order-support-agent-ddk`, and the agent
+listens on port 8083.
+
+### Read what it wrote
+
+| File | What it holds |
+|---|---|
+| `agent.py` | The `@donkey.agent` handler and `build_app()`. You rarely touch it. |
+| `implementation.py` | One function per incoming message: your logic goes here. |
+| `mocks/a2d_mock.py` | The design's mock scenarios, until you replace the handler. |
+| `resources/` | The design as A2D published it (`agent-card.json`, `a2d_asset.json`). |
+| `.donkey-kit.toml` | The agent's endpoint and protocol, and the publication and expose tables. |
+
+### Scan it
+
+```bash
+cd order-support-agent-ddk
+pip install "donkey-kit[a2a,cli,local]"
+donkey scan .
+```
+
+```text
+  agent  order-support-agent  (agent.py:26)
+found 1 agent, 0 tools, 0 MCP servers
+```
+
+[`donkey scan`](https://docs.donkey-kit.dev/cli/ship.md#donkey-scan) reads the source without running it. It
+finds the agent from its `@donkey.agent(name="order-support-agent",
+skills=["order-status"])` marker.
+
+## Serve it with `donkey dev`
+
+```bash
+donkey dev agent:handle --port 8083
+```
+
+Wait for `Uvicorn running`. In a second terminal, read the card and send the
+agent a request, as in [Serve & expose](https://docs.donkey-kit.dev/registry/serve.md):
+
+```bash
+curl -s localhost:8083/.well-known/agent-card.json | jq -c '.skills[].id'
+```
+
+```text
+"order-status"
+```
+
+Write the request to `request.json`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "SendMessage",
+  "params": {
+    "message": {
+      "messageId": "m1",
+      "role": "ROLE_USER",
+      "parts": [{"text": "Where is order A-1001?"}]
+    }
+  }
+}
+```
+
+```bash
+curl -s localhost:8083/ -H "A2A-Version: 1.0" -H "content-type: application/json" \
+  -d @request.json | jq -r '.result.task.artifacts[0].parts[0].text'
+```
+
+```text
+Order A-1001 shipped on Monday and arrives on Thursday.
+```
+
+That answer comes from the design's mock scenario. Any other order, such as A-1002, gets the
+mock's fallback, `Hi, I am a mock agent.`, because no logic is written yet.
+
+## Replace the mock
+
+Open `implementation.py`. The scaffold's `handle_message` returns
+`mock.agent(user_text)`. Replace it with real logic, here a small table of fake
+orders:
+
+```python
+ORDERS = {
+    "A-1001": "Order A-1001 shipped on Monday and arrives on Thursday.",
+    "A-1002": "Order A-1002 is being packed and ships tomorrow.",
+}
+
+_ORDER_ID = re.compile(r"\b[A-Z]-\d{4}\b")
+
+def handle_message(user_text: str) -> dict[str, Any]:
+    match = _ORDER_ID.search(user_text)
+    if match is None:
+        return {"state": "input-required", "text": "Which order? Send its number, like A-1001."}
+    status = ORDERS.get(match.group())
+    if status is None:
+        return {"state": "completed", "text": f"I can't find order {match.group()}."}
+    return {"state": "completed", "text": status}
+```
+
+Only this file changes. `agent.py` still wraps whatever `handle_message`
+returns, and the card still comes from the `@donkey.agent` marker.
+
+## A second agent calls it
+
+The second agent, `second-agent/concierge.py`, asks the first where an order is.
+It calls it by its Exchange reference with
+[`donkey.a2a.send()`](https://docs.donkey-kit.dev/a2a/call.md), and a refusal from the gateway is reported,
+not retried:
+
+```python
+from a2a.types import Message, Part, Role, SendMessageRequest
+from donkey_kit import Donkey, DonkeyError
+
+ORDER_SUPPORT = "com.example/order-support-agent/1.0.0"
+
+async def where_is(donkey: Donkey, question: str, *, message_id: str) -> str:
+    request = SendMessageRequest(
+        message=Message(message_id=message_id, role=Role.ROLE_USER, parts=[Part(text=question)])
+    )
+    try:
+        response = await donkey.a2a.send(ORDER_SUPPORT, request)
+    except DonkeyError as refused:
+        return f"refused: {type(refused).__name__}"
+    task = response.task
+    return "".join(part.text for artifact in task.artifacts for part in artifact.parts)
+```
+
+`donkey.a2a` is provisional, and it needs the `[a2a]` extra. In a real
+deployment, `ORDER_SUPPORT` is the asset `donkey publish` registered, and the
+call resolves it through the registry and the gateway.
+
+## Handle the refusals
+
+`donkey dev` takes `--scenario` rules that make its simulated ingress refuse
+calls with the captured gateway responses
+([A2A faults & replay](https://docs.donkey-kit.dev/simulator/a2a.md#a2a-ingress-replay)):
+
+```bash
+donkey dev agent:handle --port 8083 --scenario pii_block:every=3
+```
+
+The third call gets a `403` with the captured PII refusal. `curl` shows the
+status:
+
+```text
+HTTP 403
+```
+
+The second agent turns each call into a line. With `pii_block:every=3`, four
+calls give:
+
+```text
+Order A-1001 shipped on Monday and arrives on Thursday.
+Order A-1002 is being packed and ships tomorrow.
+refused: ToolInvocationError
+Order A-1002 is being packed and ships tomorrow.
+```
+
+A PII refusal arrives as `ToolInvocationError`, not `PIIDetected`: the A2A
+capture does not say which policy fired. A `request_limit` rule gives
+`refused: TokenBudgetExceeded` instead. See
+[JSON-RPC refusal matching](https://docs.donkey-kit.dev/errors.md#json-rpc-refusal-matching).
+
+  **Honest note on the block.** The simulator counts requests: it replays a
+  captured fixture and does not look at the message. The real gateway decides
+  what to refuse. The refusals are not a policy enforcement test.
+
+## Test it
+
+The project's pytest starts `donkey dev` as a subprocess in the scaffold's
+folder, and points `donkey.a2a` at it. Pointing it there takes a test-only
+helper, `donkey_kit._testing.a2a_discovery_scope`, because there is no registry
+offline. From the tutorial's folder:
+
+```bash
+python -m pytest -q test_design_first_agent.py
+```
+
+```text
+.......                                                                  [100%]
+7 passed
+```
+
+It asserts the card's skill, a plain A2A request's answer, the replaced logic,
+the second agent's four answers above, the rate-limit refusal, `donkey scan`'s
+summary, and the publish plan below. `donkey test` is not applicable: it runs
+the conformance suite against an agent factory that makes model calls, and this
+handler makes none.
+
+## Plan the publication
+
+```bash
+donkey publish . --dry-run
+```
+
+```text
+  agent  <group_id>:order-support-agent:1.0.0  Order Support Agent  sha256:f3e8938b…
+would publish 1 asset (dry run: nothing was sent)
+1 issue
+  .donkey-kit.toml:0  missing-group-id  donkey.publication: set group_id in [donkey.publication], or configure org_id (ANYPOINT_ORG_ID)
+```
+
+It exits `1`: the group is missing. Set the organization's id and plan again:
+
+```bash
+ANYPOINT_ORG_ID=<your-org-id> donkey publish . --dry-run
+```
+
+The asset is now `<your-org-id>:order-support-agent:1.0.0`, and the command
+exits `0`. Nothing was sent either time.
+
+## Publish, verify and expose
+
+  **Not run offline.** These three steps need an Anypoint organization, a
+  connected app and a running Omni Gateway. They are shown as the scaffold's
+  README and [CLI: ship](https://docs.donkey-kit.dev/cli/ship.md) describe them. No run of them is claimed on
+  this page.
+
+Before them, set `endpoint` in `.donkey-kit.toml` to the agent's deployed
+`https://` URL, set `group_id` or `ANYPOINT_ORG_ID`, and uncomment
+`[donkey.expose]` with `target` set to the gateway's name. Then:
+
+```bash
+donkey publish .              # register the agent in Exchange
+donkey verify .               # the published card against the live agent
+donkey preflight              # read-only: what expose would do
+donkey expose --service order-support-agent
+```
+
+A second run reports each step as `present` or `unchanged`. The second agent
+then calls the agent through the gateway by the same reference. Which policies
+refuse what is the gateway's decision, not the SDK's.
+
+## Where to go next
+
+- [Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md): the extension's steps for an agent and an MCP server.
+- [Serve & expose an A2A agent](https://docs.donkey-kit.dev/registry/serve.md): `donkey dev`, `donkey.serve()` and the gateway.
+- [Call other A2A agents](https://docs.donkey-kit.dev/a2a/call.md): `donkey.a2a.send()` and `stream()`.
+- [A2A faults & replay](https://docs.donkey-kit.dev/simulator/a2a.md): the refusals this page replays.
+- [CLI: ship](https://docs.donkey-kit.dev/cli/ship.md): `donkey scan`, `publish`, `verify` and `expose`.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/support-triage-in-crewai.md
+
+# Support triage in CrewAI
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+Five support tickets, one with a customer's SSN. This tutorial builds the agent
+as a CrewAI `Agent`, `Task` and `Crew`, binds one governed tool, and handles the
+PII-laden ticket by **catching the refusal at the boundary**, masking the SSN and
+resending it, instead of dropping it. It runs against the
+[local simulator](https://docs.donkey-kit.dev/simulator.md) only, with no Anypoint credentials and no real
+gateway.
+
+This is the Local path of the framework tutorial (`BG §1.8`). The finished
+project is `python/examples/tutorials/support-triage/crewai/` in the SDK
+repository. For the LangGraph version of the same job, whose refusal handler
+masks and resends inside the SDK, see [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md).
+
+Video: [Support triage in CrewAI](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-crewai.mp4) (4:35)
+
+  **CrewAI is supported at `connection_kwargs()` only, and that changes one
+  step.** CrewAI's native OpenAI provider builds its own HTTP client, so no
+  request goes through the SDK's transport. A handler registered with
+  `donkey.on(PIIDetected).call(...)` is never called, there is no run
+  correlation ID, and `donkey.last_call` is unavailable. The gateway's refusal
+  reaches your code as the provider's own `openai.PermissionDeniedError`.
+  This tutorial turns it into a typed `PIIDetected` itself with `classify()`,
+  masks the ticket and re-runs it in the caller. See the
+  [CrewAI adapter notes](https://docs.donkey-kit.dev/frameworks/crewai.md#notes).
+
+## What it demonstrates
+
+- **A native object, governed.** `donkey.crewai.llm()` returns CrewAI's own
+  `OpenAICompletion` (a `crewai.BaseLLM`) pointed at the proxy with the SDK's
+  headers. `Agent`, `Task` and `Crew` are plain CrewAI.
+- **A governed tool.** `@Donkey.tool` registers `lookup_customer` with the SDK
+  (its docstring becomes the tool description) and the same function, wrapped
+  with CrewAI's `tool`, is given to the agent.
+- **A handled refusal, in the caller.** The simulator's `pii_block:every=5`
+  [scenario](https://docs.donkey-kit.dev/simulator.md#scenario-scripting) serves the fifth call a captured
+  `pii-detected` **403**. The caller catches `openai.APIStatusError`, turns it
+  into `PIIDetected` with `classify(err.response)`, masks the SSN and resends
+  once, so the ticket gets a draft rather than an exception.
+- **No retry of a refusal.** CrewAI re-runs a failed task twice by default, which
+  would re-send a refusal the gateway has already decided. The agent sets
+  `max_retry_limit=0`.
+- **Tested.** The project's pytest starts `donkey mock` itself and asserts four
+  drafted replies and one masked one, plus that a `donkey.on` handler is not
+  called; `donkey test` runs the [conformance suite](https://docs.donkey-kit.dev/testing.md) over the same
+  `build` factory, where every scenario is an asserted exemption for the reason
+  above. Both run in CI.
+
+## Run it
+
+### Install the extras
+
+```bash
+pip install "donkey-kit[llm,cli,crewai,local,otel]"
+```
+
+### Start the local gateway
+
+```bash
+donkey mock --port 8080 --scenario pii_block:every=5
+```
+
+### Run the agent
+
+In a second terminal, from `python/examples/tutorials/support-triage/crewai/`:
+
+```bash
+export DONKEY_LLM_PROXY_URL=http://127.0.0.1:8080
+export DONKEY_LLM_PROXY_CLIENT_ID=local
+export DONKEY_LLM_PROXY_CLIENT_SECRET=local
+python triage.py
+```
+
+```text
+  ticket-1: drafted
+  ticket-2: drafted
+  ticket-3: drafted
+  ticket-4: drafted
+  PIIDetected, masked and resent
+  ticket-5: masked
+```
+
+CrewAI also prints its own console panels and event-bus warnings around these
+lines; they are CrewAI's, not the SDK's.
+
+### Test it
+
+```bash
+python -m pytest -q
+donkey test --agent triage:build
+```
+
+The pytest asserts `["drafted"] * 4 + ["masked"]`. `donkey test` reports
+`0 passed, 0 failed, 4 exempt`: each of the four conformance checks is an
+asserted exemption, because CrewAI's calls never pass through the client the
+suite observes.
+
+## The governed core
+
+The model comes off the shared `Donkey` and is handed to the agent along with the
+tool:
+
+```python
+agent = Agent(
+    role="Support triage",
+    goal="Draft a one-line reply to a support ticket.",
+    backstory="You answer support tickets briefly.",
+    llm=donkey.crewai.llm("gpt-4o"),
+    tools=[lookup_customer_tool],
+    max_retry_limit=0,
+)
+```
+
+If you would rather build the model yourself, the governed kwargs are
+`LLM(model="openai/gpt-4o", **donkey.crewai.connection_kwargs())`.
+
+Each ticket is one `Task` in a one-agent `Crew`. A refusal comes out of
+`kickoff_async` as the provider's own error, so the caller classifies it:
+
+```python
+try:
+    await agent.run(prompt)
+    return "drafted"
+except openai.APIStatusError as err:
+    refusal = classify(err.response)
+    if not isinstance(refusal, PIIDetected):
+        raise
+await agent.run(redact(prompt))
+return "masked"
+```
+
+Anything that is not a `PIIDetected` is re-raised. The resend happens once and is
+not guarded further: a ticket that is still refused after masking raises to the
+caller.
+
+  **Honest note on the block.** The simulator triggers on the request *count*
+  (`every=5`), not by scanning content: it replays a captured fixture and is not
+  a PII detector. The real gateway does the detection; the SSN in ticket five
+  only makes the masked ticket read true. See
+  [It replays; it does not evaluate](https://docs.donkey-kit.dev/simulator.md#how-the-simulator-works).
+
+## Verification status
+
+CrewAI is supported at `connection_kwargs()` only and is not conformance-tested.
+The proxy contract this depends on (base URL shape, header pair,
+`/chat/completions` route, and the PII rejection shape) is **live-verified**. The
+simulator run above is **offline-verified**. A governed path against a real
+gateway is not part of this page, and the SDK's typed refusal handlers and
+correlation do not apply to CrewAI calls.
+
+## Where to go next
+
+- [CrewAI adapter](https://docs.donkey-kit.dev/frameworks/crewai.md): `llm()`, `connection_kwargs()` and the
+  limitations of CrewAI's own transport.
+- [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md): the same job in LangGraph, with a
+  refusal handler that masks and resends inside the SDK.
+- [Typed refusals](https://docs.donkey-kit.dev/errors.md): the taxonomy `classify()` returns from.
+- [Testing](https://docs.donkey-kit.dev/testing.md): the conformance suite `donkey test` runs.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/design-first-mcp.md
+
+# From an A2D design to a governed MCP tool
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+Video (coming soon): From an A2D design to a governed MCP tool
+
+The design-first path, told from the DDK side. An MCP server is designed in A2D, the
+A2D extension writes the project, you implement its tools, and the `donkey`
+commands take it from code to a governed gateway. Then a LangGraph agent finds the
+tool and handles the refusals the gateway can answer with.
+
+The finished project is `python/examples/tutorials/design-first-mcp/` in the SDK
+repository: `order-tools-fastmcp-ddk/` is the server and `agent/` is the agent
+and its end-to-end test.
+
+The extension step is shown with A2D extension **0.5.6**, the version
+[Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md) documents. The tutorial's
+tracking issue names 0.6.0, which has not been released, so nothing here
+depends on it. The scaffolded project is the one that page describes: a
+`implementation.py` with the tools, and a `.donkey-kit.toml` with the server and
+publication tables. The `server.py` that serves them over FastMCP is written to
+match; the extension itself is proprietary and is not run or redistributed by
+the test.
+
+## What is offline-verified, and what is not
+
+| Step | Status here |
+|---|---|
+| Scaffold with the A2D extension (0.5.6) | Shown, not run in CI. It needs an A2D account. The project it writes is committed and tested. |
+| Tools in memory over the MCP protocol, `donkey scan`, `donkey publish --dry-run` | **Offline-verified**, in CI. |
+| `donkey preflight` and `donkey verify` | Offline-verified only as far as exit `2` without credentials. They are **not run** against a gateway here. |
+| `donkey publish` and `donkey expose` | **Not run** offline: they write to Exchange and a gateway. |
+| LangGraph agent: `donkey.tools.discover()` and the refusal | **Offline-verified** against a simulated catalog and `donkey mock`. A real gateway is not part of this page. |
+
+## Scaffold the project
+
+In the editor, run **A2D: Scaffold Project**, pick the Order Tools MCP design, then
+**Other framework**, then **FastMCP + DDK**, and keep the defaults. The steps are in
+[Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md#an-mcp-server-from-a-design).
+The folder is `order-tools-fastmcp-ddk`.
+
+## The two files that make it a DDK project
+
+`implementation.py` declares each function as a tool of the server with
+`@Donkey.tool`:
+
+```python filename="implementation.py"
+@Donkey.tool(server="order-tools")
+def lookup_order(order_id: str) -> dict[str, str]:
+    """Look up an order's status, carrier and delivery date by order ID."""
+    order = ORDERS.get(order_id)
+    if order is None:
+        return {"order_id": order_id, "status": "unknown"}
+    return {"order_id": order_id, **order}
+```
+
+`@Donkey.tool` records the function and its docstring, which becomes the tool
+description. `server="order-tools"` ties it to the server. `donkey scan` reads the
+decorator from source and never runs your code. The design's mock scenarios
+answered before there was any logic. The body above is the implementation you add.
+
+`.donkey-kit.toml` says how the server is reached and what is published. Code can't
+say these, so scan reads them from the file:
+
+```toml filename=".donkey-kit.toml"
+[donkey.mcp_servers.order-tools]
+transport = "streamable-http"
+endpoint = "http://localhost:8082/mcp/"
+
+[donkey.publication]
+version = "1.0.0"
+
+[donkey.publication.assets.order-tools]
+asset_id = "order-tools"
+name = "Order Tools"
+description = "Look up an order and list orders by status."
+```
+
+`server.py` is the FastMCP server. It registers the two functions, so the code the
+gateway calls is the code the decorator described:
+
+```python filename="server.py"
+server = FastMCP("order-tools", host="127.0.0.1", port=8082, streamable_http_path="/mcp/")
+server.add_tool(lookup_order)
+server.add_tool(list_orders)
+```
+
+## Ship it
+
+### Test and scan (offline)
+
+```bash
+pip install "donkey-kit[llm,cli,langgraph,local,otel]" "mcp>=1.24,<2"
+cd order-tools-fastmcp-ddk
+python -m pytest -q test_server.py
+donkey scan .
+```
+
+```text
+  mcp    order-tools  (2 tools: list_orders, lookup_order)  streamable-http http://localhost:8082/mcp/
+found 0 agents, 2 tools, 1 MCP server
+```
+
+### Plan the publication (offline)
+
+```bash
+ANYPOINT_ORG_ID=<your-org-id> donkey publish --dry-run .
+```
+
+```text
+  mcp    <your-org-id>:order-tools:1.0.0  Order Tools  sha256:c9e1ca26…
+would publish 1 asset (dry run: nothing was sent)
+```
+
+Without a group ID the plan reports `missing-group-id` and exits `1`.
+
+### Publish, verify, preflight, expose (needs a sandbox org)
+
+These four write to or read from a live Anypoint organization, so the CI test
+does not run them. In order:
+
+```bash
+donkey publish .                        # registers order-tools 1.0.0 in Exchange
+donkey verify .                         # published tools against the gateway's live list
+donkey preflight --service order-tools  # what expose would do; reads only
+donkey expose --service order-tools     # publish, create the instance, add policies, deploy
+```
+
+Each exits `0` when it succeeds. A second run with nothing changed reports
+`unchanged` for `publish` and `present` for each `expose` step. The gateway and
+environment must exist already, and `[donkey.expose] target` names the gateway.
+Without control-plane credentials, `preflight` and `verify` stop at exit `2` and
+name `ANYPOINT_CLIENT_ID`. See [Ship](https://docs.donkey-kit.dev/cli/ship.md#donkey-verify) for the exit codes and
+the [connected-app scopes](https://docs.donkey-kit.dev/reference/scopes.md#for-donkey-expose) they need.
+
+To tear down, remove the API Manager instance, then the Exchange asset, then the
+host of the server, checking each by name first.
+
+## The agent finds the tool
+
+The agent asks the registry for governed tools, keeps the server it needs and
+binds its tools as native LangGraph tools:
+
+```python filename="agent/order_agent.py"
+tools = await donkey.tools.discover()
+tools = tools.filter(servers=[server])
+bound = await tools.langgraph()
+agent = build(donkey, bound)
+```
+
+The graph has three nodes. `lookup` calls the bound `lookup_order` tool, `draft`
+asks the model for a one-line reply, and `hand_off` answers when the tool call was
+refused. The call is wrapped in `typed_refusals()`, so the gateway's answer arrives as a typed
+exception instead of a framework error:
+
+```python filename="agent/order_agent.py"
+try:
+    with typed_refusals():
+        result = await by_name["lookup_order"].ainvoke({"order_id": match.group()})
+except (PIIDetected, ToolNotInProfile) as refused:
+    return {"refusal": type(refused).__name__}
+```
+
+`ToolNotInProfile` is the gateway saying this agent's profile does not include the
+tool. `PIIDetected` is the PII policy blocking the call. Either way the agent
+routes to `hand_off`, replies that a person will follow up and carries on. The
+next question goes through.
+
+## Run the test
+
+The test starts `donkey mock` for the model and uses
+[`donkey.simulate_mcp()`](https://docs.donkey-kit.dev/simulator/mcp.md) to declare the catalog and refuse the
+first tool call with a captured gateway refusal. No gateway, Exchange or
+credentials are involved.
+
+```bash
+cd agent
+python -m pytest -q test_order_agent.py
+donkey test --agent order_agent:build
+```
+
+The test asserts, for each of `abac-denied` and `pii-request`, that the first
+question is handed off with `ToolNotInProfile` or `PIIDetected` and the second is
+answered. It also scans the server project, plans its publication and checks that
+`preflight` and `verify` stop at exit `2` without credentials. `donkey test` runs
+the conformance suite over the same `build` factory: four checks, all passing.
+
+  **Honest note on the refusal.** The simulator injects a captured refusal on the
+  next `tools/call`, whichever tool and arguments it carries. It replays the
+  gateway's answer. It does not evaluate the policy. See
+  [MCP faults & captures](https://docs.donkey-kit.dev/simulator/mcp.md).
+
+## Where to go next
+
+- [Start from an A2D design](https://docs.donkey-kit.dev/cli/from-a2d-design.md): the extension steps, and the A2A agent route.
+- [Ship](https://docs.donkey-kit.dev/cli/ship.md): `donkey scan`, `scaffold`, `publish`, `verify` and `expose`.
+- [Discovery, search & filter](https://docs.donkey-kit.dev/registry/discovery/mcp.md): `donkey.tools.discover()`.
+- [MCP faults & captures](https://docs.donkey-kit.dev/simulator/mcp.md): `simulate_mcp()` and the capture names.
+- [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md): the same MCP shipping path, for a support tool server.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/governed-ci.md
+
+# A governed CI pipeline
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+The support-triage agent from the [support triage tutorial](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+is the job again, now with a pipeline around it. Two workflows, and the only
+gate between them is a process exit code:
+
+- **On every pull request**, `donkey test` runs the conformance suite and
+  `donkey publish --dry-run --json` prints the plan of what a merge would
+  publish. Nothing is sent and no secret is read, so it also runs on pull
+  requests from forks.
+- **On merge to `main`**, the same conformance gate runs, then `donkey publish`
+  registers what changed in Exchange (through the
+  [scan-and-publish action](https://docs.donkey-kit.dev/registry/publish/ci.md#from-github-actions)) and
+  `donkey verify` checks the published version against its live side.
+
+Video: [A governed CI pipeline](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-governed-ci.mp4) (1:38)
+
+The finished project is `python/examples/tutorials/governed-ci/` in the SDK
+repository: the agent (`triage.py`), its `.donkey-kit.toml`, the two workflow
+files in `workflows/`, and one pytest, `test_pipeline.py`. The workflow files
+live under `workflows/` so they do not run in the SDK repository; you copy them
+to `.github/workflows/` in yours.
+
+  **What is verified where.** The pull-request side is **Offline-verified**:
+  the project's pytest runs `donkey test` and `donkey publish --dry-run --json`
+  for real, with no credentials and no network, and the SDK's CI runs it on every
+  change. The merge side (`donkey publish`, `donkey verify`, and the action's
+  publish) needs an Anypoint organization and a gateway. It has **not** been run
+  against a live gateway for this page. The pytest checks only what is checkable
+  offline about it: the workflow's order and gating, that the action step uses
+  inputs the action really has, and that both commands exit `2` without
+  credentials.
+
+## The agent and its declarations
+
+`triage.py` is the small support-triage agent: one tool, `lookup_customer`
+(`@Donkey.tool(server="support-tools")`), one model call through
+`donkey.langgraph`, a `build(donkey)` factory, and an A2A entry point
+`@Donkey.agent(name="support-triage")`. `donkey scan` finds both without
+importing the file:
+
+```
+$ donkey scan .
+  agent  support-triage  (triage.py:62)
+  mcp    support-tools  (1 tool: lookup_customer)  transport undeclared ...
+```
+
+`.donkey-kit.toml` states what the code can't: the protocol and endpoint of the
+agent, the transport and endpoint of the tool server, and the Exchange
+coordinates. It holds no secret. `group_id` is set so the dry run does not need
+`ANYPOINT_ORG_ID`, which a fork's pull request doesn't get. The hosts and the
+group id in the project are placeholders (`example.com`, an all-zero id); put
+your own in yours.
+
+```toml
+[donkey.publication]
+version = "1.0.0"
+group_id = "00000000-0000-4000-8000-000000000000"
+```
+
+## Exit codes are the gate
+
+Every `donkey` command exits non-zero on failure (see
+[exit codes](https://docs.donkey-kit.dev/cli.md#exit-codes)), and a GitHub Actions `run:` step fails the job
+on a non-zero exit. The pipeline therefore needs no scripting around the
+commands, and the workflows never use `continue-on-error` or `|| true`. The
+codes the pipeline relies on:
+
+| Command | `0` | `1` | `2` |
+| --- | --- | --- | --- |
+| `donkey test` | every conformance scenario passed | a scenario failed (pytest's own exit code) | |
+| `donkey publish --dry-run` | the plan is clean | the plan has an issue (still prints the document) | missing path or invalid config |
+| `donkey publish` | every asset `published` or `unchanged` | an issue, or an asset `failed` or `incomplete` | missing credentials |
+| `donkey verify` | every verified asset matches | drift, a failed read, or nothing verified | missing credentials |
+
+## On every pull request
+
+`workflows/pr.yml` has one job, with `contents: read` and no secrets:
+
+```yaml
+      - name: Conformance (donkey test)
+        run: donkey test --agent triage:build
+      - name: Publish plan (donkey publish --dry-run)
+        run: donkey publish . --dry-run --json > donkey-plan.json
+```
+
+Run them yourself from `python/examples/tutorials/governed-ci/`:
+
+```bash
+pip install -e ".[llm,cli,langgraph,local,otel]" --group dev   # from python/
+donkey test --agent triage:build
+donkey publish . --dry-run --json
+```
+
+`donkey test` prints the four conformance scenarios and exits `0`:
+
+```
+PASS  Retries a budget refusal        — issued one call and did not retry the budget refusal
+PASS  Swallows PII as a generic error — surfaced the refusal as a typed PIIDetected
+PASS  Propagates the correlation id   — emitted the run's correlation id in its own logs
+PASS  Works without budget headers    — completed a run when the gateway returned no budget headers
+
+Donkey conformance: 4 passed, 0 failed
+```
+
+The dry run prints the plan document (`plan_format: 1`, see
+[JSON output](https://docs.donkey-kit.dev/cli.md#json-output)): the assets a publish would register, each with
+its `asset_id`, `type`, `version`, `group_id`, `endpoint`, `tools` and a content
+`digest`, and an `issues` list that is empty when the plan is clean. The job
+keeps it as an artifact. The digest is deterministic, so on merge an unchanged
+asset is reported `unchanged` and nothing new is published.
+
+The gate really gates. The pytest copies the agent, removes the
+`typed_refusals()` context so a PII refusal surfaces as a generic error, and runs
+`donkey test` on the copy: the `Swallows PII as a generic error` scenario fails
+and the command exits non-zero, which would fail the job. Likewise it removes
+`version` from `.donkey-kit.toml` and checks that the dry run still prints the
+document, lists a `missing-version` issue, and exits `1`.
+
+## On merge to main
+
+`workflows/release.yml` runs on a push to `main`, in a GitHub environment named
+`production` that holds the credentials, so no other job can read them. It
+repeats the conformance gate, then publishes with the action and verifies:
+
+```yaml
+      - name: Publish (the scan-and-publish action)
+        uses: Donkey-Development-Kit/donkey-development-kit/action@<commit SHA>  # a release tag's commit
+        with:
+          dry-run: "false"
+          client-id: ${{ secrets.ANYPOINT_CLIENT_ID }}
+          client-secret: ${{ secrets.ANYPOINT_CLIENT_SECRET }}
+          org-id: ${{ secrets.ANYPOINT_ORG_ID }}
+      - name: Verify (donkey verify)
+        run: donkey verify .
+```
+
+The action's name and inputs are the ones in the SDK repository's
+`action/action.yml` and [CI pipelines](https://docs.donkey-kit.dev/registry/publish/ci.md#from-github-actions);
+the pytest fails if the workflow passes an input the action doesn't have. The
+action runs `donkey publish`, writes the assets to the job summary, and fails the
+step with `donkey`'s exit code when Exchange refuses an asset. Re-running the job
+finishes a partial publish. `donkey verify` then needs the gateway credential
+too (`DONKEY_LLM_PROXY_CLIENT_ID` and `_CLIENT_SECRET`, with
+`DONKEY_LLM_PROXY_AUTH=client-id`) and exits `1` on drift.
+
+Not run for this page: a publish and a verify against a real organization. To
+try it, use a sandbox organization you can discard, with a connected app that may
+publish to Exchange. A rerun with nothing changed should report `unchanged`.
+
+  Pass `client-secret` from a `secrets.*` value only, as the
+  [CI pipelines](https://docs.donkey-kit.dev/registry/publish/ci.md#from-github-actions) page explains, and
+  pin the action to a commit SHA.
+
+## The workflow files are linted
+
+`actionlint` and `zizmor` accept both files. The SDK's own `workflow-lint`
+session scans only `.github/`, so it does not see the copies under
+`workflows/`; run the same two tools on them yourself:
+
+```bash
+actionlint workflows/pr.yml workflows/release.yml
+zizmor --offline workflows/pr.yml workflows/release.yml
+```
+
+The pytest runs `actionlint` too when it is installed.
+
+## Run the tests
+
+```bash
+cd python
+pytest -q examples/tutorials/governed-ci/test_pipeline.py
+```
+
+The pytest checks, with no network:
+
+- both workflows' triggers, permissions, step order and exit-code gating, and
+  that the action step uses an input `action/action.yml` really has;
+- the agent against `donkey mock`: one reply drafted, the next refused as
+  `PIIDetected` and handled;
+- `donkey test` passes, and fails on a regressed copy;
+- `donkey publish --dry-run --json` prints the plan the page describes;
+- `donkey publish` and `donkey verify` exit `2` without credentials.
+
+## Next steps
+
+- [CI pipelines](https://docs.donkey-kit.dev/registry/publish/ci.md): the same publish step on GitLab CI and Bitbucket Pipelines.
+- [Scan & publish](https://docs.donkey-kit.dev/registry/publish.md): what the plan, publish and verify do.
+- [Testing & conformance](https://docs.donkey-kit.dev/testing.md): what `donkey test` checks.
+
+---
+
+Source: https://docs.donkey-kit.dev/scenarios/support-triage-callable.md
+
+# Make your agent callable by other agents
+
+Status: Offline-verified. Shipped and verified offline; no live gateway round-trip yet.
+
+The support-triage job again, now as a service. A **triage agent** accepts a
+support ticket over A2A and answers with a category, a priority and a one-line
+reply. A second **router** agent sends it tickets with `donkey.a2a.send()`. The
+gateway in front of the triage agent is **simulated** by `donkey dev`, so the
+whole walkthrough runs on a laptop with no Anypoint credentials, then the last
+step shows the `donkey expose` command that registers the real ingress.
+
+The finished project is `python/examples/tutorials/a2a-callable/` in the SDK
+repository. It uses the same five tickets as the other
+[support-triage tutorials](https://docs.donkey-kit.dev/scenarios/support-triage.md), so the paths compare.
+
+Video: [Make your agent callable by other agents](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-a2a-callable.mp4) (2:01)
+
+## What it demonstrates
+
+- **One marker, one card.** `@donkey.agent` names the handler; `donkey.serve()`
+  and `donkey dev` generate the agent card from it, and `donkey scan` reads the
+  same marker. See [Serve & expose](https://docs.donkey-kit.dev/registry/serve.md).
+- **A gateway in front of your laptop.** `donkey dev` wraps the served agent in a
+  [simulated ingress](https://docs.donkey-kit.dev/registry/serve.md#simulated-ingress). `--scenario` rules
+  replay captured A2A refusals before the agent sees the call.
+- **Calling it from another agent.** The router uses `donkey.a2a.send()` with an
+  official `a2a-sdk` request. See [Call other agents](https://docs.donkey-kit.dev/a2a/call.md).
+- **Handled refusals.** Two replayed refusals reach the router as typed
+  exceptions, and each ticket ends in a handled outcome rather than a crash.
+- **Tested.** The project's pytest starts `donkey dev` itself, runs the router
+  against it and asserts every outcome. It runs in CI.
+
+## Run it
+
+### Install the extras
+
+```bash
+pip install "donkey-kit[cli,a2a,local]"
+```
+
+### Write the triage agent
+
+`triage_agent.py`, from `python/examples/tutorials/a2a-callable/`:
+
+```python
+from donkey_kit import A2AResult, A2ATask, Donkey
+
+donkey = Donkey()
+
+@donkey.agent(name="support-triage", skills=["triage", "draft-reply"])
+async def handle(task: A2ATask) -> A2AResult:
+    """Triages a support ticket and drafts a one-line reply."""
+    category, priority = triage(task.input)
+    return A2AResult(
+        text=f"{category}/{priority}: thanks, an agent will reply shortly",
+        data={"category": category, "priority": priority},
+    )
+```
+
+`triage()` is a few keyword rules (billing, bug, account). The model is left out
+on purpose: this tutorial is about the call between agents, and the rules keep
+the run deterministic and offline.
+
+```bash
+donkey scan .
+```
+
+```text
+  agent  support-triage  (triage_agent.py:35)
+found 1 agent, 0 tools, 0 MCP servers
+```
+
+### Serve it behind the simulated gateway
+
+```bash
+donkey dev triage_agent:handle --port 8000 --scenario pii_block:every=5
+```
+
+The ingress replays the captured PII refusal on every fifth call. It is a
+replay trigger, not a PII detector. Plain `curl` shows the card and a call:
+
+```bash
+curl -s http://127.0.0.1:8000/.well-known/agent-card.json
+curl -s http://127.0.0.1:8000/ \
+  -H 'A2A-Version: 1.0' -H 'content-type: application/json' \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "SendMessage",
+       "params": {"message": {"messageId": "m1", "role": "ROLE_USER",
+                              "parts": [{"text": "I was charged twice, refund one"}]}}}'
+```
+
+The reply is a completed task whose artifacts are
+`billing/high: thanks, an agent will reply shortly` and the data part
+`{"category": "billing", "priority": "high"}`. Every response, the agent's own
+included, carries `x-donkey-simulator: true`.
+
+### Call it from a second agent
+
+`router.py` sends each ticket and maps what comes back to an outcome:
+
+```python
+async def route(donkey: Donkey, tickets: tuple[str, ...], ref: str = TRIAGE_REF) -> list[str]:
+    outcomes: list[str] = []
+    for i, ticket in enumerate(tickets, start=1):
+        request = SendMessageRequest(
+            message=Message(message_id=f"ticket-{i}", role=Role.ROLE_USER, parts=[Part(text=ticket)])
+        )
+        try:
+            response = await donkey.a2a.send(ref, request)
+            outcomes.append(f"routed {reply_text(response).split(':')[0]}")
+        except TokenBudgetExceeded:
+            outcomes.append("deferred")
+        except ToolInvocationError:
+            outcomes.append("held")
+    return outcomes
+```
+
+Against the ingress above, the router prints:
+
+```text
+  ticket-1: routed bug/high
+  ticket-2: routed billing/high
+  ticket-3: routed account/normal
+  ticket-4: routed account/normal
+  ticket-5: held
+```
+
+Ticket five is the one with an SSN. The ingress replayed the captured PII `403`,
+which DDK classifies as an ambiguous `ToolInvocationError` (not `PIIDetected`;
+see [A2A faults & replay](https://docs.donkey-kit.dev/simulator/a2a.md#a2a-ingress-replay)), and the router
+holds the ticket for review instead of dropping the run. Start the ingress with
+`--scenario request_limit:limit=3,window=60s` instead and tickets four and five
+get the captured token-rate `429`, a `TokenBudgetExceeded`, and the router
+defers them.
+
+### Test it
+
+```bash
+python -m pytest -q
+```
+
+The pytest starts `donkey dev` for each case, runs the router against it and
+asserts the outcome lists above, the generated card, the `403` that never
+reaches the agent, and what `donkey scan` finds. It also asserts the outbound
+`donkey.simulate_a2a()` refusals (`pii-send` and `rate-send`) are handled the
+same way.
+
+  **How the router finds the agent offline.** `donkey.a2a.send()` takes an
+  Exchange reference (`acme/support-triage/1.0.0` here) and resolves it through
+  Agent Registry to the gateway URL, so a bare `python router.py` needs an
+  Anypoint organization and cannot run on a laptop. The project's pytest points
+  the same reference at the local ingress with the SDK's test seam
+  (`donkey_kit._testing`), so `router.route()` is exactly the code a real
+  organization runs. Set `OTEL_INSTRUMENTATION_A2A_SDK_ENABLED=false` before
+  running the router for real (see [Call other agents](https://docs.donkey-kit.dev/a2a/call.md#authentication-and-lifecycle)).
+
+## Expose it on a real gateway
+
+Everything above is the local, simulated path. To make the agent callable by
+others through a real Omni Gateway, declare it and run `donkey expose`. This
+step needs an Anypoint organization, a running gateway and a connected app with
+the [`donkey expose` scopes](https://docs.donkey-kit.dev/reference/scopes.md#for-donkey-expose), so it is
+**not run in this tutorial's tests or recording**:
+
+```toml
+# .donkey-kit.toml
+[donkey.publication]
+version = "1.0.0"
+
+[donkey.agents.support-triage]
+protocol = "a2a_v1"
+endpoint = "https://agents.acme.example/triage/"
+
+[donkey.expose]
+target = "shared-omni-gateway"
+```
+
+```bash
+donkey preflight --service support-triage
+donkey expose --service support-triage
+```
+
+`donkey expose` creates the A2A instance in front of your agent and applies the
+policies the file declares; running it again changes nothing that is already
+there. The caller then uses the exposed agent's Exchange reference with the same
+`donkey.a2a.send()` call. See [`donkey expose`](https://docs.donkey-kit.dev/cli/ship.md#donkey-expose)
+for the step-by-step report and `[[donkey.expose.services.*.policies]]`.
+
+## Verification status
+
+| Surface | Status |
+| --- | --- |
+| `@donkey.agent`, `donkey scan`, the generated card | Offline-verified: run and asserted in CI |
+| `donkey dev` simulated ingress and its replayed refusals | Offline-verified: replay of captured responses, not gateway enforcement |
+| `donkey.a2a.send()` from the router, and its refusal handling | Offline-verified against the simulated ingress and `simulate_a2a()`. A successful send through a real gateway is **not live verified** |
+| `donkey expose` against a real organization | Not run here. See [`donkey expose`](https://docs.donkey-kit.dev/cli/ship.md#donkey-expose) |
+
+## Where to go next
+
+- [Serve & expose](https://docs.donkey-kit.dev/registry/serve.md): `donkey.serve()`, governed inbound and `donkey expose`.
+- [Call other agents](https://docs.donkey-kit.dev/a2a/call.md): `send()`, `stream()`, authentication and refusals.
+- [A2A faults & replay](https://docs.donkey-kit.dev/simulator/a2a.md): `simulate_a2a()` and the ingress replay matrix.
+- [Support triage](https://docs.donkey-kit.dev/scenarios/support-triage.md): the same tickets as a model-calling agent.
+
+---
+
 Source: https://docs.donkey-kit.dev/scenarios/nightly-batch.md
 
 # Nightly batch
@@ -13723,31 +16106,34 @@ python enrich.py
 
 ## The batch loop
 
-The pacing and resume logic is a handful of lines. `pace()` guards each batch;
-on `BudgetReserveReached` you wait for the window and continue from where you
-left off when `.reset_at` is known. If it is unknown, propagate the signal
-instead of retrying at zero delay:
+The pacing and resume logic is a handful of lines. `pace()` guards each request,
+not each batch, so the request that would cross the reserve is never sent. On
+`BudgetReserveReached` you wait for the window and retry the same record when
+`.reset_at` is known. If it is unknown, propagate the signal instead of retrying
+at zero delay. A batch is checkpointed only once every record in it has succeeded.
+This is the code in [`python/examples/tutorials/nightly-batch/enrich.py`](https://github.com/Donkey-Development-Kit/donkey-development-kit/tree/main/python/examples/tutorials/nightly-batch),
+which the scenario runs:
 
 ```python
-import asyncio
-from donkey_kit import Donkey, BudgetReserveReached
+from donkey_kit import BudgetReserveReached, Donkey
 
-async def enrich_all(records, enrich):
-    async with Donkey.from_env() as donkey:
-        i = 0
-        while i < len(records):
-            batch = records[i : i + 200]
-            try:
-                async with donkey.budget.pace(reserve=0.05):
-                    await enrich(donkey, batch)
-            except BudgetReserveReached as exc:
-                # We're within 5% of the window's limit — don't take the 429.
-                if exc.reset_at is None:
-                    raise  # waiting cannot make progress without a reset time
-                await donkey.budget.wait_for_reset()   # sleeps until reset_at
-                continue                                # retry the same batch
-            checkpoint(batch)                           # only advance on success
-            i += 200
+async def enrich_all(donkey, client, todo, out):
+    waits = 0
+    for start in range(0, len(todo), BATCH):
+        rows = []
+        for record in todo[start : start + BATCH]:
+            while True:
+                try:
+                    rows.append(await enrich_one(donkey, client, record))  # paced per request
+                    break
+                except BudgetReserveReached as exc:
+                    # We're within 5% of the window's limit — don't take the 429.
+                    if exc.reset_at is None:
+                        raise  # waiting cannot make progress without a reset time
+                    waits += 1
+                    await donkey.budget.wait_for_reset(window=exc.window)
+        checkpoint(out, rows)  # only advance once the batch is complete
+    return waits
 ```
 
   `pace(reserve=0.05)` raises `BudgetReserveReached` **before** issuing the
@@ -18005,8 +20391,22 @@ sits next to the docs page it relates to.
 
 ## Tutorials
 
-- [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4): Tutorial, 3:30. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+- [Support triage with LangGraph](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage.mp4): Tutorial, 4:22. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
 - [Support triage, shipped](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-shipped.mp4): Tutorial, 1:41. Related docs: [/scenarios/support-triage](https://docs.donkey-kit.dev/scenarios/support-triage.md)
+- Support triage in LangGraph: Tutorial, Coming soon. Related docs: [/scenarios/support-triage-langgraph](https://docs.donkey-kit.dev/scenarios/support-triage-langgraph.md)
+- [Support triage in the OpenAI Agents SDK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-openai-agents.mp4): Tutorial, 4:14. Related docs: [/scenarios/support-triage-in-openai-agents](https://docs.donkey-kit.dev/scenarios/support-triage-in-openai-agents.md)
+- [Support triage in Strands](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-strands.mp4): Tutorial, 3:51. Related docs: [/scenarios/support-triage-in-strands](https://docs.donkey-kit.dev/scenarios/support-triage-in-strands.md)
+- [Support triage in LlamaIndex](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-llamaindex.mp4): Tutorial, 3:42. Related docs: [/scenarios/support-triage-in-llamaindex](https://docs.donkey-kit.dev/scenarios/support-triage-in-llamaindex.md)
+- [Support triage in the Anthropic SDK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-anthropic.mp4): Tutorial, 4:50. Related docs: [/scenarios/support-triage-in-anthropic](https://docs.donkey-kit.dev/scenarios/support-triage-in-anthropic.md)
+- [From an existing agent to an Exchange asset](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-ship-agent.mp4): Tutorial, 2:32. Related docs: [/scenarios/ship-agent](https://docs.donkey-kit.dev/scenarios/ship-agent.md)
+- [Support triage in Google ADK](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-adk.mp4): Tutorial, 4:26. Related docs: [/scenarios/support-triage-in-adk](https://docs.donkey-kit.dev/scenarios/support-triage-in-adk.md)
+- [Support triage in Microsoft Agent Framework](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-agent-framework.mp4): Tutorial, 3:44. Related docs: [/scenarios/support-triage-in-agent-framework](https://docs.donkey-kit.dev/scenarios/support-triage-in-agent-framework.md)
+- [Support triage in CrewAI](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-support-triage-crewai.mp4): Tutorial, 4:35. Related docs: [/scenarios/support-triage-in-crewai](https://docs.donkey-kit.dev/scenarios/support-triage-in-crewai.md)
+- From an A2D design to a governed MCP tool: Tutorial, Coming soon. Related docs: [/scenarios/design-first-mcp](https://docs.donkey-kit.dev/scenarios/design-first-mcp.md)
+- [Make your agent callable by other agents](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-a2a-callable.mp4): Tutorial, 2:01. Related docs: [/scenarios/support-triage-callable](https://docs.donkey-kit.dev/scenarios/support-triage-callable.md)
+- From an A2D design to a governed A2A agent: Tutorial, Coming soon. Related docs: [/scenarios/design-first-agent](https://docs.donkey-kit.dev/scenarios/design-first-agent.md)
+- [A governed CI pipeline](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-tutorial-governed-ci.mp4): Tutorial, 1:38. Related docs: [/scenarios/governed-ci](https://docs.donkey-kit.dev/scenarios/governed-ci.md)
+- Internal copilot, end to end: Tutorial, Coming soon. Related docs: [/scenarios/internal-copilot](https://docs.donkey-kit.dev/scenarios/internal-copilot.md)
 
 ## Connect
 
@@ -18028,7 +20428,7 @@ sits next to the docs page it relates to.
 ## Governance
 
 - [Gateway policies: what your code sees](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-gateway-policies.mp4): Intro, 3:44. Related docs: [/governance/gateway-policies](https://docs.donkey-kit.dev/governance/gateway-policies.md)
-- [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4): Feature, 3:47. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
+- [Typed refusals](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-typed-refusals.mp4): Feature, 3:57. Related docs: [/errors](https://docs.donkey-kit.dev/errors.md)
 - [Refusal handlers](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-refusal-handlers.mp4): Feature, 3:35. Related docs: [/refusal-handlers](https://docs.donkey-kit.dev/refusal-handlers.md)
 - [Budget and pacing](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-budget-pacing.mp4): Feature, 3:28. Related docs: [/budget](https://docs.donkey-kit.dev/budget.md)
 - [Custom policies](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-custom-policies.mp4): Feature, 4:20. Related docs: [/custom-policies](https://docs.donkey-kit.dev/custom-policies.md)
@@ -18044,11 +20444,11 @@ sits next to the docs page it relates to.
 
 ## Test & simulate
 
-- [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4): Feature, 3:05. Related docs: [/simulator](https://docs.donkey-kit.dev/simulator.md)
+- [The local simulator](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulator.mp4): Feature, 3:03. Related docs: [/simulator](https://docs.donkey-kit.dev/simulator.md)
 - [Simulate refusals in your tests](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-simulate-in-tests.mp4): Feature, 4:00. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
 - [Conformance tests for your agent](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-testing-conformance.mp4): Feature, 3:39. Related docs: [/testing](https://docs.donkey-kit.dev/testing.md)
 - [MCP faults and captures](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-mcp-faults.mp4): Feature, 4:09. Related docs: [/simulator/mcp](https://docs.donkey-kit.dev/simulator/mcp.md)
-- [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4): Feature, 4:53. Related docs: [/simulator/a2a](https://docs.donkey-kit.dev/simulator/a2a.md)
+- [A2A faults and replay](https://donkey-development-kit.github.io/donkey-development-kit-videos/v/ddk-a2a-faults.mp4): Feature, 4:51. Related docs: [/simulator/a2a](https://docs.donkey-kit.dev/simulator/a2a.md)
 
 ## Starting from an A2D design
 
@@ -18977,7 +21377,7 @@ which is not redaction. See [Telemetry & cost](https://docs.donkey-kit.dev/telem
 | Env var | `DonkeyConfig` field | Default | Meaning |
 |---|---|---|---|
 | `DONKEY_TIMEOUT_S` | `timeout_s` | `60.0` | HTTP timeout for governed calls, in seconds. |
-| `DONKEY_MAX_RETRIES` | `max_retries` | `3` | Retries for transient upstream failures (`502` / `503` / `504`) with backoff. A `502` or `504` on a model call is retried only with `retry_model_calls_on_gateway_errors` (below). Policy refusals are never retried, and a gateway fallback is never retried twice. |
+| `DONKEY_MAX_RETRIES` | `max_retries` | `3` | Retries for transient upstream failures (`502` / `503` / `504`) with backoff. A `502` or `504` on a model call is retried only with `retry_model_calls_on_gateway_errors` (below). Policy refusals are never retried, a gateway fallback is never retried twice, and a response that carries `x-should-retry: false` is not retried. |
 | `DONKEY_RETRY_MODEL_CALLS_ON_GATEWAY_ERRORS` | `retry_model_calls_on_gateway_errors` | `false` | Also retry a `502` or `504` on a model call (a `POST` whose body, or native Gemini path, names a model). Off by default, because the provider may already have completed and billed the call, and the gateway offers no verified idempotency key. A `503`, and other requests outside scoped A2A, are retried either way. A2A never automatically replays. |
 | `DONKEY_ON_MODEL_SUBSTITUTION` | `on_model_substitution` | `off` | `off` surfaces a model substitution on `donkey.last_call`; `raise` turns it into `ModelSubstituted`. See [Telemetry & cost](https://docs.donkey-kit.dev/frameworks/routing.md#two-behaviours-worth-knowing). |
 | `DONKEY_REGISTRY_CACHE_TTL_S` | `registry_cache_ttl_s` | `300` | How long registry lookups (used by [MCP tools](https://docs.donkey-kit.dev/tool-access.md)) are cached in memory, in seconds. |

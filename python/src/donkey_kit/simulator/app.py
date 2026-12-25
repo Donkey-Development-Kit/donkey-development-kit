@@ -89,6 +89,7 @@ _REJECTION_SHAPES = frozenset(
         "pii-detected",
         "injection-protection",
         "regex-prompt-guard",
+        "llm-v2-prompt-guard",
         "content-safety",
         "content-moderation",
         "agent-killed",

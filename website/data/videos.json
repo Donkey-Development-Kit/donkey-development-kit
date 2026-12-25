@@ -52,6 +52,83 @@
     "page": "/scenarios/support-triage",
     "issue": 2036
   },
+  "ddk-tutorial-support-triage-langgraph": {
+    "title": "Support triage in LangGraph",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-langgraph",
+    "issue": 2039
+  },
+  "ddk-tutorial-support-triage-openai-agents": {
+    "title": "Support triage in the OpenAI Agents SDK",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-openai-agents",
+    "issue": 2040
+  },
+  "ddk-tutorial-support-triage-strands": {
+    "title": "Support triage in Strands",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-strands",
+    "issue": 2042
+  },
+  "ddk-tutorial-support-triage-llamaindex": {
+    "title": "Support triage in LlamaIndex",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-llamaindex",
+    "issue": 2046
+  },
+  "ddk-tutorial-support-triage-anthropic": {
+    "title": "Support triage in the Anthropic SDK",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-anthropic",
+    "issue": 2044
+  },
+  "ddk-tutorial-ship-agent": {
+    "title": "From an existing agent to an Exchange asset",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/ship-agent",
+    "issue": 2047
+  },
+  "ddk-tutorial-support-triage-adk": {
+    "title": "Support triage in Google ADK",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-adk",
+    "issue": 2041
+  },
+  "ddk-tutorial-support-triage-agent-framework": {
+    "title": "Support triage in Microsoft Agent Framework",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-agent-framework",
+    "issue": 2043
+  },
+  "ddk-tutorial-support-triage-crewai": {
+    "title": "Support triage in CrewAI",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-in-crewai",
+    "issue": 2045
+  },
+  "ddk-tutorial-design-first-mcp": {
+    "title": "From an A2D design to a governed MCP tool",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/design-first-mcp",
+    "issue": 2050
+  },
+  "ddk-tutorial-a2a-callable": {
+    "title": "Make your agent callable by other agents",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/support-triage-callable",
+    "issue": 2048
+  },
   "ddk-why-gateway-aware": {
     "title": "Why gateway-aware agents?",
     "module": "Get started",
@@ -349,5 +426,26 @@
       "registry/publish_plan.py",
       "registry/exchange_publish.py"
     ]
+  },
+  "ddk-tutorial-design-first-agent": {
+    "title": "From an A2D design to a governed A2A agent",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/design-first-agent",
+    "issue": 2051
+  },
+  "ddk-tutorial-governed-ci": {
+    "title": "A governed CI pipeline",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/governed-ci",
+    "issue": 2049
+  },
+  "ddk-tutorial-internal-copilot": {
+    "title": "Internal copilot, end to end",
+    "module": "Tutorials",
+    "tag": "Tutorial",
+    "page": "/scenarios/internal-copilot",
+    "issue": 2038
   }
 }

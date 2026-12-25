@@ -524,6 +524,8 @@ request either plane sends passes the same origin check.
   no gateway idempotency key is verified (docs/verified-apis.md). Set
   `retry_model_calls_on_gateway_errors` to retry it; a `503`, and every other
    request outside the scoped A2A plane, still retries (docs/adr/0009-*.md, #728).
+   A retryable status whose response carries `x-should-retry: false` is not retried
+   either: the gateway said not to repeat it (#2408).
    A2A never automatically replays any response, including 401 and every 5xx.
 
   Three contracts matter: **override the hook, not `send()`**; a subclass that
@@ -710,6 +712,11 @@ everything else. The captures established, for example, that:
 - A **Regex Prompt Guard** block is a **403** with a flat-string `error` and a
   top-level `matched_patterns` list → `PromptInjectionBlocked`
   (`policy="regex-prompt-guard"`), also ahead of the auth rule (#253).
+- An **LLM Gateway v2 Prompt Guard** block is a **403** carrying the policy's fixed
+  message (`code == "prompt_blocked"` in the OpenAI body; a nested `permission_error`
+  or `PERMISSION_DENIED` with that message for Anthropic and Gemini) →
+  `PromptInjectionBlocked` (`policy="llm-v2-prompt-guard"`), read from the policy
+  source and not captured live (ADR 0016, #2382).
 - A **token-budget** rejection is a **429** with an *empty body*; the budget state
   lives entirely in headers (`x-token-reset` in ms), with no standard `retry-after`
   → `TokenBudgetExceeded`.

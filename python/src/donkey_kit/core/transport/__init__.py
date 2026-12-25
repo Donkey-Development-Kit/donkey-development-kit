@@ -22,7 +22,8 @@ The client:
   * retries transient upstream/gateway failures (502/503/504) with exponential
     backoff + jitter, honouring Retry-After. A 502/504 on a model ``POST`` is
     not re-sent unless ``retry_model_calls_on_gateway_errors`` is on: the
-    upstream call may have completed and billed (docs/adr/0009-*.md)
+    upstream call may have completed and billed (docs/adr/0009-*.md). A response
+    that carries ``x-should-retry: false`` is not retried, whatever its status (#2408).
   * does NOT retry 4xx — gateway policy rejections are terminal (BG §1.2). This
     includes 429: on this proxy a 429 is a rate-limit refusal
     (TokenBudgetExceeded, or RequestRateLimitExceeded for the request window,

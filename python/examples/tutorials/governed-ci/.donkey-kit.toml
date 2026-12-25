@@ -1,0 +1,22 @@
+# Deployment facts the code does not say. Keep secrets out of this file: the
+# Anypoint credentials come from the environment (CI secrets), never from here.
+
+[donkey.agents.support-triage]
+protocol = "a2a_v1"
+endpoint = "https://triage.example.com/a2a"
+
+[donkey.mcp_servers.support-tools]
+transport = "streamable-http"
+endpoint = "https://support-tools.example.com/mcp/"
+
+# group_id is set so the dry run needs no ANYPOINT_ORG_ID: a pull request from a
+# fork gets no secrets. The id is a placeholder; use your own business group.
+[donkey.publication]
+version = "1.0.0"
+group_id = "00000000-0000-4000-8000-000000000000"
+
+[donkey.publication.assets.support-tools]
+asset_id = "support-tools"
+
+[donkey.publication.assets.support-triage]
+asset_id = "support-triage"

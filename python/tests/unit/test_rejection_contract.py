@@ -129,6 +129,15 @@ def test_row7_regex_prompt_guard_is_prompt_injection_not_auth() -> None:
     assert err.remediation  # required, non-empty
 
 
+def test_row7_llm_v2_prompt_guard_sibling_is_prompt_injection_live() -> None:
+    # The LLM Gateway v2 Prompt Guard's 403 (#2382) was captured live (#2383): its fixed
+    # message is the only discriminator, with no identifying header.
+    err = classify(_response(REJECTIONS, "llm-v2-prompt-guard", 403))
+    assert isinstance(err, PromptInjectionBlocked)
+    assert err.policy == "llm-v2-prompt-guard"
+    assert err.remediation
+
+
 def test_row8_content_safety_is_content_safety_blocked_not_auth() -> None:
     # A 403 with a vendor `...-action: reject` header is a content-safety /
     # guardrails block, not an auth failure — typed BEFORE the 401/403 → auth rule

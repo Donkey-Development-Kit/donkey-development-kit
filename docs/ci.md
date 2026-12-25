@@ -87,7 +87,9 @@ The jobs, grouped by what they protect:
   fails a PR that changes code a published gallery video shows until the PR
   also carries that video's refreshed entry in `website/public/videos.json`.
   A video's map entry may list the code it shows (`code` globs), so code its page
-  describes but it does not show leaves it alone (#2231).
+  describes but it does not show leaves it alone (#2231). A `symbols` map narrows a
+  matched file to the top-level names the video shows, so an edit to another
+  definition in it leaves the video alone (#2407).
 - **Static checks.** `typecheck-and-lint` runs `mypy`, `ruff check`,
   `lint-imports`, the verification-claim and doc-link checkers, the fixture
   scrub check and `vulture`.
@@ -731,7 +733,11 @@ into a `run:` body. In place:
   approves: a website npm lock bump that is a patch or stable minor, with no other
   file changed (#2083, [ADR 0040](adr/0040-bot-merges-npm-security-lock-bumps.md)).
   It runs under `pull_request_target`, so it checks out `develop` only, never the
-  PR head, and it reads the PR's lock files as text. Its zizmor waiver matches
+  PR head, and it reads the PR's lock files as text. Two jobs keep the write
+  scope off that code (#2400): `classify` is read-only and reports a verdict, and
+  `arm` holds `contents: write` and `pull-requests: write`, which
+  `gh pr merge --auto` needs, and takes the verdict from `classify`'s output.
+  Its zizmor waiver matches
   `pr-labels.yml`. `tests/unit/test_dependabot_security_merge_workflow.py` pins its shape.
 - `.github/CODEOWNERS` covers `.github/`, `python/pyproject.toml`,
   `python/scripts/`, `python/src/donkey_kit/core/` and `python/tests/fixtures/`.

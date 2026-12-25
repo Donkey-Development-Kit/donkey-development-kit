@@ -30,6 +30,12 @@ export function validateVideoMap(map, pageExists) {
     if ('code' in v && !(Array.isArray(v.code) && v.code.length && v.code.every(g => typeof g === 'string' && g))) {
       problems.push(`${id}: code must be a non-empty list of glob strings`)
     }
+    if ('symbols' in v) {
+      const sym = v.symbols
+      const ok = sym && typeof sym === 'object' && !Array.isArray(sym) && Object.keys(sym).length &&
+        Object.values(sym).every(n => Array.isArray(n) && n.length && n.every(x => typeof x === 'string' && x))
+      if (!ok) problems.push(`${id}: symbols must map a file to a non-empty list of top-level names`)
+    }
     if (typeof v.title !== 'string' || !v.title) problems.push(`${id}: title must be a non-empty string`)
     if (typeof v.module !== 'string' || !v.module) problems.push(`${id}: module must be a non-empty string`)
     if (!TAGS.includes(v.tag)) problems.push(`${id}: tag must be one of ${TAGS.join(', ')}, got ${JSON.stringify(v.tag)}`)
@@ -46,7 +52,8 @@ export function watchIds(src) {
 
 /**
  * Problems in the publish manifest (public/videos.json): every id must be in
- * the map, with an https base URL ending in "/" and a positive duration.
+ * the map, with an https base URL ending in "/" and a positive duration; an
+ * optional `rev` (a hash of the published file) must be a non-empty string.
  * @param {Record<string, any>} manifest the `videos` object of the manifest
  * @param {Record<string, any>} map
  * @returns {string[]}
@@ -59,6 +66,7 @@ export function validateManifest(manifest, map) {
       problems.push(`${id}: base must be an https URL ending in "/"`)
     }
     if (!(typeof m.dur === 'number' && m.dur > 0)) problems.push(`${id}: dur must be a positive number of seconds`)
+    if ('rev' in m && !(typeof m.rev === 'string' && m.rev)) problems.push(`${id}: rev must be a non-empty string`)
   }
   return problems
 }

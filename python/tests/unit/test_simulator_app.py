@@ -223,6 +223,7 @@ _CLASSIFY = [
     ("pii-detected", PIIDetected),
     ("injection-protection", PromptInjectionBlocked),
     ("regex-prompt-guard", PromptInjectionBlocked),
+    ("llm-v2-prompt-guard", PromptInjectionBlocked),
     ("content-safety", ContentSafetyBlocked),
     ("agent-killed", AgentKilled),
     ("ciba-pending", GatewayApprovalPending),
